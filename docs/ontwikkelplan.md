@@ -195,7 +195,7 @@ Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in
 
 **Taken**
 
-- [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
+- [x] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
 - [x] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
 - [x] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
 - [x] Thuis en Werk instellen en wijzigen.
@@ -214,7 +214,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 
 **Taken**
 
-- [ ] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
+- [x] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
 - [x] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [x] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
 - [x] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
@@ -266,7 +266,7 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 
 **Taken**
 
-- [ ] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
+- [x] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
 - [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
 - [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [x] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
@@ -300,7 +300,7 @@ Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op d
 - [x] Importservice die de NDW-feeds ophaalt (elke minuut voor matrixborden en actueel beeld), DATEX II parseert en de locaties koppelt aan de OSM-wegen.
 - [x] Filedetectie: segmenten met snelheid ver onder de vrije snelheid markeren als druk of file, met lengte en vertraging.
 - [ ] Verkeersdata serveren als compacte vector-tegels (voor de kaartlaag) en als lijst langs een route (voor waarschuwingen en vertraging).
-- [ ] Verkeer meewegen in Valhalla (live snelheden) zodat reistijden en alternatieven kloppen.
+- [x] Verkeer meewegen in Valhalla (live snelheden) zodat reistijden en alternatieven kloppen.
 
 **Taken: app**
 
@@ -788,3 +788,11 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Menu: teruggaan wacht tot de pagina volledig is opgebouwd voordat de scrollpositie wordt hersteld (de pagina groeit tijdens de animatie).
 - Routeoverzicht: satellietknop rechtsboven; flitsers, politie en trajectcontroles (met lijn en einde) op de kaart, behalve in Duitsland en behalve soorten die niet op de kaart mogen.
 - Nieuwe instelling "Flitsers en controles vermijden" (Route > Vermijden): de router sluit gevonden flitsers en controles op de route uit en plant opnieuw (hooguit vier rondes), hoe ver het omrijden ook is; geldt ook bij omleiden tijdens de rit. Nooit met Duitse gegevens. Bochtige routes (GraphHopper) houden er nog geen rekening mee.
+
+### 2026-12-12 — Eigen Valhalla, live verkeer in de routes, officiële limieten, wekelijkse verversing
+
+- Eigen Valhalla (NL, BE, LU, DE) in plaats van de openbare server van FOSSGIS: `deploy/build-valhalla.sh` bouwt de routegraaf met een bestand voor live verkeer, test een route in Nederland en Duitsland en zet de app daarna over (`ROUTING_URL` uit `.env`). Ingepland in de nacht van 12 op 13 december (01:00); mislukt het, dan blijft de openbare server in gebruik.
+- Live verkeer in de routes: de server koppelt elk NDW-meetpunt op de snelweg (met het stuk weg tot het volgende meetpunt) aan de wegdelen van Valhalla en schrijft de gemeten snelheid in Valhalla's verkeersbestand (`traffic.tar`, in place) zolang het daar druk of file is (onder 70 km/u). De app vraagt routes met vertrektijd "nu" (`date_time` type 0), dus Valhalla rijdt om files heen en de reistijd bevat ze al. Getest op een Luxemburgse testgraaf: een snelweg op 10 km/u maakt de route 4 km korter via een andere weg; zonder `date_time` negeert Valhalla het verkeer.
+- Geen dubbele vertraging: files die in Valhalla's verkeer zitten krijgen `routed` mee. De app telt voor een route met live verkeer alleen de vertraging bovenop wat de route al bevatte (stand bij het eerste verkeersbericht), ook bij omleidingsadvies en in het routeoverzicht.
+- Officiële limieten van Rijkswaterstaat (WKD "Maximum snelheden", maandelijks, CC0): de server leest de rijks- en provinciale wegen uit de shapefile (73.102 wegvakdelen, 17.460 km), rekent RD om naar WGS84, koppelt ze via de eigen Valhalla aan OSM-wegen (meerderheid van de gekoppelde lengte, minstens 60%) en zet ze in de bestaande limiettabel (`/v1/limits/conditional`) als regels voor de hele dag ("100 van 6 tot 19, anders 130" wordt twee regels). Waar RWS een weg kent, vervangt het OSM. De app laat de vaste NL-dagregel weg waar RWS-regels gelden. Ook oudere apps krijgen zo de officiële limieten.
+- Wekelijkse verversing (`update-data.sh`, systemd-timer woensdagnacht 02:00): nieuwe OSM-extracten, Valhalla (met verkeersbestand), GraphHopper en Photon worden naast de huidige gebouwd en daarna gewisseld. GraphHopper staat tijdens de run stil om binnen het geheugen te blijven.

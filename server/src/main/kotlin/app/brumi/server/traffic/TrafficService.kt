@@ -66,6 +66,11 @@ data class JamStretch(
     /** "druk" or "file". */
     val level: String,
     val delaySeconds: Int,
+    /**
+     * The queue is in the live traffic of the routing server: a route planned there already takes its time,
+     * so its delay is not added again.
+     */
+    val routed: Boolean = false,
 )
 
 @Serializable
@@ -99,6 +104,9 @@ class TrafficService(
 ) {
     private val state = AtomicReference(TrafficSnapshot())
     val snapshot: TrafficSnapshot get() = state.get()
+
+    /** Whether a measurement site's speed is in the routing server's live traffic (see [LiveTraffic]). */
+    var routed: (site: String) -> Boolean = { false }
 
     fun update(change: (TrafficSnapshot) -> TrafficSnapshot) {
         state.updateAndGet { change(it).copy(updatedAt = clock()) }
@@ -170,7 +178,7 @@ class TrafficService(
                     if (site.road?.startsWith("A") != true || speed >= BUSY_KMH || site.position !in box) return@mapNotNull null
                     val p = route.project(site.position)
                     val sameWay = site.heading == null || headingDifference(site.heading, p.bearing) < 70
-                    if (p.offset > CORRIDOR || !sameWay) null else p.along to speed
+                    if (p.offset > CORRIDOR || !sameWay) null else Triple(p.along, speed, id)
                 }.sortedBy { it.first }
         val out = mutableListOf<JamStretch>()
         var start = 0
@@ -181,6 +189,7 @@ class TrafficService(
             val from = part.first().first - SITE_REACH
             val to = part.last().first + SITE_REACH
             out += stretch(from.coerceAtLeast(0.0), to, part.map { it.second }.average())
+                .copy(routed = part.all { routed(it.third) })
             start = end + 1
         }
         return out

@@ -19,7 +19,7 @@ class BrumiServerTest {
              "matrixSigns":[{"alongMeters":800,"lat":52.1,"lon":5.1,"road":"A12","lanes":[
                {"aspect":"speedlimit","speed":70,"flashing":true,"redRing":true},{"aspect":"lane_closed_ahead_merge_left"},
                {"aspect":"lane_closed"},{"aspect":"restriction_end"},{"aspect":"lane_open"}]}],
-             "jams":[{"startAlongMeters":2000,"endAlongMeters":4000,"speedKmh":20,"level":"file","delaySeconds":240}],
+             "jams":[{"startAlongMeters":2000,"endAlongMeters":4000,"speedKmh":20,"level":"file","delaySeconds":240,"routed":true}],
              "delaySeconds":240,"updatedAt":1}
             """.trimIndent()
         val t = BrumiServer.parseTraffic(Json.parseToJsonElement(json))
@@ -36,6 +36,9 @@ class BrumiServerTest {
             t.portals[0].aspects,
         )
         assertEquals(true, t.jams[0].jam)
+        assertEquals(true, t.jams[0].routed)
+        assertEquals(0, t.delayAhead(0.0, skipRouted = true))
+        assertEquals(240, t.delayAhead(0.0))
         assertEquals(120, t.delayAhead(3000.0))
     }
 

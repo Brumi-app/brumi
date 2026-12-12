@@ -184,6 +184,9 @@ class ValhallaRouter(
             },
         )
         put("costing", "auto")
+        // Leaving now: the routing server then uses its live traffic (queues measured by NDW) and today's
+        // time-dependent restrictions.
+        putJsonObject("date_time") { put("type", 0) }
         putJsonObject("costing_options") {
             putJsonObject("auto") {
                 // Valhalla preferences run from 0 (avoid where possible) to 1 (prefer).
@@ -351,6 +354,7 @@ class ValhallaRouter(
                 lengthMeters = (summary?.get("length")?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
                 durationSeconds = summary?.get("time")?.jsonPrimitive?.doubleOrNull ?: 0.0,
                 destination = destination,
+                liveTraffic = true,
             )
         }
 

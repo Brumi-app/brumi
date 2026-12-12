@@ -247,7 +247,8 @@ class RoutePreviewViewModel
                     val marks =
                         along?.let { delayMarks(c.route, it) }.orEmpty() +
                             enforcementMarks(c.route, enforcement, warnings)
-                    val delay = along?.jams.orEmpty().sumOf { it.delaySeconds } / 60
+                    // Queues in the route's own time (live traffic of the routing server) are not added again.
+                    val delay = (along?.delayAhead(0.0, skipRouted = c.route.liveTraffic) ?: 0) / 60
                     _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works, delay, marks))) }
                 }
             }

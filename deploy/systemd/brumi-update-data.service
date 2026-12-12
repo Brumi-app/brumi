@@ -1,0 +1,7 @@
+[Unit]
+Description=Brumi: weekly refresh of routing and search data
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c '/opt/brumi/update-data.sh >> /opt/brumi/logs/update-data.log 2>&1'

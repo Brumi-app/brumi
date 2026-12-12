@@ -62,6 +62,32 @@ class ConditionalLimitsTest {
     }
 
     @Test
+    fun `official limits of rijkswaterstaat win over the dutch day rule`() {
+        // RWS: 80 all day on a motorway OSM has at 130; and 100 by day, 120 at night.
+        val table =
+            mapOf(
+                1L to listOf(TimedLimit(80, 127, 0, 1440)),
+                2L to listOf(TimedLimit(100, 127, 360, 1140), TimedLimit(120, 127, 0, 1440)),
+            )
+        val profile =
+            ValhallaSpeedLimits.parse(
+                Json
+                    .parseToJsonElement(
+                        """{"admins":[{"country_code":"NL"}],"edges":[
+                          {"speed_limit":130,"way_id":1,"road_class":"motorway","length":1.0,"end_node":{"admin_index":0}},
+                          {"speed_limit":130,"way_id":2,"road_class":"motorway","length":1.0,"end_node":{"admin_index":0}}]}""",
+                    ).jsonObject,
+                table,
+            )
+        val morning = LocalDateTime.of(2026, 12, 10, 8, 0)
+        val night = LocalDateTime.of(2026, 12, 10, 22, 0)
+        assertEquals(80, profile.limitAt(500.0, morning))
+        assertEquals(80, profile.limitAt(500.0, night))
+        assertEquals(100, profile.limitAt(1_500.0, morning))
+        assertEquals(120, profile.limitAt(1_500.0, night))
+    }
+
+    @Test
     fun `a route ending on a parking lot arrives where the lot begins`() {
         fun parse(
             edges: String,

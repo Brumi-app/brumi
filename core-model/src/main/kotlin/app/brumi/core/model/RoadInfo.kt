@@ -53,6 +53,11 @@ data class JamStretch(
     val speedKmh: Int,
     val jam: Boolean,
     val delaySeconds: Int,
+    /**
+     * The queue is in the routing server's live traffic: a route planned there with live traffic
+     * ([Route.liveTraffic]) already takes its time.
+     */
+    val routed: Boolean = false,
 )
 
 data class TrafficAlong(
@@ -60,9 +65,15 @@ data class TrafficAlong(
     val portals: List<MatrixPortal> = emptyList(),
     val jams: List<JamStretch> = emptyList(),
 ) {
-    /** Extra seconds for the jams that are still ahead of [alongMeters]. */
-    fun delayAhead(alongMeters: Double): Int =
-        jams.filter { it.endAlongMeters > alongMeters }.sumOf { jam ->
+    /**
+     * Extra seconds for the jams that are still ahead of [alongMeters]; with [skipRouted] only those the
+     * route's own time does not hold yet.
+     */
+    fun delayAhead(
+        alongMeters: Double,
+        skipRouted: Boolean = false,
+    ): Int =
+        jams.filter { it.endAlongMeters > alongMeters && !(skipRouted && it.routed) }.sumOf { jam ->
             val total = (jam.endAlongMeters - jam.startAlongMeters).coerceAtLeast(1.0)
             val left = (jam.endAlongMeters - maxOf(alongMeters, jam.startAlongMeters)).coerceIn(0.0, total)
             (jam.delaySeconds * left / total).toInt()

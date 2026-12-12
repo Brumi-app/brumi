@@ -2,6 +2,10 @@ package app.brumi.server
 
 import app.brumi.server.admin.adminRoutes
 import app.brumi.server.limits.ConditionalLimitImporter
+import app.brumi.server.limits.OfficialLimitImporter
+import app.brumi.server.traffic.LiveTraffic
+import app.brumi.server.traffic.TrafficTiles
+import java.nio.file.Path
 import app.brumi.server.places.PlacesAlongRequest
 import app.brumi.server.places.PlacesImporter
 import app.brumi.server.places.PlacesService
@@ -75,7 +79,16 @@ data class ServerConfig(
     val searchUrl: String = "https://photon.komoot.io",
     /** GraphHopper for curvy routes (issue #4); null while there is none. */
     val curvyRoutingUrl: String? = null,
+    /** The own Valhalla inside the machine, for matching road data; null without one. */
+    val valhallaUrl: String? = null,
+    /** Valhalla's live traffic file, written with NDW speeds; null to leave routing without traffic. */
+    val trafficTar: String? = null,
+    /** Where the server keeps files between restarts (matched RWS limits). */
+    val dataDir: String? = null,
 ) {
+    /** The app routes on the own Valhalla (not an outside one): live traffic written there is in its routes. */
+    val ownRouting: Boolean get() = valhallaUrl != null && routingUrl.trimEnd('/').endsWith("/valhalla")
+
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()) =
             ServerConfig(
@@ -94,6 +107,9 @@ data class ServerConfig(
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
                 searchUrl = env["SEARCH_URL"] ?: "https://photon.komoot.io",
                 curvyRoutingUrl = env["CURVY_ROUTING_URL"]?.takeIf { it.isNotBlank() },
+                valhallaUrl = env["VALHALLA_URL"]?.takeIf { it.isNotBlank() },
+                trafficTar = env["TRAFFIC_TAR"]?.takeIf { it.isNotBlank() },
+                dataDir = env["DATA_DIR"]?.takeIf { it.isNotBlank() },
             )
     }
 }
@@ -134,7 +150,20 @@ fun main() {
     shapes.start(scope)
     if (config.importTraffic) NdwImporter(traffic).start(scope)
     if (config.importCameras) OsmCameraImporter(store).start(scope)
-    val limits = ConditionalLimitImporter()
+    val valhalla = config.valhallaUrl?.let(::Valhalla)
+    if (valhalla != null && config.trafficTar != null && config.importTraffic) {
+        val live = LiveTraffic(valhalla, TrafficTiles(Path.of(config.trafficTar)), traffic)
+        // Only when the app routes there too; otherwise its routes do not hold these queues.
+        if (config.ownRouting) traffic.routed = live::routed
+        live.start(scope)
+    }
+    val official =
+        if (valhalla != null && config.dataDir != null && config.importLimits) {
+            OfficialLimitImporter(valhalla, Path.of(config.dataDir, "official-limits.json")).also { it.start(scope) }
+        } else {
+            null
+        }
+    val limits = ConditionalLimitImporter(official = { official?.table })
     if (config.importLimits) limits.start(scope)
     val places = PlacesService()
     if (config.importPlaces) PlacesImporter(places).start(scope)

@@ -33,6 +33,15 @@ services:
       ROUTING_URL: ${ROUTING_URL:-https://${BRUMI_DOMAIN:?zet BRUMI_DOMAIN in .env}/valhalla}
       SEARCH_URL: ${SEARCH_URL:-https://${BRUMI_DOMAIN}/photon}
       CURVY_ROUTING_URL: ${CURVY_ROUTING_URL:-https://${BRUMI_DOMAIN}/graphhopper}
+      # The own Valhalla inside the machine: NDW speeds go into its live traffic file, and RWS limits are
+      # matched to its roads (kept in /data between restarts).
+      VALHALLA_URL: http://valhalla:8002
+      TRAFFIC_TAR: /valhalla/custom_files/traffic.tar
+      DATA_DIR: /data
+    volumes:
+      # The parent folder, so a weekly rebuild that swaps custom_files is seen without a restart.
+      - ./valhalla:/valhalla
+      - ./server-data:/data
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:latest
@@ -46,6 +55,8 @@ services:
       build_transit: "False"
       serve_tiles: "True"
       server_threads: "6"
+      # Live traffic file next to the tiles (traffic.tar), written by the server.
+      traffic_name: "traffic"
     volumes:
       - ./valhalla/custom_files:/custom_files
 

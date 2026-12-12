@@ -271,6 +271,8 @@ class RoutingAndSearchTest {
                     .RouteOptions(avoid = listOf(GeoPoint(52.05, 5.05))),
                 null,
             )
+        // Leaving now, so the routing server's live traffic counts.
+        assertEquals("0", body["date_time"]!!.jsonObject["type"].toString())
         val square = body["exclude_polygons"]!!.jsonArray.single().jsonArray
         assertEquals(5, square.size)
         assertEquals(square.first(), square.last())

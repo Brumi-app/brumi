@@ -2,7 +2,8 @@
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY build/install/brumi-server /app
-RUN useradd --system brumi
+# A fixed id, so files the server writes on the host (live traffic, data) can be given to it.
+RUN useradd --system --uid 10001 brumi
 USER brumi
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
