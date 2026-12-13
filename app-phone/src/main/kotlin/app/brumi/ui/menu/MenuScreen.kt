@@ -84,6 +84,7 @@ import app.brumi.core.model.WarningPref
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.WarningSound
 import app.brumi.core.model.formatSize
+import app.brumi.core.model.parseSize
 import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
@@ -777,6 +778,7 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
     val axleLoad = rememberTextFieldState(vehicle.axleLoadT?.formatSize().orEmpty())
     var trailer by remember(vehicle.id) { mutableStateOf(vehicle.trailer) }
     var hazmat by remember(vehicle.id) { mutableStateOf(vehicle.hazmat) }
+    var tempo100 by remember(vehicle.id) { mutableStateOf(vehicle.tempo100) }
     TextInputRow("Omschrijving", description, placeholder = "Bijvoorbeeld: Tesla Model 3")
     TextInputRow("Kenteken", plate, placeholder = "AB-123-C", capitals = true)
 
@@ -825,6 +827,13 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
             TextInputRow("Asdruk in ton (zwaarste as)", axleLoad, placeholder = "11,5", decimal = true)
         }
         if (type == VehicleType.TRUCK) ToggleRow("Gevaarlijke stoffen (ADR)", hazmat, { hazmat = it })
+        if (type == VehicleType.BUS || trailer) {
+            ToggleRow(
+                if (type == VehicleType.BUS) "Tempo 100 (100 km/u-keuring)" else "Tempo 100-plaat op de aanhanger",
+                tempo100,
+                { tempo100 = it },
+            )
+        }
     }
 
     t.slots.actionButton(
@@ -843,13 +852,14 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
                         type = type,
                         drive = drive,
                         plugs = if (drive?.charges == true) plugs else emptySet(),
-                        heightM = sizeOf(height, 1.0..5.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        widthM = sizeOf(width, 1.0..3.5).takeIf { type != VehicleType.MOTORCYCLE },
-                        lengthM = sizeOf(length, 2.0..30.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        weightT = sizeOf(weight, 0.3..60.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        axleLoadT = sizeOf(axleLoad, 1.0..20.0).takeIf { heavy },
+                        heightM = parseSize(height.text, 1.0..5.0).takeIf { type != VehicleType.MOTORCYCLE },
+                        widthM = parseSize(width.text, 1.0..3.5).takeIf { type != VehicleType.MOTORCYCLE },
+                        lengthM = parseSize(length.text, 2.0..30.0).takeIf { type != VehicleType.MOTORCYCLE },
+                        weightT = parseSize(weight.text, 0.3..60.0).takeIf { type != VehicleType.MOTORCYCLE },
+                        axleLoadT = parseSize(axleLoad.text, 1.0..20.0).takeIf { heavy },
                         trailer = trailer && !heavy && type != VehicleType.MOTORCYCLE,
                         hazmat = hazmat && type == VehicleType.TRUCK,
+                        tempo100 = tempo100 && (type == VehicleType.BUS || (trailer && !heavy)),
                     ),
                 )
             },
@@ -864,15 +874,6 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
         )
     }
 }
-
-/** A size typed with a comma or a point; null when empty or not a sensible value for [range]. */
-private fun sizeOf(state: androidx.compose.foundation.text.input.TextFieldState, range: ClosedRange<Double>): Double? =
-    state.text
-        .toString()
-        .trim()
-        .replace(',', '.')
-        .toDoubleOrNull()
-        ?.takeIf { it in range }
 
 /** My places in their order: tap to change, drag the handle to move, a button to add one (up to [MAX_MY_PLACES]). */
 @Composable

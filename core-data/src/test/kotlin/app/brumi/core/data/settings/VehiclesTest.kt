@@ -20,8 +20,10 @@ class VehiclesTest {
                 weightT = 32.0,
                 axleLoadT = 10.0,
                 hazmat = true,
+                tripWeightT = 27.5,
+                tripHeightM = 4.0,
             )
-        val caravan = Vehicle("c", "Golf", type = VehicleType.CAR, lengthM = 11.0, trailer = true)
+        val caravan = Vehicle("c", "Golf", type = VehicleType.CAR, lengthM = 11.0, trailer = true, tempo100 = true)
         assertEquals(listOf(lorry, caravan), decodeVehicles(encodeVehicles(listOf(lorry, caravan))))
     }
 

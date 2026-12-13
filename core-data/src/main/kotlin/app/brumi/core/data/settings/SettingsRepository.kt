@@ -348,6 +348,17 @@ class SettingsRepository
             }
         }
 
+        /** A lorry's weight and height for this trip; null goes back to the vehicle's own. */
+        suspend fun setTripLoad(id: String, weightT: Double?, heightM: Double?) {
+            store.edit { p ->
+                val list = p[VEHICLES]?.let(::decodeVehicles).orEmpty()
+                p[VEHICLES] =
+                    encodeVehicles(
+                        list.map { if (it.id == id) it.copy(tripWeightT = weightT, tripHeightM = heightM) else it },
+                    )
+            }
+        }
+
         suspend fun removeVehicle(id: String) {
             store.edit { p ->
                 p[VEHICLES] = encodeVehicles(p[VEHICLES]?.let(::decodeVehicles).orEmpty().filter { it.id != id })
@@ -426,6 +437,9 @@ internal fun encodeVehicles(list: List<Vehicle>): String =
                     v.axleLoadT?.let { put("axleLoad", it) }
                     if (v.trailer) put("trailer", true)
                     if (v.hazmat) put("hazmat", true)
+                    if (v.tempo100) put("tempo100", true)
+                    v.tripWeightT?.let { put("tripWeight", it) }
+                    v.tripHeightM?.let { put("tripHeight", it) }
                 },
             )
         }
@@ -458,6 +472,9 @@ internal fun decodeVehicles(s: String): List<Vehicle> =
                 axleLoadT = num("axleLoad"),
                 trailer = o["trailer"]?.jsonPrimitive?.booleanOrNull ?: false,
                 hazmat = o["hazmat"]?.jsonPrimitive?.booleanOrNull ?: false,
+                tempo100 = o["tempo100"]?.jsonPrimitive?.booleanOrNull ?: false,
+                tripWeightT = num("tripWeight"),
+                tripHeightM = num("tripHeight"),
             )
         }
     }.getOrDefault(emptyList())

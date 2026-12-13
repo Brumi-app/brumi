@@ -24,6 +24,9 @@ class VehicleSpeedTest {
         assertEquals(90, caravan.speedCap("NL", RoadKind.MOTORWAY))
         assertEquals(80, caravan.speedCap("NL", RoadKind.OTHER))
         assertEquals(80, caravan.speedCap("DE", RoadKind.MOTORWAY))
+        assertEquals(100, caravan.copy(tempo100 = true).speedCap("DE", RoadKind.MOTORWAY))
+        assertEquals(80, caravan.copy(tempo100 = true).speedCap("DE", RoadKind.OTHER))
+        assertEquals(90, caravan.copy(tempo100 = true).speedCap("NL", RoadKind.MOTORWAY))
         assertNull(caravan.speedCap("BE", RoadKind.MOTORWAY))
         assertEquals(75, caravan.speedCap("LU", RoadKind.OTHER))
     }
@@ -44,8 +47,14 @@ class VehicleSpeedTest {
         assertEquals(100, camper.speedCap("DE", RoadKind.MOTORWAY))
         assertEquals(80, camper.speedCap("DE", RoadKind.OTHER))
         assertEquals(60, camper.copy(trailer = true).speedCap("DE", RoadKind.OTHER))
+        // A camper works like a van: up to 3.5 t it is a car, above it a vehicle over 3.5 t.
         assertEquals(80, camper.speedCap("NL", RoadKind.MOTORWAY))
-        assertEquals(100, bus.speedCap("NL", RoadKind.MOTORWAY))
+        assertNull(camper.copy(weightT = 3.5).speedCap("NL", RoadKind.MOTORWAY))
+        assertEquals(90, camper.copy(weightT = 3.5, trailer = true).speedCap("NL", RoadKind.MOTORWAY))
+        assertEquals(80, bus.speedCap("NL", RoadKind.MOTORWAY))
+        assertEquals(100, bus.copy(tempo100 = true).speedCap("NL", RoadKind.MOTORWAY))
+        assertEquals(100, bus.copy(tempo100 = true).speedCap("DE", RoadKind.EXPRESSWAY))
+        assertEquals(90, bus.speedCap("BE", RoadKind.MOTORWAY))
         assertEquals(75, bus.speedCap("BE", RoadKind.OTHER))
         assertNull(bus.speedCap("FR", RoadKind.MOTORWAY))
     }

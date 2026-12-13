@@ -68,6 +68,7 @@ import app.brumi.ui.navigation.RouteOverview
 import app.brumi.ui.onboarding.OnboardingScreen
 import app.brumi.ui.route.RoutePreviewScreen
 import app.brumi.ui.route.RoutePreviewState
+import app.brumi.ui.route.TripLoad
 import app.brumi.ui.search.SearchMode
 import app.brumi.ui.search.SearchScreen
 import app.brumi.ui.search.SearchUiState
@@ -288,6 +289,29 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                                 VehicleEnergy(electric = true, percent = 45.0, rangeMeters = 180_000.0),
                                 route.lengthMeters,
                             ),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
+    fun routeLorry() =
+        shoot("route-vrachtwagen") {
+            val to = Place("Distributiecentrum", "Tilburg", GeoPoint(51.56, 5.08))
+            val route =
+                Route(listOf(GeoPoint(52.09, 5.12), GeoPoint(51.56, 5.08)), emptyList(), 78_000.0, 4_200.0, to)
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste route", route)),
+                        loading = false,
+                        vehicleNote = "Voor DAF XF",
+                        tripLoad = TripLoad(27.5, 4.0),
                     ),
                 showSimulate = false,
                 onBack = {},

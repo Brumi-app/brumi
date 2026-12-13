@@ -215,6 +215,19 @@ class RoutingAndSearchTest {
         assertEquals("11.5", truck["axle_load"].toString())
         assertEquals("true", truck["hazmat"].toString())
         assertEquals("80", truck["top_speed"].toString())
+        // This trip's weight and height win over the vehicle's own.
+        val loaded =
+            router
+                .request(
+                    GeoPoint(52.0, 5.0),
+                    Place("B", "", GeoPoint(52.1, 5.1)),
+                    RouteOptions(vehicle = lorry.copy(tripWeightT = 12.0, tripHeightM = 4.2)),
+                    null,
+                )["costing_options"]!!
+                .jsonObject["truck"]!!
+                .jsonObject
+        assertEquals("12.0", loaded["weight"].toString())
+        assertEquals("4.2", loaded["height"].toString())
         // The licence plate and the description never go to the routing server.
         assertTrue(!body.toString().contains("BX-12-YZ") && !body.toString().contains("DAF"))
     }

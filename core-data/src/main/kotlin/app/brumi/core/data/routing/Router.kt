@@ -279,10 +279,10 @@ class ValhallaRouter(
          */
         private fun kotlinx.serialization.json.JsonObjectBuilder.size(v: Vehicle, costing: String) {
             val truck = costing == "truck"
-            (v.heightM ?: EU_HEIGHT.takeIf { truck })?.let { put("height", it) }
+            (v.routeHeightM ?: EU_HEIGHT.takeIf { truck })?.let { put("height", it) }
             (v.widthM ?: EU_WIDTH.takeIf { truck })?.let { put("width", it) }
             (v.lengthM ?: EU_LENGTH.takeIf { truck })?.let { put("length", it) }
-            (v.weightT ?: EU_WEIGHT.takeIf { truck })?.let { put("weight", it) }
+            (v.routeWeightT ?: EU_WEIGHT.takeIf { truck })?.let { put("weight", it) }
             if (truck) {
                 put("axle_load", v.axleLoadT ?: EU_AXLE_LOAD)
                 put("hazmat", v.hazmat)

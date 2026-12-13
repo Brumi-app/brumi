@@ -30,13 +30,13 @@ internal enum class SpeedClass {
  * may drive as fast as a car. The lower of this and the road's own limit applies. The values, per country and
  * for motorway / expressway / other roads outside town:
  *
- * - NL (RVV 1990 art. 21): car with trailer 90/90/80; over 3.5 t 80/80/80; bus 100/100/80 (buses approved for
- *   100 km/h, which coaches nearly all are).
- * - DE (StVO § 3 lid 3 and § 18 lid 5): car with trailer 80/80/80 (no Tempo-100 sticker assumed); 3.5–7.5 t
+ * - NL (RVV 1990 art. 21): car with trailer 90/90/80; over 3.5 t 80/80/80 (a van or camper up to 3.5 t counts
+ *   as a car); bus 80/80/80, with the 100 km/h approval 100/100/80.
+ * - DE (StVO § 3 lid 3 and § 18 lid 5): car with trailer 80/80/80, with a Tempo-100 plate 100/100/80; 3.5–7.5 t
  *   80/80/80, a camper of that weight 100/100/80 (Ausnahmeverordnung); over 7.5 t 80/80/60; over 3.5 t with a
- *   trailer 80/80/60; bus 100/100/80 (Tempo 100 approval).
+ *   trailer 80/80/60; bus 80/80/80, with Tempo 100 100/100/80.
  * - BE (Wegcode art. 11): a light combination drives as a car; 3.5–7.5 t 90/90/90; over 7.5 t 90/90/60; bus
- *   100/90/75 (100 with belts and limiter).
+ *   90/90/75, 100 on the motorway for a bus approved for it (belts and limiter).
  * - LU (Code de la route art. 139): car with trailer, over 3.5 t and bus 90/90/75.
  */
 fun Vehicle.speedCap(country: String?, road: RoadKind): Int? =
@@ -62,11 +62,11 @@ private fun Vehicle.capFor(c: SpeedClass, country: String?, road: RoadKind): Int
             when (c) {
                 SpeedClass.TRAILER -> if (fast) 90 else 80
                 SpeedClass.MEDIUM, SpeedClass.HEAVY -> 80
-                SpeedClass.BUS -> if (fast) 100 else 80
+                SpeedClass.BUS -> if (fast && tempo100) 100 else 80
             }
         "DE" ->
             when (c) {
-                SpeedClass.TRAILER -> 80
+                SpeedClass.TRAILER -> if (fast && tempo100) 100 else 80
                 SpeedClass.MEDIUM ->
                     when {
                         fast && type == VehicleType.CAMPER && !trailer -> 100
@@ -75,7 +75,7 @@ private fun Vehicle.capFor(c: SpeedClass, country: String?, road: RoadKind): Int
                         else -> 80
                     }
                 SpeedClass.HEAVY -> if (fast) 80 else 60
-                SpeedClass.BUS -> if (fast) 100 else 80
+                SpeedClass.BUS -> if (fast && tempo100) 100 else 80
             }
         "BE" ->
             when (c) {
@@ -84,7 +84,7 @@ private fun Vehicle.capFor(c: SpeedClass, country: String?, road: RoadKind): Int
                 SpeedClass.HEAVY -> if (fast) 90 else 60
                 SpeedClass.BUS ->
                     when (road) {
-                        RoadKind.MOTORWAY -> 100
+                        RoadKind.MOTORWAY -> if (tempo100) 100 else 90
                         RoadKind.EXPRESSWAY -> 90
                         RoadKind.OTHER -> 75
                     }

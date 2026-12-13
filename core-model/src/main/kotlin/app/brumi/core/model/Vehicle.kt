@@ -80,7 +80,22 @@ data class Vehicle(
     val trailer: Boolean = false,
     /** Carries dangerous goods (ADR); lorries only. Routes stay out of tunnels and roads closed to them. */
     val hazmat: Boolean = false,
+    /**
+     * Approved for 100 km/h: the Tempo-100 plate of a trailer or caravan (Germany), the 100 km/h approval of a
+     * bus. Only for a combination with a trailer and for a bus.
+     */
+    val tempo100: Boolean = false,
+    /** A lorry's actual weight on this trip (tonnes), for signs with a maximum weight; null: [weightT]. */
+    val tripWeightT: Double? = null,
+    /** A lorry's height with this trip's load (meters); null: [heightM]. */
+    val tripHeightM: Double? = null,
 ) {
+    /** The weight the route keeps to: this trip's, or else the permitted maximum. */
+    val routeWeightT: Double? get() = tripWeightT ?: weightT
+
+    /** The height the route keeps to: with this trip's load, or else the vehicle's own. */
+    val routeHeightM: Double? get() = tripHeightM ?: heightM
+
     /** "Tesla Model 3 · AB-123-C" */
     val title: String get() = listOf(description, plate).filter { it.isNotBlank() }.joinToString(" · ")
 
@@ -104,6 +119,7 @@ data class Vehicle(
                 weightT?.let { "${it.formatSize()} t" },
                 "aanhanger".takeIf { trailer },
                 "ADR".takeIf { hazmat },
+                "Tempo 100".takeIf { tempo100 },
             ).joinToString(" · ")
 
     /** Whether routes for this vehicle differ from those for an ordinary car. */
@@ -113,7 +129,7 @@ data class Vehicle(
                 type == VehicleType.BUS ||
                 trailer ||
                 hazmat ||
-                listOf(heightM, widthM, lengthM, weightT, axleLoadT).any { it != null }
+                listOf(heightM, widthM, lengthM, weightT, axleLoadT, tripWeightT, tripHeightM).any { it != null }
 
     /** The fastest it may go on a Dutch motorway, for route times; null for an ordinary car. */
     val maxSpeedKmh: Int? get() = speedCap("NL", RoadKind.MOTORWAY)
@@ -153,3 +169,12 @@ fun Double.formatSize(): String {
     val text = if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
     return text.replace('.', ',')
 }
+
+/** A size typed with a comma or a point; null when empty or not a sensible value in [range]. */
+fun parseSize(text: CharSequence, range: ClosedRange<Double>): Double? =
+    text
+        .toString()
+        .trim()
+        .replace(',', '.')
+        .toDoubleOrNull()
+        ?.takeIf { it in range }
