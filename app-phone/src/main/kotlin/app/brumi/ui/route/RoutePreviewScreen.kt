@@ -94,6 +94,8 @@ data class RoutePreviewState(
     val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
     /** Curvy routes per level, once planned; a level that failed maps to null. */
     val curvyRoutes: Map<CurvyLevel, Route?> = emptyMap(),
+    /** "Voor Vrachtwagen · 4 m hoog · 40 t" when the routes are planned for a vehicle's size; null for a car. */
+    val vehicleNote: String? = null,
 ) {
     val route: Route?
         get() = if (curvyTab) curvyRoutes[curvyLevel] else choices.getOrNull(selected)?.route
@@ -163,7 +165,13 @@ class RoutePreviewViewModel
                             }
                         trip.preference = choices[first].preferences.firstOrNull()
                         planCurvy(start.point, destination, options, choices.first().route)
-                        _state.value.copy(choices = choices, selected = first, loading = false, energy = advice)
+                        _state.value.copy(
+                            choices = choices,
+                            selected = first,
+                            loading = false,
+                            energy = advice,
+                            vehicleNote = options.vehicle?.let(::vehicleNote),
+                        )
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
@@ -461,6 +469,9 @@ fun RoutePreviewScreen(
                 state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
+                state.vehicleNote?.let {
+                    Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
+                }
                 if (state.curvyOffered && !state.loading && state.error == null) {
                     // Two tabs: the usual choices, and curvy roads with their four levels.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -657,3 +668,10 @@ private fun pointAlong(points: List<GeoPoint>, meters: Double): GeoPoint {
     }
     return points.last()
 }
+
+/** Which vehicle the routes keep to: its name or kind, and its size. */
+internal fun vehicleNote(v: app.brumi.core.model.Vehicle): String =
+    listOf(
+        "Voor " + v.description.ifBlank { v.type?.label ?: "je voertuig" },
+        v.sizeSummary,
+    ).filter { it.isNotBlank() }.joinToString(" · ")

@@ -455,6 +455,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuVehicle() = shoot("menu-voertuig") { Menu(MenuPage.VEHICLE) }
 
     @Test
+    fun menuLorry() = shoot("menu-voertuig-vrachtwagen") { Menu(MenuPage.VEHICLE, vehicles = listOf(SAMPLE_LORRY)) }
+
+    @Test
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
@@ -503,6 +506,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     private fun Menu(
         page: MenuPage,
         warning: ReportType = ReportType.SPEED_CAMERA,
+        vehicles: List<Vehicle> = SAMPLE_VEHICLES,
     ) {
         MenuScreen(
             MenuUiState(
@@ -518,8 +522,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 showFuel = true,
                 home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 appVersion = "0.1.11",
-                vehicles = SAMPLE_VEHICLES,
-                activeVehicleId = SAMPLE_VEHICLES.first().id,
+                vehicles = vehicles,
+                activeVehicleId = vehicles.first().id,
                 myPlaces = SAMPLE_MY_PLACES,
             ),
             MenuActions(),
@@ -643,6 +647,21 @@ private val SAMPLE_MY_PLACES =
         ),
         MyPlace("mum", "Mama", "heart", Place("Dorpsstraat 4", "3981 EA Bunnik", GeoPoint(52.066, 5.198)), uses = 3),
         MyPlace("work", "Werk", "work"),
+    )
+
+private val SAMPLE_LORRY =
+    Vehicle(
+        "lorry",
+        "DAF XF",
+        "BX-12-YZ",
+        VehicleType.TRUCK,
+        Drive.DIESEL,
+        heightM = 4.0,
+        widthM = 2.55,
+        lengthM = 16.5,
+        weightT = 32.0,
+        axleLoadT = 11.5,
+        hazmat = true,
     )
 
 private val SAMPLE_VEHICLES =

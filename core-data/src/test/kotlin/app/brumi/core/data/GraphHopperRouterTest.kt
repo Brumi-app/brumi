@@ -145,6 +145,20 @@ class GraphHopperRouterTest {
             assertFalse(CombinedRouter(main, null).hasCurvy)
         }
 
+    @Test
+    fun `a vehicle with a size never gets GraphHopper's curvy route, which does not know it`() =
+        runTest {
+            val scenic = Route(emptyList(), emptyList(), 1.0, 1.0, place)
+            val curvy = Route(emptyList(), emptyList(), 2.0, 2.0, place)
+            val router = CombinedRouter(FixedRouter(scenic), FixedRouter(curvy))
+            val caravan =
+                app.brumi.core.model
+                    .Vehicle("c", "Golf", trailer = true)
+            val options = RouteOptions(preference = RoutePreference.CURVY, vehicle = caravan)
+            assertSame(scenic, router.route(GeoPoint(50.3, 6.9), place, options))
+            assertSame(curvy, router.route(GeoPoint(50.3, 6.9), place, options.copy(vehicle = null)))
+        }
+
     private class FixedRouter(val route: Route) : Router {
         override suspend fun routes(
             from: GeoPoint,

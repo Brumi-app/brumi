@@ -65,18 +65,67 @@ data class Vehicle(
     val drive: Drive? = null,
     /** Plugs the vehicle takes; only for electric and plug-in hybrid. */
     val plugs: Set<Connector> = emptySet(),
+    /** Size and weight, with a trailer or caravan included when it has one; null is not known. */
+    val heightM: Double? = null,
+    val widthM: Double? = null,
+    val lengthM: Double? = null,
+    /** The actual weight in tonnes, as signs for a maximum weight mean it. */
+    val weightT: Double? = null,
+    /** The heaviest axle in tonnes; lorries and buses only. */
+    val axleLoadT: Double? = null,
+    /** Pulls a trailer or caravan: slower on the road, so slower in the route times. */
+    val trailer: Boolean = false,
+    /** Carries dangerous goods (ADR); lorries only. Routes stay out of tunnels and roads closed to them. */
+    val hazmat: Boolean = false,
 ) {
     /** "Tesla Model 3 · AB-123-C" */
     val title: String get() = listOf(description, plate).filter { it.isNotBlank() }.joinToString(" · ")
 
-    /** "Auto · Elektrisch · CCS, Type 2" */
+    /** "Auto · Elektrisch · CCS, Type 2", then the size when known. */
     val summary: String
         get() =
             listOfNotNull(
                 type?.label,
                 drive?.label,
                 plugs.takeIf { drive?.charges == true && it.isNotEmpty() }?.joinToString(", ") { it.label },
+                sizeSummary.ifEmpty { null },
             ).joinToString(" · ")
+
+    /** "4 m hoog · 18 t · aanhanger"; empty when nothing about the size is known. */
+    val sizeSummary: String
+        get() =
+            listOfNotNull(
+                heightM?.let { "${it.formatSize()} m hoog" },
+                widthM?.let { "${it.formatSize()} m breed" },
+                lengthM?.let { "${it.formatSize()} m lang" },
+                weightT?.let { "${it.formatSize()} t" },
+                "aanhanger".takeIf { trailer },
+                "ADR".takeIf { hazmat },
+            ).joinToString(" · ")
+
+    /** Whether routes for this vehicle differ from those for an ordinary car. */
+    val routesDifferently: Boolean
+        get() =
+            type == VehicleType.TRUCK ||
+                type == VehicleType.BUS ||
+                trailer ||
+                hazmat ||
+                listOf(heightM, widthM, lengthM, weightT, axleLoadT).any { it != null }
+
+    /**
+     * About the fastest it goes on the motorway, for route times; null for an ordinary car. Lorries and other
+     * vehicles over 3.5 t: 80 km/h (the limit in Nederland and Duitsland, and about where their governor stops
+     * elsewhere). A car with a trailer or caravan: 90 km/h, the Dutch limit. A bus: 100 km/h.
+     */
+    val maxSpeedKmh: Int?
+        get() =
+            when {
+                type == VehicleType.TRUCK -> 80
+                (weightT ?: 0.0) > 3.5 -> 80
+                type == VehicleType.BUS -> 100
+                trailer -> 90
+                else -> null
+            }
 
     /**
      * Whether this vehicle can use [place]. A charger needs a plug that fits (any charger when the plugs are not
@@ -105,4 +154,11 @@ data class Vehicle(
     private companion object {
         val COMMON_FUELS = setOf(FuelType.PETROL, FuelType.DIESEL)
     }
+}
+
+/** "4", "2,55": a size as the Dutch write it, without needless decimals. */
+fun Double.formatSize(): String {
+    val rounded = Math.round(this * 100) / 100.0
+    val text = if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+    return text.replace('.', ',')
 }

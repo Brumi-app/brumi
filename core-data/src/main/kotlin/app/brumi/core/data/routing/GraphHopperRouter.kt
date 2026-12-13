@@ -221,7 +221,8 @@ class CombinedRouter(
         heading: Double?,
         alternates: Int,
     ): List<Route> {
-        if (options.preference == RoutePreference.CURVY && curvy != null) {
+        // GraphHopper's curvy profile knows nothing about a vehicle's size: a lorry or caravan gets the scenic route.
+        if (options.preference == RoutePreference.CURVY && curvy != null && options.vehicle == null) {
             try {
                 return curvy.routes(from, to, options, heading, alternates)
             } catch (_: ServiceException) {

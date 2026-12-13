@@ -244,6 +244,8 @@ fun TextInputRow(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     capitals: Boolean = false,
+    /** A number with decimals, such as a height in meters: the keyboard shows digits. */
+    decimal: Boolean = false,
 ) {
     val t = BrumiTheme.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -262,6 +264,12 @@ fun TextInputRow(
                             androidx.compose.ui.text.input.KeyboardCapitalization.Characters
                         } else {
                             androidx.compose.ui.text.input.KeyboardCapitalization.Sentences
+                        },
+                    keyboardType =
+                        if (decimal) {
+                            androidx.compose.ui.text.input.KeyboardType.Decimal
+                        } else {
+                            androidx.compose.ui.text.input.KeyboardType.Text
                         },
                 ),
             modifier =
