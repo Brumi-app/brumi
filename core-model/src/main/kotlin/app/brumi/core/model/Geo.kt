@@ -102,4 +102,6 @@ data class Route(
     val lengthMeters: Double,
     val durationSeconds: Double,
     val destination: Place,
+    /** Planned with the routing server's live traffic: [durationSeconds] includes the queues it knew. */
+    val liveTraffic: Boolean = false,
 )

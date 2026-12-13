@@ -1,5 +1,6 @@
 package app.brumi.core.model
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,5 +56,19 @@ class VehicleTest {
         assertFalse(v.canUse(fast))
         assertTrue(v.canUse(shell))
         assertFalse(v.canUse(lpg))
+    }
+
+    @Test
+    fun `size summary and route speed`() {
+        val camper = Vehicle("c", "Camper", type = VehicleType.CAMPER, heightM = 3.1, weightT = 4.25, trailer = true)
+        assertEquals("3,1 m hoog · 4,25 t · aanhanger", camper.sizeSummary)
+        assertEquals(80, camper.maxSpeedKmh)
+        assertEquals(90, Vehicle("a", "Golf", trailer = true).maxSpeedKmh)
+        assertEquals(80, Vehicle("t", "DAF", type = VehicleType.TRUCK).maxSpeedKmh)
+        assertEquals(null, Vehicle("a", "Golf", type = VehicleType.CAR).maxSpeedKmh)
+        assertFalse(Vehicle("a", "Golf", type = VehicleType.CAMPER).routesDifferently)
+        assertTrue(Vehicle("t", "DAF", type = VehicleType.TRUCK).routesDifferently)
+        assertEquals("2,55", 2.55.formatSize())
+        assertEquals("4", 4.0.formatSize())
     }
 }

@@ -35,13 +35,24 @@ De eerste start duurt lang: Valhalla bouwt de routegraaf (ongeveer een uur) en P
 landendumps van GraphHopper (ook ongeveer een uur). GraphHopper voegt de OSM-extracten samen en bouwt daarna
 zijn eigen graaf voor bochtige routes (een tot twee uur, ±6 GB geheugen). Volgen met `docker compose logs -f valhalla photon`.
 
+Valhalla krijgt een bestand voor live verkeer (`valhalla/custom_files/traffic.tar`). De server schrijft daar
+elke halve minuut de gemeten snelheden van NDW in (alleen trage stukken snelweg), zodat routes om files heen
+gaan en hun reistijd de file al bevat. Het bestand moet van gebruiker 10001 zijn (de server in de container).
+De server zet ook de maximumsnelheden van Rijkswaterstaat (WKD, maandelijks) om naar OSM-wegen via de eigen
+Valhalla en bewaart het resultaat in `server-data/` (ook van 10001).
+
+`build-valhalla.sh` doet de eerste bouw van Valhalla met verkeersbestand op een bestaande installatie, test
+twee routes en zet de app daarna over (haalt `ROUTING_URL` uit `.env`). GraphHopper staat tijdens de bouw stil.
+
 ## Bijwerken
 
-`update-data.sh` haalt nieuwe OSM-gegevens op, bouwt routegraaf en zoekindex naast de huidige en wisselt ze
-daarna om, dus de app blijft werken. Eens per week via cron:
+`update-data.sh` haalt nieuwe OSM-gegevens op, bouwt routegraaf, bochtige graaf en zoekindex naast de huidige
+en wisselt ze daarna om, dus routes en zoeken blijven werken (bochtige routes zijn tijdens de run weg). Eens
+per week via systemd (woensdagnacht 02:00):
 
 ```
-0 3 * * 0  brumi  /opt/brumi/update-data.sh >> /opt/brumi/update.log 2>&1
+sudo cp systemd/brumi-update-data.* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now brumi-update-data.timer
 ```
 
 Een nieuwe versie van de server: `./gradlew -p server installDist`, `build/install` en `Dockerfile` naar

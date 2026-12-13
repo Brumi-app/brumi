@@ -136,23 +136,52 @@ object ConditionalLimits {
     }
 }
 
-/** Keeps the table in memory and refreshes it once a day. */
+/**
+ * Keeps the table in memory and refreshes it once a day. The official Dutch limits ([official], from
+ * Rijkswaterstaat) go into the same table and win over OSM where both know a way.
+ */
 class ConditionalLimitImporter(
     private val overpass: Overpass = Overpass(),
+    private val official: () -> ConditionalTable? = { null },
 ) {
     private val log = LoggerFactory.getLogger(ConditionalLimitImporter::class.java)
 
     @Volatile
-    var table: ConditionalTable = ConditionalTable(emptyList(), 0)
-        private set
+    private var osm: ConditionalTable = ConditionalTable(emptyList(), 0)
+
+    @Volatile
+    private var merged: Triple<ConditionalTable, ConditionalTable?, ConditionalTable>? = null
+
+    /** OSM's time-dependent limits with the official ones in place of OSM's where they overlap. */
+    val table: ConditionalTable
+        get() {
+            val o = osm
+            val f = official()
+            merged?.let { (a, b, m) -> if (a === o && b === f) return m }
+            val m = if (f == null) o else ConditionalTable(merge(o.groups, f.groups), maxOf(o.updatedAt, f.updatedAt))
+            merged = Triple(o, f, m)
+            return m
+        }
 
     fun refresh() {
         val groups = ConditionalLimits.parseCsv(overpass.query(ConditionalLimits.QUERY))
         val ways = groups.sumOf { it.ways.size }
         // Keep the last good table when a download comes back (nearly) empty.
         if (ways < 100) throw IllegalStateException("Too few conditional limits from Overpass: $ways")
-        table = ConditionalTable(groups, System.currentTimeMillis())
+        osm = ConditionalTable(groups, System.currentTimeMillis())
         log.info("OSM: {} ways with time-dependent limits in {} groups", ways, groups.size)
+    }
+
+    companion object {
+        /** [osm] without the ways that [official] covers, then [official]. */
+        fun merge(
+            osm: List<ConditionalGroup>,
+            official: List<ConditionalGroup>,
+        ): List<ConditionalGroup> {
+            val taken = official.flatMapTo(HashSet()) { it.ways }
+            val rest = osm.mapNotNull { g -> g.ways.filter { it !in taken }.takeIf { it.isNotEmpty() }?.let { g.copy(ways = it) } }
+            return rest + official
+        }
     }
 
     fun start(scope: CoroutineScope) {

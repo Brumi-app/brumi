@@ -187,6 +187,86 @@ class RoutingAndSearchTest {
         }
 
     @Test
+    fun `a lorry is routed as a lorry with its size, unknown sizes as the largest european lorry`() {
+        val router = ValhallaRouter("https://x", http)
+        val lorry =
+            app.brumi.core.model.Vehicle(
+                "t",
+                "DAF",
+                "BX-12-YZ",
+                app.brumi.core.model.VehicleType.TRUCK,
+                heightM = 3.8,
+                weightT = 18.0,
+                hazmat = true,
+            )
+        val body =
+            router.request(
+                GeoPoint(52.0, 5.0),
+                Place("B", "", GeoPoint(52.1, 5.1)),
+                RouteOptions(vehicle = lorry),
+                null,
+            )
+        assertEquals("\"truck\"", body["costing"].toString())
+        val truck = body["costing_options"]!!.jsonObject["truck"]!!.jsonObject
+        assertEquals("3.8", truck["height"].toString())
+        assertEquals("18.0", truck["weight"].toString())
+        assertEquals("2.55", truck["width"].toString())
+        assertEquals("18.75", truck["length"].toString())
+        assertEquals("11.5", truck["axle_load"].toString())
+        assertEquals("true", truck["hazmat"].toString())
+        assertEquals("80", truck["top_speed"].toString())
+        // This trip's weight and height win over the vehicle's own.
+        val loaded =
+            router
+                .request(
+                    GeoPoint(52.0, 5.0),
+                    Place("B", "", GeoPoint(52.1, 5.1)),
+                    RouteOptions(vehicle = lorry.copy(tripWeightT = 12.0, tripHeightM = 4.2)),
+                    null,
+                )["costing_options"]!!
+                .jsonObject["truck"]!!
+                .jsonObject
+        assertEquals("12.0", loaded["weight"].toString())
+        assertEquals("4.2", loaded["height"].toString())
+        // The licence plate and the description never go to the routing server.
+        assertTrue(!body.toString().contains("BX-12-YZ") && !body.toString().contains("DAF"))
+    }
+
+    @Test
+    fun `a car with a caravan keeps its own sizes and drives 90, an ordinary car sends none`() {
+        val router = ValhallaRouter("https://x", http)
+        val caravan =
+            app.brumi.core.model.Vehicle(
+                "c",
+                "Golf",
+                type = app.brumi.core.model.VehicleType.CAR,
+                lengthM = 11.0,
+                trailer = true,
+            )
+        val to = Place("B", "", GeoPoint(52.1, 5.1))
+        val body = router.request(GeoPoint(52.0, 5.0), to, RouteOptions(vehicle = caravan), null)
+        assertEquals("\"auto\"", body["costing"].toString())
+        val auto = body["costing_options"]!!.jsonObject["auto"]!!.jsonObject
+        assertEquals("11.0", auto["length"].toString())
+        assertEquals("90", auto["top_speed"].toString())
+        assertNull(auto["height"])
+        assertNull(auto["weight"])
+        // Economical stays at the slower of the two.
+        val eco =
+            router.request(
+                GeoPoint(52.0, 5.0),
+                to,
+                RouteOptions(vehicle = caravan, preference = app.brumi.core.data.routing.RoutePreference.ECO),
+                null,
+            )
+        assertEquals("90", eco["costing_options"]!!.jsonObject["auto"]!!.jsonObject["top_speed"].toString())
+        val plain = router.request(GeoPoint(52.0, 5.0), to, RouteOptions(), null)
+        val plainAuto = plain["costing_options"]!!.jsonObject["auto"]!!.jsonObject
+        assertNull(plainAuto["top_speed"])
+        assertNull(plainAuto["length"])
+    }
+
+    @Test
     fun `photon results are parsed and limited to the region`() =
         runTest {
             server.enqueue(MockResponse.Builder().body(PHOTON).build())
@@ -271,6 +351,8 @@ class RoutingAndSearchTest {
                     .RouteOptions(avoid = listOf(GeoPoint(52.05, 5.05))),
                 null,
             )
+        // Leaving now, so the routing server's live traffic counts.
+        assertEquals("0", body["date_time"]!!.jsonObject["type"].toString())
         val square = body["exclude_polygons"]!!.jsonArray.single().jsonArray
         assertEquals(5, square.size)
         assertEquals(square.first(), square.last())

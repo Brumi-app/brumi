@@ -194,10 +194,11 @@ class NavigationRun(
         engine = e
         voice = VoiceGuide(route, current.value.voiceDetail)
         scope.launch {
-            // Without limits or lanes the trip simply shows no sign or lane arrows.
+            // Without limits or lanes the trip simply shows no sign or lane arrows. A lorry, bus or caravan sees
+            // its own limit where that is lower than the road's.
             e.speedProfile =
                 try {
-                    speedLimits.along(route)
+                    speedLimits.along(route).forVehicle(current.value.activeVehicle)
                 } catch (_: ServiceException) {
                     null
                 }
@@ -209,7 +210,7 @@ class NavigationRun(
                 // No lanes.
             }
         }
-        e.delayAhead = { along -> ahead.traffic.delayAhead(along) }
+        e.delayAhead = ::extraDelay
         ahead.pointAt = e::pointAlong
         ahead.line = route.points
         refreshRoad(route)
@@ -220,11 +221,22 @@ class NavigationRun(
         }
     }
 
+    /**
+     * The queues the route's own time already holds: those in the routing server's live traffic when the
+     * route was planned (see [Route.liveTraffic]). Taken from the first traffic answer for the route.
+     */
+    private var includedTraffic: TrafficAlong? = null
+
+    /** Delay ahead on top of the route's own time. */
+    private fun extraDelay(along: Double): Int =
+        (ahead.traffic.delayAhead(along) - (includedTraffic?.delayAhead(along) ?: 0)).coerceAtLeast(0)
+
     /** Reports and traffic along the route, every minute while driving. Without a server: nothing. */
     private fun refreshRoad(route: Route) {
         roadJob?.cancel()
         ahead.reports = emptyList()
         ahead.traffic = TrafficAlong()
+        includedTraffic = null
         if (!reports.available && !trafficFeed.available) return
         roadJob =
             scope.launch {
@@ -236,7 +248,14 @@ class NavigationRun(
                     }
                     lastPoint?.let { trafficArea(it) }
                     try {
-                        ahead.traffic = trafficFeed.along(route)
+                        val traffic = trafficFeed.along(route)
+                        if (includedTraffic == null) {
+                            includedTraffic =
+                                TrafficAlong(
+                                    jams = if (route.liveTraffic) traffic.jams.filter { it.routed } else emptyList(),
+                                )
+                        }
+                        ahead.traffic = traffic
                         adviseReroute(route)
                     } catch (_: ServiceException) {
                         // Keep the last known traffic.
@@ -270,7 +289,7 @@ class NavigationRun(
     private suspend fun adviseReroute(route: Route) {
         val from = lastPoint ?: return
         val along = _state.value.update?.distanceAlongMeters ?: return
-        val delay = ahead.traffic.delayAhead(along)
+        val delay = extraDelay(along)
         val now = System.currentTimeMillis()
         val grown = delay >= lastAdviceDelay + DELAY_GROWTH_S
         if (delay < MIN_DELAY_FOR_ADVICE_S ||
@@ -311,7 +330,7 @@ class NavigationRun(
                 .mapNotNull { alt ->
                     val altDelay =
                         try {
-                            trafficFeed.along(alt).delayAhead(0.0)
+                            trafficFeed.along(alt).delayAhead(0.0, skipRouted = alt.liveTraffic)
                         } catch (_: ServiceException) {
                             return@mapNotNull null
                         }

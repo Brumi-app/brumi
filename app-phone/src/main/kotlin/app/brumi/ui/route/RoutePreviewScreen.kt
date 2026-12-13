@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,7 +50,10 @@ import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteReport
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.VehicleType
 import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.formatSize
+import app.brumi.core.model.parseSize
 import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
 import app.brumi.core.navigation.RoadAhead
@@ -61,6 +68,7 @@ import app.brumi.trip.TripMode
 import app.brumi.trip.TripRepository
 import app.brumi.trip.VehicleEnergyStore
 import app.brumi.ui.components.ListRow
+import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.isLandscape
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,9 +102,24 @@ data class RoutePreviewState(
     val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
     /** Curvy routes per level, once planned; a level that failed maps to null. */
     val curvyRoutes: Map<CurvyLevel, Route?> = emptyMap(),
+    /** "Voor Vrachtwagen · 4 m hoog · 40 t" when the routes are planned for a vehicle's size; null for a car. */
+    val vehicleNote: String? = null,
+    /** A lorry's weight and height for this trip, to check or change before leaving; null for other vehicles. */
+    val tripLoad: TripLoad? = null,
 ) {
     val route: Route?
         get() = if (curvyTab) curvyRoutes[curvyLevel] else choices.getOrNull(selected)?.route
+}
+
+/** What a lorry carries on this trip: its actual weight and its height with the load; null is not given. */
+data class TripLoad(val weightT: Double?, val heightM: Double?) {
+    /** "32 t · 4,1 m hoog", or a prompt when nothing is given. */
+    val text: String
+        get() =
+            listOfNotNull(
+                weightT?.let { "${it.formatSize()} t" },
+                heightM?.let { "${it.formatSize()} m hoog" },
+            ).joinToString(" · ").ifEmpty { "Gewicht en hoogte invullen" }
 }
 
 @HiltViewModel
@@ -163,7 +186,17 @@ class RoutePreviewViewModel
                             }
                         trip.preference = choices[first].preferences.firstOrNull()
                         planCurvy(start.point, destination, options, choices.first().route)
-                        _state.value.copy(choices = choices, selected = first, loading = false, energy = advice)
+                        _state.value.copy(
+                            choices = choices,
+                            selected = first,
+                            loading = false,
+                            energy = advice,
+                            vehicleNote = options.vehicle?.let(::vehicleNote),
+                            tripLoad =
+                                options.vehicle
+                                    ?.takeIf { it.type == VehicleType.TRUCK }
+                                    ?.let { TripLoad(it.routeWeightT, it.routeHeightM) },
+                        )
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
@@ -192,6 +225,15 @@ class RoutePreviewViewModel
                 if (!differs) return@launch
                 // Only offered: the preview stays on the ordinary choices until the driver opens the tab.
                 _state.update { it.copy(curvyOffered = true, curvyLevel = level, curvyRoutes = it.curvyRoutes + found) }
+            }
+        }
+
+        /** A lorry's weight and height for this trip: remembered for the next trip too, and the routes again. */
+        fun setTripLoad(load: TripLoad) {
+            viewModelScope.launch {
+                val id = settings.settings.first().activeVehicleId ?: return@launch
+                settings.setTripLoad(id, load.weightT, load.heightM)
+                compute()
             }
         }
 
@@ -247,7 +289,8 @@ class RoutePreviewViewModel
                     val marks =
                         along?.let { delayMarks(c.route, it) }.orEmpty() +
                             enforcementMarks(c.route, enforcement, warnings)
-                    val delay = along?.jams.orEmpty().sumOf { it.delaySeconds } / 60
+                    // Queues in the route's own time (live traffic of the routing server) are not added again.
+                    val delay = (along?.delayAhead(0.0, skipRouted = c.route.liveTraffic) ?: 0) / 60
                     _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works, delay, marks))) }
                 }
             }
@@ -339,6 +382,7 @@ fun RoutePreviewRoute(
         onSelect = viewModel::select,
         onCurvyTab = viewModel::showCurvy,
         onCurvyLevel = viewModel::selectLevel,
+        onTripLoad = viewModel::setTripLoad,
         onPlanEnergy = viewModel::planEnergyStops,
         satellite = satellite,
         onToggleSatellite = onToggleSatellite,
@@ -393,6 +437,7 @@ fun RoutePreviewScreen(
     onPlanEnergy: () -> Unit = {},
     onCurvyTab: (Boolean) -> Unit = {},
     onCurvyLevel: (CurvyLevel) -> Unit = {},
+    onTripLoad: (TripLoad) -> Unit = {},
     satellite: Boolean = false,
     onToggleSatellite: () -> Unit = {},
     /** The time the arrival is counted from; fixed in screenshot tests. */
@@ -460,6 +505,10 @@ fun RoutePreviewScreen(
                 state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
+                state.vehicleNote?.let {
+                    Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
+                }
+                state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
                 if (state.curvyOffered && !state.loading && state.error == null) {
                     // Two tabs: the usual choices, and curvy roads with their four levels.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -655,4 +704,47 @@ private fun pointAlong(points: List<GeoPoint>, meters: Double): GeoPoint {
         left -= step
     }
     return points.last()
+}
+
+/**
+ * Which vehicle the routes keep to: its name or kind, and its size. A lorry's weight and height are in the row
+ * for this trip below it.
+ */
+internal fun vehicleNote(v: app.brumi.core.model.Vehicle): String =
+    listOf(
+        "Voor " + v.description.ifBlank { v.type?.label ?: "je voertuig" },
+        if (v.type == VehicleType.TRUCK) "" else v.sizeSummary,
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+
+/** "Deze rit: 32 t · 4,1 m hoog"; tap to change the weight and height, and the routes are planned again. */
+@Composable
+private fun TripLoadRow(load: TripLoad, onChange: (TripLoad) -> Unit) {
+    val t = BrumiTheme.current
+    var editing by remember { mutableStateOf(false) }
+    ListRow(
+        title = "Deze rit",
+        subtitle = load.text,
+        trailing = if (editing) null else "Wijzig",
+        selected = editing,
+        onClick = { editing = !editing },
+    )
+    if (!editing) return
+    val weight = rememberTextFieldState(load.weightT?.formatSize().orEmpty())
+    val height = rememberTextFieldState(load.heightM?.formatSize().orEmpty())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextInputRow("Gewicht nu in ton", weight, Modifier.weight(1f), placeholder = "32", decimal = true)
+        TextInputRow("Hoogte met lading in m", height, Modifier.weight(1f), placeholder = "4", decimal = true)
+    }
+    t.slots.actionButton(
+        ActionButtonParams(
+            "Route aanpassen",
+            "check",
+            {
+                editing = false
+                onChange(TripLoad(parseSize(weight.text, 1.0..60.0), parseSize(height.text, 1.0..5.0)))
+            },
+            ButtonEmphasis.Primary,
+        ),
+        Modifier.fillMaxWidth(),
+    )
 }

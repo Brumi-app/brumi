@@ -69,14 +69,14 @@ class RoutePlanner
         /** Whether curvy routes can be planned at all (GraphHopper configured). */
         val curvyAvailable: Boolean get() = router.hasCurvy
 
-        /** The curvy route at [level]; null without GraphHopper or when it fails. */
+        /** The curvy route at [level]; null without GraphHopper, for a vehicle with a size, or when it fails. */
         suspend fun curvy(
             from: GeoPoint,
             to: Place,
             options: RouteOptions,
             level: CurvyLevel,
         ): Route? {
-            if (!router.hasCurvy) return null
+            if (!router.hasCurvy || options.vehicle != null) return null
             return try {
                 router.route(from, to, options.copy(preference = RoutePreference.CURVY, curvyLevel = level))
             } catch (_: ServiceException) {

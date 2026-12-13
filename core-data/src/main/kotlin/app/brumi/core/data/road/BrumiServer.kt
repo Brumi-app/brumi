@@ -227,6 +227,7 @@ object BrumiServer {
                     speedKmh = x["speedKmh"]?.jsonPrimitive?.intOrNull ?: 0,
                     jam = x.string("level") == "file",
                     delaySeconds = x["delaySeconds"]?.jsonPrimitive?.intOrNull ?: 0,
+                    routed = x["routed"]?.jsonPrimitive?.content == "true",
                 )
             }
         return TrafficAlong(events, portals, jams)

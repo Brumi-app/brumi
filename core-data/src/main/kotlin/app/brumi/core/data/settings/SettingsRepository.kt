@@ -23,9 +23,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -346,6 +348,17 @@ class SettingsRepository
             }
         }
 
+        /** A lorry's weight and height for this trip; null goes back to the vehicle's own. */
+        suspend fun setTripLoad(id: String, weightT: Double?, heightM: Double?) {
+            store.edit { p ->
+                val list = p[VEHICLES]?.let(::decodeVehicles).orEmpty()
+                p[VEHICLES] =
+                    encodeVehicles(
+                        list.map { if (it.id == id) it.copy(tripWeightT = weightT, tripHeightM = heightM) else it },
+                    )
+            }
+        }
+
         suspend fun removeVehicle(id: String) {
             store.edit { p ->
                 p[VEHICLES] = encodeVehicles(p[VEHICLES]?.let(::decodeVehicles).orEmpty().filter { it.id != id })
@@ -392,7 +405,7 @@ class SettingsRepository
         }
     }
 
-/** The avoid-settings as routing options. */
+/** The avoid-settings and the vehicle driven now as routing options. */
 val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
@@ -403,6 +416,7 @@ val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
                 routePreference,
                 curvyLevel = curvyLevel,
                 avoidEnforcement = avoidEnforcement,
+                vehicle = activeVehicle?.takeIf { it.routesDifferently },
             )
 
 internal fun encodeVehicles(list: List<Vehicle>): String =
@@ -416,6 +430,16 @@ internal fun encodeVehicles(list: List<Vehicle>): String =
                     v.type?.let { put("type", it.name) }
                     v.drive?.let { put("drive", it.name) }
                     putJsonArray("plugs") { v.plugs.forEach { add(it.key) } }
+                    v.heightM?.let { put("height", it) }
+                    v.widthM?.let { put("width", it) }
+                    v.lengthM?.let { put("length", it) }
+                    v.weightT?.let { put("weight", it) }
+                    v.axleLoadT?.let { put("axleLoad", it) }
+                    if (v.trailer) put("trailer", true)
+                    if (v.hazmat) put("hazmat", true)
+                    if (v.tempo100) put("tempo100", true)
+                    v.tripWeightT?.let { put("tripWeight", it) }
+                    v.tripHeightM?.let { put("tripHeight", it) }
                 },
             )
         }
@@ -427,6 +451,8 @@ internal fun decodeVehicles(s: String): List<Vehicle> =
             val o = e.jsonObject
 
             fun str(key: String) = o[key]?.jsonPrimitive?.contentOrNull
+
+            fun num(key: String) = o[key]?.jsonPrimitive?.doubleOrNull
             Vehicle(
                 id = str("id") ?: return@mapNotNull null,
                 description = str("description").orEmpty(),
@@ -439,6 +465,16 @@ internal fun decodeVehicles(s: String): List<Vehicle> =
                         .orEmpty()
                         .mapNotNull { it.jsonPrimitive.contentOrNull?.let(Connector::fromKey) }
                         .toSet(),
+                heightM = num("height"),
+                widthM = num("width"),
+                lengthM = num("length"),
+                weightT = num("weight"),
+                axleLoadT = num("axleLoad"),
+                trailer = o["trailer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                hazmat = o["hazmat"]?.jsonPrimitive?.booleanOrNull ?: false,
+                tempo100 = o["tempo100"]?.jsonPrimitive?.booleanOrNull ?: false,
+                tripWeightT = num("tripWeight"),
+                tripHeightM = num("tripHeight"),
             )
         }
     }.getOrDefault(emptyList())

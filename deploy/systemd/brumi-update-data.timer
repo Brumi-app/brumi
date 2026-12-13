@@ -1,0 +1,9 @@
+[Unit]
+Description=Brumi: weekly refresh of routing and search data, Wednesday night
+
+[Timer]
+OnCalendar=Wed *-*-* 02:00:00 Europe/Amsterdam
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
