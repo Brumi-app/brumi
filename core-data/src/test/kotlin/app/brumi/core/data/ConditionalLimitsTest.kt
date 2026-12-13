@@ -88,6 +88,30 @@ class ConditionalLimitsTest {
     }
 
     @Test
+    fun `a lorry sees its own limit, also on the autobahn without one and under a time rule`() {
+        val profile =
+            ValhallaSpeedLimits.parse(
+                Json
+                    .parseToJsonElement(
+                        """{"admins":[{"country_code":"NL"},{"country_code":"DE"}],"edges":[
+                          {"speed_limit":130,"road_class":"motorway","length":1.0,"end_node":{"admin_index":0}},
+                          {"speed_limit":250,"road_class":"motorway","length":1.0,"end_node":{"admin_index":1}},
+                          {"speed_limit":100,"road_class":"primary","length":1.0,"end_node":{"admin_index":1}}]}""",
+                    ).jsonObject,
+            )
+        val lorry =
+            app.brumi.core.model
+                .Vehicle("t", "DAF", type = app.brumi.core.model.VehicleType.TRUCK)
+        val morning = LocalDateTime.of(2026, 12, 10, 8, 0)
+        assertEquals(100, profile.limitAt(500.0, morning))
+        assertNull(profile.limitAt(1_500.0, morning))
+        val forLorry = profile.forVehicle(lorry)
+        assertEquals(80, forLorry.limitAt(500.0, morning))
+        assertEquals(80, forLorry.limitAt(1_500.0, morning))
+        assertEquals(60, forLorry.limitAt(2_500.0, morning))
+    }
+
+    @Test
     fun `a route ending on a parking lot arrives where the lot begins`() {
         fun parse(
             edges: String,

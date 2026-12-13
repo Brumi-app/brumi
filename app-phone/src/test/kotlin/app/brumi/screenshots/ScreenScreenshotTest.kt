@@ -68,6 +68,7 @@ import app.brumi.ui.navigation.RouteOverview
 import app.brumi.ui.onboarding.OnboardingScreen
 import app.brumi.ui.route.RoutePreviewScreen
 import app.brumi.ui.route.RoutePreviewState
+import app.brumi.ui.route.TripLoad
 import app.brumi.ui.search.SearchMode
 import app.brumi.ui.search.SearchScreen
 import app.brumi.ui.search.SearchUiState
@@ -298,6 +299,29 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun routeLorry() =
+        shoot("route-vrachtwagen") {
+            val to = Place("Distributiecentrum", "Tilburg", GeoPoint(51.56, 5.08))
+            val route =
+                Route(listOf(GeoPoint(52.09, 5.12), GeoPoint(51.56, 5.08)), emptyList(), 78_000.0, 4_200.0, to)
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste route", route)),
+                        loading = false,
+                        vehicleNote = "Voor DAF XF",
+                        tripLoad = TripLoad(27.5, 4.0),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
     fun routeCurvy() =
         shoot("route-bochtig") {
             val to = Place("Hohe Acht", "Adenau", GeoPoint(50.38, 7.0))
@@ -455,6 +479,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuVehicle() = shoot("menu-voertuig") { Menu(MenuPage.VEHICLE) }
 
     @Test
+    fun menuLorry() = shoot("menu-voertuig-vrachtwagen") { Menu(MenuPage.VEHICLE, vehicles = listOf(SAMPLE_LORRY)) }
+
+    @Test
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
@@ -503,6 +530,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     private fun Menu(
         page: MenuPage,
         warning: ReportType = ReportType.SPEED_CAMERA,
+        vehicles: List<Vehicle> = SAMPLE_VEHICLES,
     ) {
         MenuScreen(
             MenuUiState(
@@ -518,8 +546,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 showFuel = true,
                 home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 appVersion = "0.1.11",
-                vehicles = SAMPLE_VEHICLES,
-                activeVehicleId = SAMPLE_VEHICLES.first().id,
+                vehicles = vehicles,
+                activeVehicleId = vehicles.first().id,
                 myPlaces = SAMPLE_MY_PLACES,
             ),
             MenuActions(),
@@ -643,6 +671,21 @@ private val SAMPLE_MY_PLACES =
         ),
         MyPlace("mum", "Mama", "heart", Place("Dorpsstraat 4", "3981 EA Bunnik", GeoPoint(52.066, 5.198)), uses = 3),
         MyPlace("work", "Werk", "work"),
+    )
+
+private val SAMPLE_LORRY =
+    Vehicle(
+        "lorry",
+        "DAF XF",
+        "BX-12-YZ",
+        VehicleType.TRUCK,
+        Drive.DIESEL,
+        heightM = 4.0,
+        widthM = 2.55,
+        lengthM = 16.5,
+        weightT = 32.0,
+        axleLoadT = 11.5,
+        hazmat = true,
     )
 
 private val SAMPLE_VEHICLES =

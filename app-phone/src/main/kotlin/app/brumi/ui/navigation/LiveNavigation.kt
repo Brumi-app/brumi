@@ -194,10 +194,11 @@ class NavigationRun(
         engine = e
         voice = VoiceGuide(route, current.value.voiceDetail)
         scope.launch {
-            // Without limits or lanes the trip simply shows no sign or lane arrows.
+            // Without limits or lanes the trip simply shows no sign or lane arrows. A lorry, bus or caravan sees
+            // its own limit where that is lower than the road's.
             e.speedProfile =
                 try {
-                    speedLimits.along(route)
+                    speedLimits.along(route).forVehicle(current.value.activeVehicle)
                 } catch (_: ServiceException) {
                     null
                 }

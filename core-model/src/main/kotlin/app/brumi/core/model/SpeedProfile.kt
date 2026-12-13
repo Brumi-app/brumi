@@ -16,10 +16,27 @@ class SpeedProfile(
      * entering the lot counts as arriving.
      */
     val parkingFromMeters: Double? = null,
+    /** Per section the country (ISO code) and kind of road, for the limits of a lorry or caravan; may be empty. */
+    private val roads: List<Pair<String?, RoadKind>> = emptyList(),
+    /** Per section the vehicle's own legal maximum there ([forVehicle]); empty for an ordinary car. */
+    private val caps: List<Int?> = emptyList(),
 ) {
     init {
         require(startsMeters.size == limits.size)
         require(conditional.isEmpty() || conditional.size == limits.size)
+        require(roads.isEmpty() || roads.size == limits.size)
+        require(caps.isEmpty() || caps.size == limits.size)
+    }
+
+    /**
+     * The limits for [vehicle]: everywhere the lower of the road's limit and the vehicle's own maximum there. On a
+     * motorway without a limit (the Autobahn) the vehicle's maximum is the limit. Unchanged for an ordinary car.
+     */
+    fun forVehicle(vehicle: Vehicle?): SpeedProfile {
+        if (vehicle == null || roads.isEmpty()) return this
+        val capped = roads.map { (country, kind) -> vehicle.speedCap(country, kind) }
+        if (capped.all { it == null }) return this
+        return SpeedProfile(startsMeters, limits, conditional, parkingFromMeters, roads, capped)
     }
 
     fun limitAt(
@@ -57,7 +74,12 @@ class SpeedProfile(
         i: Int,
         time: LocalDateTime,
     ): Int? {
-        val timed = conditional.getOrNull(i)?.firstOrNull { it.appliesAt(time) } ?: return limits[i]
-        return timed.kmh
+        val road = conditional.getOrNull(i)?.firstOrNull { it.appliesAt(time) }?.kmh ?: limits[i]
+        val cap = caps.getOrNull(i) ?: return road
+        return when {
+            road != null -> minOf(road, cap)
+            roads[i].second == RoadKind.MOTORWAY -> cap
+            else -> null
+        }
     }
 }

@@ -2,6 +2,7 @@ package app.brumi.core.data.routing
 
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.model.RoadKind
 import app.brumi.core.model.Route
 import app.brumi.core.model.SpeedProfile
 import app.brumi.core.model.TimedLimit
@@ -90,6 +91,7 @@ class ValhallaSpeedLimits(
             val starts = DoubleArray(edges.size)
             val limits = ArrayList<Int?>(edges.size)
             val conditional = ArrayList<List<TimedLimit>>(edges.size)
+            val roads = ArrayList<Pair<String?, RoadKind>>(edges.size)
             var at = 0.0
             var parkingFrom: Double? = null
             edges.forEachIndexed { i, e ->
@@ -113,7 +115,15 @@ class ValhallaSpeedLimits(
                         ?.jsonPrimitive
                         ?.intOrNull
                         ?.let { countries.getOrNull(it) }
-                val motorway = edge["road_class"]?.jsonPrimitive?.contentOrNull == "motorway"
+                val roadClass = edge["road_class"]?.jsonPrimitive?.contentOrNull
+                val motorway = roadClass == "motorway"
+                roads +=
+                    country to
+                    when (roadClass) {
+                        "motorway" -> RoadKind.MOTORWAY
+                        "trunk" -> RoadKind.EXPRESSWAY
+                        else -> RoadKind.OTHER
+                    }
                 // Dutch law since 2020: on every motorway at most 100 from 6:00 to 19:00, also where OSM only
                 // has the night limit. Comes first, so it wins over OSM's own daytime rules.
                 // Rijkswaterstaat's own limits (rules that cover the whole day) already hold the day limit.
@@ -128,6 +138,7 @@ class ValhallaSpeedLimits(
                 limits,
                 if (conditional.any { it.isNotEmpty() }) conditional else emptyList(),
                 lot,
+                roads,
             )
         }
     }

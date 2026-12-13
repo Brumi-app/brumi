@@ -7,6 +7,8 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.Vehicle
+import app.brumi.core.model.VehicleType
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -96,6 +98,12 @@ data class RouteOptions(
     val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
     /** Around speed cameras, police and average speed checks, however far ([EnforcementAvoidingRouter]). */
     val avoidEnforcement: Boolean = false,
+    /**
+     * A lorry, bus, camper or car with a trailer: routes keep off roads, bridges and tunnels it may not use (too
+     * high, wide, long or heavy) and are timed at its speed. Null for an ordinary car. Only the size and kind are
+     * sent to the routing server, never the description or the licence plate.
+     */
+    val vehicle: Vehicle? = null,
 )
 
 interface Router {
@@ -183,12 +191,13 @@ class ValhallaRouter(
                 add(location(to.point))
             },
         )
-        put("costing", "auto")
+        val costing = costingFor(options.vehicle)
+        put("costing", costing)
         // Leaving now: the routing server then uses its live traffic (queues measured by NDW) and today's
         // time-dependent restrictions.
         putJsonObject("date_time") { put("type", 0) }
         putJsonObject("costing_options") {
-            putJsonObject("auto") {
+            putJsonObject(costing) {
                 // Valhalla preferences run from 0 (avoid where possible) to 1 (prefer).
                 put(
                     "use_highways",
@@ -201,12 +210,13 @@ class ValhallaRouter(
                 )
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
+                var topSpeed = options.vehicle?.maxSpeedKmh
                 when (options.preference) {
                     RoutePreference.FASTEST -> Unit
                     RoutePreference.SHORTEST -> put("shortest", true)
                     // Economical: no more than 100 km/h, and distance weighs in as well as time.
                     RoutePreference.ECO -> {
-                        put("top_speed", ECO_TOP_SPEED)
+                        topSpeed = minOf(topSpeed ?: ECO_TOP_SPEED, ECO_TOP_SPEED)
                         put("use_distance", ECO_USE_DISTANCE)
                     }
                     // Scenic: off the motorway onto through roads, but no tracks or residential detours.
@@ -216,6 +226,8 @@ class ValhallaRouter(
                         put("use_living_streets", 0.0)
                     }
                 }
+                topSpeed?.let { put("top_speed", it) }
+                options.vehicle?.let { size(it, costing) }
             }
         }
         if (options.avoid.isNotEmpty()) {
@@ -250,6 +262,39 @@ class ValhallaRouter(
 
     companion object {
         private const val HEADING_TOLERANCE = 45
+
+        /** Valhalla's costing for [vehicle]: lorries and buses have their own, the rest drive as a car. */
+        internal fun costingFor(vehicle: Vehicle?): String =
+            when (vehicle?.type) {
+                VehicleType.TRUCK -> "truck"
+                VehicleType.BUS -> "bus"
+                else -> "auto"
+            }
+
+        /**
+         * The vehicle's size, for the restrictions on the way (maxheight, maxwidth, maxlength, maxweight; for a
+         * lorry also axle load and dangerous goods). A car leaves out what is not known, so nothing is avoided for
+         * it. A lorry would otherwise get Valhalla's American defaults (4.11 m high, 21.6 m long); unknown sizes
+         * are the largest allowed on European roads instead.
+         */
+        private fun kotlinx.serialization.json.JsonObjectBuilder.size(v: Vehicle, costing: String) {
+            val truck = costing == "truck"
+            (v.routeHeightM ?: EU_HEIGHT.takeIf { truck })?.let { put("height", it) }
+            (v.widthM ?: EU_WIDTH.takeIf { truck })?.let { put("width", it) }
+            (v.lengthM ?: EU_LENGTH.takeIf { truck })?.let { put("length", it) }
+            (v.routeWeightT ?: EU_WEIGHT.takeIf { truck })?.let { put("weight", it) }
+            if (truck) {
+                put("axle_load", v.axleLoadT ?: EU_AXLE_LOAD)
+                put("hazmat", v.hazmat)
+            }
+        }
+
+        /** The largest lorry on European roads (directive 96/53/EC): height, width, road train length, weight. */
+        private const val EU_HEIGHT = 4.0
+        private const val EU_WIDTH = 2.55
+        private const val EU_LENGTH = 18.75
+        private const val EU_WEIGHT = 40.0
+        private const val EU_AXLE_LOAD = 11.5
 
         /** Half the side of the square excluded around a jam. */
         private const val AVOID_HALF_METERS = 40.0
