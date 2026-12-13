@@ -508,6 +508,19 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuLorry() = shoot("menu-voertuig-vrachtwagen") { Menu(MenuPage.VEHICLE, vehicles = listOf(SAMPLE_LORRY)) }
 
     @Test
+    fun menuStops() =
+        shoot("menu-tussenstops") {
+            Menu(
+                MenuPage.STOPS,
+                stops =
+                    listOf(
+                        Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
+                        Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
+                    ),
+            )
+        }
+
+    @Test
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
@@ -557,6 +570,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         page: MenuPage,
         warning: ReportType = ReportType.SPEED_CAMERA,
         vehicles: List<Vehicle> = SAMPLE_VEHICLES,
+        stops: List<Place> = emptyList(),
     ) {
         MenuScreen(
             MenuUiState(
@@ -575,6 +589,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 vehicles = vehicles,
                 activeVehicleId = vehicles.first().id,
                 myPlaces = SAMPLE_MY_PLACES,
+                stops = stops,
             ),
             MenuActions(),
             initialPage = page,

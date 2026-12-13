@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,30 +26,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.brumi.BuildConfig
 import app.brumi.core.data.routing.RoutePreference
@@ -90,7 +79,6 @@ import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.components.Motion
-import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
@@ -103,15 +91,17 @@ import app.brumi.ui.components.BACK_BUTTON
 import app.brumi.ui.components.Explanation
 import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
+import app.brumi.ui.components.ReorderableRows
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.StepperRow
+import app.brumi.ui.components.StopsEditor
 import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
+import app.brumi.ui.components.stopsSummary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
-import kotlin.math.roundToInt
 
 data class MenuUiState(
     val themes: List<ThemeSpec>,
@@ -175,6 +165,8 @@ data class MenuActions(
     val onNearDestination: (PlaceCategory) -> Unit = {},
     /** Takes one stop off the trip; the route is planned again without it. */
     val onRemoveStop: (Place) -> Unit = {},
+    /** Moves a stop earlier (negative) or later in the trip. */
+    val onMoveStop: (Place, Int) -> Unit = { _, _ -> },
     val onSelectVehicle: (String?) -> Unit = {},
     val onSaveVehicle: (Vehicle) -> Unit = {},
     val onRemoveVehicle: (String) -> Unit = {},
@@ -289,6 +281,7 @@ fun MenuRoute(
                     onMyPlaceAddress(it.id)
                 },
                 onRemoveStop = appViewModel::removeStop,
+                onMoveStop = appViewModel::moveStop,
                 onLoadTrack = {
                     pickTrack.launch(
                         arrayOf("application/gpx+xml", "application/xml", "text/xml", "*/*"),
@@ -313,6 +306,7 @@ enum class MenuPage(val title: String) {
     PLACE("Plaats"),
     VOICE("Gesproken instructies"),
     WARNING("Waarschuwing"),
+    STOPS("Tussenstops"),
     ;
 
     /** Where back goes. */
@@ -464,6 +458,8 @@ fun MenuScreen(
                         MenuPage.WARNING -> WarningPage(warningType, state, actions)
                         MenuPage.DEVELOPER -> DeveloperPage(state, actions)
                         MenuPage.ABOUT -> AboutPage(state)
+                        MenuPage.STOPS ->
+                            StopsEditor(state.stops, actions.onMoveStop, actions.onRemoveStop, actions.onAddStop)
                         MenuPage.VEHICLES ->
                             VehiclesPage(
                                 state,
@@ -533,10 +529,12 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
     if (state.navigating) {
         GroupTitle("Rit")
         ListRow(
-            title = "Tussenstop toevoegen",
-            subtitle = "Zoeken, of tanken, laden en parkeren langs de route",
-            iconKey = "pin_add",
-            onClick = actions.onAddStop,
+            title = if (state.stops.isEmpty()) "Tussenstop toevoegen" else "Tussenstops",
+            subtitle =
+                stopsSummary(state.stops).ifEmpty { "Zoeken, of tanken, laden en parkeren langs de route" },
+            iconKey = if (state.stops.isEmpty()) "pin_add" else "pin",
+            trailing = if (state.stops.isEmpty()) null else "Wijzig ›",
+            onClick = { if (state.stops.isEmpty()) actions.onAddStop() else open(MenuPage.STOPS) },
         )
         ListRow(
             title = "Parkeren bij je bestemming",
@@ -554,15 +552,6 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
                 subtitle = "Laadpunten met een passende stekker",
                 iconKey = "charge",
                 onClick = { actions.onNearDestination(PlaceCategory.CHARGING) },
-            )
-        }
-        // Each stop in driving order, to take off the route on its own.
-        state.stops.forEachIndexed { i, stop ->
-            ListRow(
-                title = stop.name,
-                subtitle = "Tussenstop ${i + 1} · tik om van de route te halen",
-                iconKey = "trash",
-                onClick = { actions.onRemoveStop(stop) },
             )
         }
         t.slots.actionButton(
@@ -885,90 +874,20 @@ private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlac
         color = t.colors.onPanel,
     )
     // Drag a row by its handle to move it; the others make room while it moves.
-    val places = state.myPlaces
-    val current by rememberUpdatedState(places)
-    var dragging by remember { mutableStateOf<String?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    val tops = remember { mutableStateMapOf<String, Float>() }
-    val step = if (places.size > 1) (tops[places[1].id] ?: 0f) - (tops[places[0].id] ?: 0f) else 0f
-    val from = places.indexOfFirst { it.id == dragging }
-    val target =
-        if (from < 0 ||
-            step <= 0f
-        ) {
-            from
-        } else {
-            (from + (offset / step).roundToInt()).coerceIn(0, places.lastIndex)
-        }
-    places.forEachIndexed { i, p ->
-        val shift =
-            when {
-                p.id == dragging -> offset
-                from < 0 -> 0f
-                i in (from + 1)..target -> -step
-                i in target until from -> step
-                else -> 0f
-            }
-        Row(
-            Modifier
-                .zIndex(if (p.id == dragging) 1f else 0f)
-                .onGloballyPositioned { if (dragging == null) tops[p.id] = it.positionInParent().y }
-                .graphicsLayer { translationY = shift },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            ListRow(
-                title = p.name.ifEmpty { "Plaats" },
-                subtitle = p.place?.let { addressOf(it) } ?: "Nog geen adres",
-                iconKey = p.icon,
-                selected = p.id == dragging,
-                onClick = { onEdit(p) },
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .pointerInput(p.id) {
-                        detectDragGestures(
-                            onDragStart = {
-                                dragging = p.id
-                                offset = 0f
-                            },
-                            onDragEnd = {
-                                val list = current
-                                val start = list.indexOfFirst { it.id == p.id }
-                                val gap = if (list.size > 1) (tops[list[1].id] ?: 0f) - (tops[list[0].id] ?: 0f) else 0f
-                                if (start >= 0 && gap > 0f) {
-                                    val end = (start + (offset / gap).roundToInt()).coerceIn(0, list.lastIndex)
-                                    if (end != start) actions.onMoveMyPlace(p.id, end - start)
-                                }
-                                dragging = null
-                                offset = 0f
-                            },
-                            onDragCancel = {
-                                dragging = null
-                                offset = 0f
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                offset += amount.y
-                            },
-                        )
-                    }.semantics {
-                        contentDescription = "${p.name} verslepen"
-                        customActions =
-                            listOfNotNull(
-                                CustomAccessibilityAction("Omhoog") { actions.onMoveMyPlace(p.id, -1).let { true } }
-                                    .takeIf { i > 0 },
-                                CustomAccessibilityAction("Omlaag") { actions.onMoveMyPlace(p.id, 1).let { true } }
-                                    .takeIf { i < places.lastIndex },
-                            )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                ThemedIcon("menu", t.colors.onPanel, size = 24.dp)
-            }
-        }
+    ReorderableRows(
+        items = state.myPlaces,
+        key = { it.id },
+        label = { it.name },
+        onMove = { p, by -> actions.onMoveMyPlace(p.id, by) },
+    ) { p, _, dragging ->
+        ListRow(
+            title = p.name.ifEmpty { "Plaats" },
+            subtitle = p.place?.let { addressOf(it) } ?: "Nog geen adres",
+            iconKey = p.icon,
+            selected = dragging,
+            onClick = { onEdit(p) },
+            modifier = Modifier.weight(1f),
+        )
     }
     if (state.myPlaces.size < MAX_MY_PLACES) {
         t.slots.actionButton(

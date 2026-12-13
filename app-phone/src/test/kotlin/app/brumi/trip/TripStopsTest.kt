@@ -30,6 +30,22 @@ class TripStopsTest {
     }
 
     @Test
+    fun `the driver sorts the stops, and a new stop keeps that order`() {
+        val trip = TripRepository()
+        trip.route = route
+        trip.addStop(near)
+        trip.addStop(far)
+        trip.moveStop(far, -1)
+        assertEquals(listOf(far, near), trip.stops.value)
+        // Between the two along the route, but the driver's order of the others stays.
+        val middle = Place("Abcoude", "", GeoPoint(52.27, 4.97))
+        trip.addStop(middle)
+        assertEquals(listOf(far, near), trip.stops.value - middle)
+        trip.moveStop(far, 5)
+        assertEquals(listOf(far, near), trip.stops.value - middle)
+    }
+
+    @Test
     fun `without a route a stop comes last, and one stop can be taken off`() {
         val trip = TripRepository()
         trip.addStop(far)

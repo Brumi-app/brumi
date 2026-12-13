@@ -1,5 +1,11 @@
 package app.brumi.ui.route
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +64,8 @@ import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
 import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
@@ -68,8 +76,10 @@ import app.brumi.trip.TripMode
 import app.brumi.trip.TripRepository
 import app.brumi.trip.VehicleEnergyStore
 import app.brumi.ui.components.ListRow
+import app.brumi.ui.components.StopsSheet
 import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.isLandscape
+import app.brumi.ui.components.stopsSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,6 +160,8 @@ class RoutePreviewViewModel
         }
 
         fun removeStop(place: Place) = trip.removeStop(place)
+
+        fun moveStop(place: Place, by: Int) = trip.moveStop(place, by)
 
         fun compute() {
             val destination =
@@ -395,6 +407,7 @@ fun RoutePreviewRoute(
         onTripLoad = viewModel::setTripLoad,
         onAddStop = onAddStop,
         onRemoveStop = viewModel::removeStop,
+        onMoveStop = viewModel::moveStop,
         onPlanEnergy = viewModel::planEnergyStops,
         satellite = satellite,
         onToggleSatellite = onToggleSatellite,
@@ -452,12 +465,14 @@ fun RoutePreviewScreen(
     onTripLoad: (TripLoad) -> Unit = {},
     onAddStop: () -> Unit = {},
     onRemoveStop: (Place) -> Unit = {},
+    onMoveStop: (Place, Int) -> Unit = { _, _ -> },
     satellite: Boolean = false,
     onToggleSatellite: () -> Unit = {},
     /** The time the arrival is counted from; fixed in screenshot tests. */
     now: LocalTime = LocalTime.now(),
 ) {
     val t = BrumiTheme.current
+    var stopsOpen by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
         val route = state.route
@@ -524,16 +539,6 @@ fun RoutePreviewScreen(
                 state.vehicleNote?.let {
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
-                state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
-                state.stops.forEachIndexed { i, stop ->
-                    ListRow(
-                        title = stop.name,
-                        subtitle = "Tussenstop ${i + 1}",
-                        iconKey = "pin",
-                        trailing = "Weghalen",
-                        onClick = { onRemoveStop(stop) },
-                    )
-                }
                 if (state.curvyOffered && !state.loading && state.error == null) {
                     // Two tabs: the usual choices, and curvy roads with their four levels.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -588,6 +593,18 @@ fun RoutePreviewScreen(
                             color = t.colors.positiveText,
                         )
                 }
+                // What the trip goes along: one row for the stops (managed in their own sheet), one for a lorry's
+                // load. The route choices stay the first thing to look at.
+                if (state.error == null) {
+                    ListRow(
+                        title = if (state.stops.isEmpty()) "Tussenstop toevoegen" else "Tussenstops",
+                        subtitle = stopsSummary(state.stops).ifEmpty { null },
+                        iconKey = if (state.stops.isEmpty()) "pin_add" else "pin",
+                        trailing = if (state.stops.isEmpty()) null else "Wijzig",
+                        onClick = { if (state.stops.isEmpty()) onAddStop() else stopsOpen = true },
+                    )
+                    state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
+                }
                 state.energy?.let { advice ->
                     Text(
                         advice.text,
@@ -636,10 +653,6 @@ fun RoutePreviewScreen(
                             }, ButtonEmphasis.Primary, prominent = true),
                             Modifier,
                         )
-                        t.slots.actionButton(
-                            ActionButtonParams("Tussenstop", "pin_add", onAddStop),
-                            Modifier,
-                        )
                         if (showSimulate) {
                             t.slots.actionButton(
                                 ActionButtonParams("Simuleer rit", null, { onStart(TripMode.SIMULATE) }),
@@ -656,6 +669,24 @@ fun RoutePreviewScreen(
                 }
             }
         }
+        // The stops in their own sheet: sorting, removing and adding them stays out of the route choice.
+        AnimatedVisibility(stopsOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable { stopsOpen = false })
+        }
+        SlideIn(stopsOpen, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) {
+            StopsSheet(
+                stops = state.stops,
+                onMove = onMoveStop,
+                onRemove = onRemoveStop,
+                onAdd = {
+                    stopsOpen = false
+                    onAddStop()
+                },
+                onClose = { stopsOpen = false },
+                modifier = if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth(),
+            )
+        }
+        BackHandler(stopsOpen) { stopsOpen = false }
     }
 }
 

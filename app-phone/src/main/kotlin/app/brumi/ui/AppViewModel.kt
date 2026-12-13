@@ -143,6 +143,8 @@ class AppViewModel
 
         fun removeStop(place: Place) = trip.removeStop(place)
 
+        fun moveStop(place: Place, by: Int) = trip.moveStop(place, by)
+
         fun planTo(place: Place) {
             trip.destination = place
             trip.route = null

@@ -844,6 +844,8 @@ class LiveNavigationViewModel
 
         fun removeStop(place: Place) = trip.removeStop(place)
 
+        fun moveStop(place: Place, by: Int) = trip.moveStop(place, by)
+
         fun toast(message: ToastMessage?) = run?.toast(message)
 
         fun toastPrimary() = run?.toastPrimary()
@@ -1089,6 +1091,11 @@ internal fun rerouteText(edit: StopEdit?, minutesBefore: Int?, route: Route): St
             diff < 0 -> "${-diff} min korter"
             else -> "even snel"
         }
-    val head = if (edit.added) "Via ${place.name}" else "${place.name} van de route gehaald"
+    val head =
+        when {
+            edit.moved -> "Nieuwe volgorde"
+            edit.added -> "Via ${place.name}"
+            else -> "${place.name} van de route gehaald"
+        }
     return listOfNotNull(head, change).joinToString(" · ")
 }

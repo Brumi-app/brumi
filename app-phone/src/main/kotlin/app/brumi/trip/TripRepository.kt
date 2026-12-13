@@ -23,7 +23,7 @@ data class TripSummary(
 )
 
 /** A change to the stops: [place] was [added] or taken off; null for other changes (planned stops, destination). */
-data class StopEdit(val place: Place?, val added: Boolean = false)
+data class StopEdit(val place: Place?, val added: Boolean = false, val moved: Boolean = false)
 
 /** The trip being planned or driven. Kept in memory only: no trip history leaves the device. */
 @Singleton
@@ -60,7 +60,7 @@ class TripRepository
 
         /**
          * Adds a stop where it lies along the route, so the trip does not first drive past it to a later stop and
-         * come back. Without a route yet it comes last.
+         * come back; the other stops keep their order. Without a route yet it comes last.
          */
         fun addStop(place: Place) {
             val r = route
@@ -68,9 +68,20 @@ class TripRepository
                 if (r == null || r.points.size < 2) {
                     stopList.value + place
                 } else {
-                    EnergyStops.ordered(r, ownStops + place, energyList.value)
+                    EnergyStops.withStop(r, stopList.value, place)
                 }
             stopEdits.tryEmit(StopEdit(place, added = true))
+        }
+
+        /** Moves a stop [by] places earlier (negative) or later in the trip, as the driver sorts them. */
+        fun moveStop(place: Place, by: Int) {
+            val list = stopList.value.toMutableList()
+            val from = list.indexOf(place)
+            val to = from + by
+            if (from < 0 || to !in list.indices || by == 0) return
+            list.add(to, list.removeAt(from))
+            stopList.value = list
+            stopEdits.tryEmit(StopEdit(place, moved = true))
         }
 
         /** Takes one stop off the trip (one of the driver's own, or a planned charging or fuel stop). */
