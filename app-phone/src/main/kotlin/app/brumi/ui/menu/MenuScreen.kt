@@ -801,7 +801,8 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
         GroupTitle("Afmetingen en gewicht")
         Explanation(
             "De route mijdt bruggen, tunnels en wegen waar je voertuig te hoog, te breed, te lang of te zwaar " +
-                "voor is. Vul in wat je weet; leeg laten mag." +
+                "voor is, en onderweg zie je de snelheid die voor je voertuig geldt. Gewicht is het toegestane " +
+                "totaalgewicht van het kentekenbewijs. Vul in wat je weet; leeg laten mag." +
                 if (type == VehicleType.TRUCK) " Onbekende maten rekenen als de grootste vrachtwagen." else "",
         )
         if (!heavy) ToggleRow("Met aanhanger of caravan", trailer, { trailer = it })
@@ -812,7 +813,13 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextInputRow("Lengte in m$combined", length, Modifier.weight(1f), placeholder = "12", decimal = true)
-            TextInputRow("Gewicht in ton$combined", weight, Modifier.weight(1f), placeholder = "3,5", decimal = true)
+            TextInputRow(
+                "Max. gewicht in ton$combined",
+                weight,
+                Modifier.weight(1f),
+                placeholder = "3,5",
+                decimal = true,
+            )
         }
         if (heavy) {
             TextInputRow("Asdruk in ton (zwaarste as)", axleLoad, placeholder = "11,5", decimal = true)

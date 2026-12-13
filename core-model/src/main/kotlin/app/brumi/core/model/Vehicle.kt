@@ -69,7 +69,10 @@ data class Vehicle(
     val heightM: Double? = null,
     val widthM: Double? = null,
     val lengthM: Double? = null,
-    /** The actual weight in tonnes, as signs for a maximum weight mean it. */
+    /**
+     * The permitted maximum mass in tonnes, from the registration. The speed classes go by it; for signs with a
+     * maximum weight (which mean the actual weight) it errs on the safe side.
+     */
     val weightT: Double? = null,
     /** The heaviest axle in tonnes; lorries and buses only. */
     val axleLoadT: Double? = null,
@@ -112,20 +115,8 @@ data class Vehicle(
                 hazmat ||
                 listOf(heightM, widthM, lengthM, weightT, axleLoadT).any { it != null }
 
-    /**
-     * About the fastest it goes on the motorway, for route times; null for an ordinary car. Lorries and other
-     * vehicles over 3.5 t: 80 km/h (the limit in Nederland and Duitsland, and about where their governor stops
-     * elsewhere). A car with a trailer or caravan: 90 km/h, the Dutch limit. A bus: 100 km/h.
-     */
-    val maxSpeedKmh: Int?
-        get() =
-            when {
-                type == VehicleType.TRUCK -> 80
-                (weightT ?: 0.0) > 3.5 -> 80
-                type == VehicleType.BUS -> 100
-                trailer -> 90
-                else -> null
-            }
+    /** The fastest it may go on a Dutch motorway, for route times; null for an ordinary car. */
+    val maxSpeedKmh: Int? get() = speedCap("NL", RoadKind.MOTORWAY)
 
     /**
      * Whether this vehicle can use [place]. A charger needs a plug that fits (any charger when the plugs are not
