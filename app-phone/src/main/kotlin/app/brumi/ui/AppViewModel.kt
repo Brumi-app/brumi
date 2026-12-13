@@ -141,7 +141,7 @@ class AppViewModel
 
         val stops: StateFlow<List<Place>> = trip.stops
 
-        fun removeStops() = trip.clearStops()
+        fun removeStop(place: Place) = trip.removeStop(place)
 
         fun planTo(place: Place) {
             trip.destination = place

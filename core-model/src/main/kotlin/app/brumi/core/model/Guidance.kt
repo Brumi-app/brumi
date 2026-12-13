@@ -159,6 +159,9 @@ sealed interface MapMark {
 
     data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
 
+    /** A stop on the way, marked with the theme's pin. */
+    data class Stop(override val point: GeoPoint, val name: String) : MapMark
+
     /** Where the speed limit changes ahead: a small sign, no text. */
     data class LimitChange(override val point: GeoPoint, val limitKmh: Int) : MapMark
 

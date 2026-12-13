@@ -59,6 +59,7 @@ import app.brumi.core.navigation.VoiceGuide
 import app.brumi.trip.EnergyStops
 import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
+import app.brumi.trip.StopEdit
 import app.brumi.trip.TripForeground
 import app.brumi.trip.TripMode
 import app.brumi.trip.TripNotice
@@ -137,6 +138,9 @@ class NavigationRun(
     private var engine: NavigationEngine? = null
     private var voice: VoiceGuide? = null
     private var rerouting = false
+
+    /** A change to the stops that came in while a route was being planned: planned right after it. */
+    private var pendingEdit: StopEdit? = null
     private var lastReroute = 0L
     private var wasOverLimit = false
 
@@ -169,7 +173,7 @@ class NavigationRun(
             settings.settings.collect { if (!it.spokenInstructions) speaker.stop() }
         }
         scope.launch {
-            trip.stopsEdited.collect { lastPoint?.let { p -> reroute(p, lastBearing, force = true) } }
+            trip.stopsEdited.collect { edit -> lastPoint?.let { p -> reroute(p, lastBearing, force = true, edit) } }
         }
         scope.launch {
             delay(ENERGY_FIRST_CHECK_MS)
@@ -441,7 +445,8 @@ class NavigationRun(
                             else -> true
                         }
                     } +
-                        listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
+                        listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)) +
+                        trip.stops.value.map { MapMark.Stop(it.point, it.name) },
             )
         }
         voice?.detail = s.voiceDetail
@@ -478,27 +483,45 @@ class NavigationRun(
         _state.update { it.copy(arrived = true) }
     }
 
+    /**
+     * Plans the route again from [from]. A change to the stops ([edit]) is never dropped: when a route is being
+     * planned already, it is planned once more afterwards, through the new stops.
+     */
     private fun reroute(
         from: GeoPoint,
         heading: Double?,
         force: Boolean = false,
+        edit: StopEdit? = null,
     ) {
         val now = System.currentTimeMillis()
         val destination = trip.destination ?: return
-        if (rerouting || (!force && now - lastReroute < 10_000)) return
+        if (rerouting) {
+            if (edit != null) pendingEdit = edit
+            return
+        }
+        if (!force && now - lastReroute < 10_000) return
         rerouting = true
         lastReroute = now
+        val minutesBefore =
+            _state.value.update
+                ?.state
+                ?.eta
+                ?.remainingMinutes
         scope.launch {
             try {
                 val options = tripOptions()
                 val route = router.route(from, destination, options, heading)
                 trip.route = route
-                _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
+                _state.update { it.copy(toast = ToastMessage(rerouteText(edit, minutesBefore, route))) }
                 follow(route)
             } catch (e: ServiceException) {
                 _state.update { it.copy(toast = ToastMessage("Nieuwe route lukt niet: ${e.message}")) }
             } finally {
                 rerouting = false
+                pendingEdit?.let { next ->
+                    pendingEdit = null
+                    lastPoint?.let { p -> reroute(p, lastBearing, force = true, next) }
+                }
             }
         }
     }
@@ -819,6 +842,8 @@ class LiveNavigationViewModel
         /** A charging location or fuel station tapped on the map becomes a stop; the trip plans again. */
         fun addStop(place: Place) = trip.addStop(place)
 
+        fun removeStop(place: Place) = trip.removeStop(place)
+
         fun toast(message: ToastMessage?) = run?.toast(message)
 
         fun toastPrimary() = run?.toastPrimary()
@@ -1047,4 +1072,23 @@ fun LiveNavigationRoute(
                 onAddStopAt = viewModel::addStop,
             ),
     )
+}
+
+/**
+ * What the driver hears after a new route: for an added stop "Via Shell Breukelen · 6 min langer", for a stop
+ * taken off "Shell Breukelen van de route gehaald · 4 min korter"; otherwise just that there is a new route.
+ */
+internal fun rerouteText(edit: StopEdit?, minutesBefore: Int?, route: Route): String {
+    val place = edit?.place ?: return "Nieuwe route berekend"
+    val after = (route.durationSeconds / 60).roundToInt()
+    val diff = minutesBefore?.let { after - it }
+    val change =
+        when {
+            diff == null -> null
+            diff > 0 -> "$diff min langer"
+            diff < 0 -> "${-diff} min korter"
+            else -> "even snel"
+        }
+    val head = if (edit.added) "Via ${place.name}" else "${place.name} van de route gehaald"
+    return listOfNotNull(head, change).joinToString(" · ")
 }

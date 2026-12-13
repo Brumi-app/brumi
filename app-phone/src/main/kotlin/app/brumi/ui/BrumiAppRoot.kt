@@ -186,7 +186,12 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                         when (outcome) {
                             SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
                             SearchOutcome.SAVED -> nav.popBackStack()
-                            SearchOutcome.STOP, SearchOutcome.NEW_DESTINATION ->
+                            // A stop goes back to the trip, or to the route preview when it was added there.
+                            SearchOutcome.STOP ->
+                                if (!nav.popBackStack<LiveNavigationDest>(inclusive = false)) {
+                                    nav.popBackStack<RoutePreviewDest>(inclusive = false)
+                                }
+                            SearchOutcome.NEW_DESTINATION ->
                                 nav.popBackStack<LiveNavigationDest>(inclusive = false)
                         }
                     },
@@ -212,6 +217,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 RoutePreviewRoute(
                     showSimulate = true,
                     onBack = { nav.popBackStack() },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
                     satellite = settings.satellite,
                     onToggleSatellite = { appViewModel.setSatellite(!settings.satellite) },
                     onStart = { mode -> nav.navigate(LiveNavigationDest(mode.name)) { popUpTo(HomeDest) } },

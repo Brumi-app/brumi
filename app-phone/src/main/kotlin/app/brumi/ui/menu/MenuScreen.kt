@@ -173,7 +173,8 @@ data class MenuActions(
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
     val onNearDestination: (PlaceCategory) -> Unit = {},
-    val onRemoveStops: () -> Unit = {},
+    /** Takes one stop off the trip; the route is planned again without it. */
+    val onRemoveStop: (Place) -> Unit = {},
     val onSelectVehicle: (String?) -> Unit = {},
     val onSaveVehicle: (Vehicle) -> Unit = {},
     val onRemoveVehicle: (String) -> Unit = {},
@@ -287,10 +288,7 @@ fun MenuRoute(
                     appViewModel.saveMyPlace(it)
                     onMyPlaceAddress(it.id)
                 },
-                onRemoveStops = {
-                    appViewModel.removeStops()
-                    onClose()
-                },
+                onRemoveStop = appViewModel::removeStop,
                 onLoadTrack = {
                     pickTrack.launch(
                         arrayOf("application/gpx+xml", "application/xml", "text/xml", "*/*"),
@@ -558,12 +556,13 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
                 onClick = { actions.onNearDestination(PlaceCategory.CHARGING) },
             )
         }
-        if (state.stops.isNotEmpty()) {
+        // Each stop in driving order, to take off the route on its own.
+        state.stops.forEachIndexed { i, stop ->
             ListRow(
-                title = "Tussenstop verwijderen",
-                subtitle = state.stops.joinToString(", ") { it.name },
+                title = stop.name,
+                subtitle = "Tussenstop ${i + 1} · tik om van de route te halen",
                 iconKey = "trash",
-                onClick = actions.onRemoveStops,
+                onClick = { actions.onRemoveStop(stop) },
             )
         }
         t.slots.actionButton(

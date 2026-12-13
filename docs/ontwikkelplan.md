@@ -808,3 +808,13 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Snelheid per voertuig: onderweg geldt de laagste van de weglimiet en de wettelijke maximumsnelheid van het voertuig in dat land, op dat soort weg (snelweg, autoweg/2×2, overige wegen). Ook de snelheidswaarschuwing en het bord van de volgende limiet gebruiken die. Op de Autobahn zonder limiet ziet een vrachtwagen dus 80. Waarden (snelweg/autoweg/overig): NL aanhanger 90/90/80, boven 3,5 t 80, bus 80 (met Tempo 100: 100/100/80); DE aanhanger 80 (met Tempo 100: 100 op de snelweg), 3,5–7,5 t 80 (camper 100 op de Autobahn), boven 7,5 t of zwaar met aanhanger 80/80/60, bus 80 (met Tempo 100: 100/100/80); BE lichte combinatie als auto, 3,5–7,5 t 90, boven 7,5 t 90/90/60, bus 100/90/75; LU aanhanger, boven 3,5 t en bus 90/90/75. Duitsland bevestigd uit de StVO-tekst (§ 3 en § 18); de overige uit samenvattingen (Your Europe, ANWB) en nog te toetsen aan RVV art. 21, Wegcode art. 11 en Code de la route art. 139. Bestelbussen en campers tot 3,5 t tellen als auto, daarboven als voertuig boven 3,5 t (bevestigd door de opdrachtgever). Vinkje "Tempo 100" bij aanhanger of caravan (Duitsland 100 op de Autobahn) en bij een bus (100 km/u-keuring: NL en DE 100, BE 100 op de snelweg); zonder het vinkje 80 (BE 90).
 - Het gewicht in het voertuig is het toegestane totaalgewicht (kentekenbewijs): daar gaan de snelheidsklassen naar, en voor gewichtsborden is het de veilige kant. Een vrachtwagen zonder gewicht telt als zwaarder dan 7,5 t.
 - Gewicht en hoogte per rit voor vrachtwagens: het routeoverzicht toont "Deze rit: 27,5 t · 4 m hoog" met "Wijzig". Het werkelijke gewicht en de hoogte met lading gaan dan naar de route (gewichts- en hoogtebeperkingen) en blijven bewaard voor de volgende rit; de snelheidsklasse blijft het toegestane totaalgewicht volgen.
+
+### 2026-12-13 — Tussenstops prettiger
+
+- Aanleiding: feedback dat tussenstops toevoegen "een beetje onprettig" werkt. Gevonden en verbeterd:
+- Een nieuwe tussenstop komt op zijn plek langs de route in plaats van altijd achteraan (geen heen-en-weer meer naar een latere stop).
+- Tussenstops toevoegen en weghalen kan nu ook in het routeoverzicht, vóór vertrek (knop "Tussenstop", lijst met "Weghalen"); na het kiezen keer je terug naar het overzicht en worden de routes opnieuw berekend.
+- Eén stop weghalen in plaats van alles tegelijk: het menu toont elke tussenstop apart.
+- Bevestiging na de nieuwe route: "Via Shell Breukelen · 6 min langer" of "… van de route gehaald · 4 min korter".
+- Tussenstops staan met een speld op de kaart (telefoon en Android Auto).
+- Bug: een tussenstop die werd toegevoegd terwijl er al een nieuwe route berekend werd, ging verloren; nu volgt er direct daarna nog een berekening.

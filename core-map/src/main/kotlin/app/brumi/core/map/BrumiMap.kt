@@ -478,6 +478,10 @@ private fun BrumiMap(
                                     },
                                 )
                             }
+                        is MapMark.Stop -> {
+                            val pinPx = with(density) { PIN_SIZE.toPx() }
+                            AtPoint(m, mark.point, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }
+                        }
                         is MapMark.Stretch -> Unit
                     }
                 }

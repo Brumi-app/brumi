@@ -106,6 +106,8 @@ data class RoutePreviewState(
     val vehicleNote: String? = null,
     /** A lorry's weight and height for this trip, to check or change before leaving; null for other vehicles. */
     val tripLoad: TripLoad? = null,
+    /** Stops on the way, in driving order. */
+    val stops: List<Place> = emptyList(),
 ) {
     val route: Route?
         get() = if (curvyTab) curvyRoutes[curvyLevel] else choices.getOrNull(selected)?.route
@@ -141,7 +143,13 @@ class RoutePreviewViewModel
 
         init {
             compute()
+            viewModelScope.launch { trip.stops.collect { s -> _state.update { it.copy(stops = s) } } }
+            // A stop added or taken off here: the routes are planned again through the stops. (Planned charging
+            // and fuel stops plan again themselves.)
+            viewModelScope.launch { trip.stopsEdited.collect { if (it.place != null) compute() } }
         }
+
+        fun removeStop(place: Place) = trip.removeStop(place)
 
         fun compute() {
             val destination =
@@ -162,6 +170,7 @@ class RoutePreviewViewModel
                     loading = true,
                     canReplay =
                         trip.replayTrack != null,
+                    stops = trip.stops.value,
                 )
             viewModelScope.launch {
                 _state.value =
@@ -368,6 +377,7 @@ class RoutePreviewViewModel
 fun RoutePreviewRoute(
     showSimulate: Boolean,
     onBack: () -> Unit,
+    onAddStop: () -> Unit = {},
     onStart: (TripMode) -> Unit,
     satellite: Boolean = false,
     onToggleSatellite: () -> Unit = {},
@@ -383,6 +393,8 @@ fun RoutePreviewRoute(
         onCurvyTab = viewModel::showCurvy,
         onCurvyLevel = viewModel::selectLevel,
         onTripLoad = viewModel::setTripLoad,
+        onAddStop = onAddStop,
+        onRemoveStop = viewModel::removeStop,
         onPlanEnergy = viewModel::planEnergyStops,
         satellite = satellite,
         onToggleSatellite = onToggleSatellite,
@@ -438,6 +450,8 @@ fun RoutePreviewScreen(
     onCurvyTab: (Boolean) -> Unit = {},
     onCurvyLevel: (CurvyLevel) -> Unit = {},
     onTripLoad: (TripLoad) -> Unit = {},
+    onAddStop: () -> Unit = {},
+    onRemoveStop: (Place) -> Unit = {},
     satellite: Boolean = false,
     onToggleSatellite: () -> Unit = {},
     /** The time the arrival is counted from; fixed in screenshot tests. */
@@ -471,7 +485,9 @@ fun RoutePreviewScreen(
             showVehicle = false,
             placeholderRoute = true,
             // Where the chosen route is held up: jams with their delay, closures, roadworks, accidents.
-            marks = if (state.curvyTab) emptyList() else state.onRoute[state.selected]?.marks.orEmpty(),
+            marks =
+                (if (state.curvyTab) emptyList() else state.onRoute[state.selected]?.marks.orEmpty()) +
+                    state.stops.map { MapMark.Stop(it.point, it.name) },
         )
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             t.slots.actionButton(
@@ -509,6 +525,15 @@ fun RoutePreviewScreen(
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
                 state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
+                state.stops.forEachIndexed { i, stop ->
+                    ListRow(
+                        title = stop.name,
+                        subtitle = "Tussenstop ${i + 1}",
+                        iconKey = "pin",
+                        trailing = "Weghalen",
+                        onClick = { onRemoveStop(stop) },
+                    )
+                }
                 if (state.curvyOffered && !state.loading && state.error == null) {
                     // Two tabs: the usual choices, and curvy roads with their four levels.
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -609,6 +634,10 @@ fun RoutePreviewScreen(
                             ActionButtonParams("Start", null, {
                                 onStart(TripMode.GPS)
                             }, ButtonEmphasis.Primary, prominent = true),
+                            Modifier,
+                        )
+                        t.slots.actionButton(
+                            ActionButtonParams("Tussenstop", "pin_add", onAddStop),
                             Modifier,
                         )
                         if (showSimulate) {

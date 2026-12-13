@@ -22,6 +22,9 @@ data class TripSummary(
     val reportsMade: Int,
 )
 
+/** A change to the stops: [place] was [added] or taken off; null for other changes (planned stops, destination). */
+data class StopEdit(val place: Place?, val added: Boolean = false)
+
 /** The trip being planned or driven. Kept in memory only: no trip history leaves the device. */
 @Singleton
 class TripRepository
@@ -36,10 +39,10 @@ class TripRepository
         /** Stops on the way, in order. */
         private val stopList = MutableStateFlow<List<Place>>(emptyList())
         val stops: StateFlow<List<Place>> = stopList
-        private val stopEdits = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        private val stopEdits = MutableSharedFlow<StopEdit>(extraBufferCapacity = 4)
 
-        /** Fires when the driver adds or removes a stop, so a running trip plans again. */
-        val stopsEdited: SharedFlow<Unit> = stopEdits
+        /** Fires when the driver adds or removes a stop, so a running trip or the route preview plans again. */
+        val stopsEdited: SharedFlow<StopEdit> = stopEdits
 
         /** Which of the [stops] are charging or fuel stops planned by Brumi (they may be moved). */
         private val energyList = MutableStateFlow<List<EnergyStop>>(emptyList())
@@ -49,27 +52,45 @@ class TripRepository
         fun setEnergyStops(stops: List<EnergyStop>, ordered: List<Place>) {
             energyList.value = stops
             stopList.value = ordered
-            stopEdits.tryEmit(Unit)
+            stopEdits.tryEmit(StopEdit(null))
         }
 
         /** The driver's own stops (not the planned energy stops). */
         val ownStops: List<Place> get() = stopList.value.filter { s -> energyList.value.none { it.place == s } }
 
+        /**
+         * Adds a stop where it lies along the route, so the trip does not first drive past it to a later stop and
+         * come back. Without a route yet it comes last.
+         */
         fun addStop(place: Place) {
-            stopList.value = stopList.value + place
-            stopEdits.tryEmit(Unit)
+            val r = route
+            stopList.value =
+                if (r == null || r.points.size < 2) {
+                    stopList.value + place
+                } else {
+                    EnergyStops.ordered(r, ownStops + place, energyList.value)
+                }
+            stopEdits.tryEmit(StopEdit(place, added = true))
+        }
+
+        /** Takes one stop off the trip (one of the driver's own, or a planned charging or fuel stop). */
+        fun removeStop(place: Place) {
+            if (place !in stopList.value) return
+            stopList.value = stopList.value - place
+            energyList.value = energyList.value.filter { it.place != place }
+            stopEdits.tryEmit(StopEdit(place, added = false))
         }
 
         /** A parking place or charger near the end becomes the destination; a running trip plans again. */
         fun changeDestination(place: Place) {
             destination = place
-            stopEdits.tryEmit(Unit)
+            stopEdits.tryEmit(StopEdit(null))
         }
 
         fun clearStops(notify: Boolean = true) {
             stopList.value = emptyList()
             energyList.value = emptyList()
-            if (notify) stopEdits.tryEmit(Unit)
+            if (notify) stopEdits.tryEmit(StopEdit(null))
         }
 
         /** The first stop was reached: it is no longer part of the trip (no new route needed). */

@@ -322,6 +322,32 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun routeStops() =
+        shoot("route-tussenstops") {
+            val to = Place("Amsterdam Centraal", "Amsterdam", GeoPoint(52.378, 4.9))
+            val route =
+                Route(listOf(GeoPoint(52.09, 5.12), GeoPoint(52.378, 4.9)), emptyList(), 46_000.0, 2_900.0, to)
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste route", route)),
+                        loading = false,
+                        stops =
+                            listOf(
+                                Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
+                                Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
+                            ),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
     fun routeCurvy() =
         shoot("route-bochtig") {
             val to = Place("Hohe Acht", "Adenau", GeoPoint(50.38, 7.0))
