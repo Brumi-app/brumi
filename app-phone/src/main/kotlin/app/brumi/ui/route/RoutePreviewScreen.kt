@@ -1,11 +1,6 @@
 package app.brumi.ui.route
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,10 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,8 +62,6 @@ import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
 import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.theme.BrumiTheme
-import app.brumi.core.theme.components.Edge
-import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
@@ -76,7 +72,7 @@ import app.brumi.trip.TripMode
 import app.brumi.trip.TripRepository
 import app.brumi.trip.VehicleEnergyStore
 import app.brumi.ui.components.ListRow
-import app.brumi.ui.components.StopsSheet
+import app.brumi.ui.components.StopsEditor
 import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.isLandscape
 import app.brumi.ui.components.stopsSummary
@@ -91,7 +87,11 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
+/** Planning goes in two steps: first where to (destination and stops), then which way. */
+enum class PlanStep { TRIP, ROUTE }
+
 data class RoutePreviewState(
+    val step: PlanStep = PlanStep.TRIP,
     val destination: Place? = null,
     val start: GeoPoint = LocationSource.DEMO_START,
     val demoStart: Boolean = false,
@@ -174,11 +174,15 @@ class RoutePreviewViewModel
                             )
                     }
             val start = location.startPoint()
+            // Curvy routes still on their way were planned for the trip as it was.
+            generation++
+            planning.clear()
             _state.value =
                 RoutePreviewState(
-                    destination,
-                    start.point,
-                    start.isDemo,
+                    step = _state.value.step,
+                    destination = destination,
+                    start = start.point,
+                    demoStart = start.isDemo,
                     loading = true,
                     canReplay =
                         trip.replayTrack != null,
@@ -258,10 +262,47 @@ class RoutePreviewViewModel
             }
         }
 
-        /** Opens or leaves the curvy tab. */
+        /** Goes to a step; leaving the route choice keeps what was chosen. */
+        fun goTo(step: PlanStep) = _state.update { it.copy(step = step) }
+
+        /** Opens or leaves the curvy tab; opening it plans all four levels, so they are all on the map. */
         fun showCurvy(open: Boolean) {
             _state.update { it.copy(curvyTab = open) }
-            if (open) selectLevel(_state.value.curvyLevel) else select(_state.value.selected)
+            if (open) {
+                selectLevel(_state.value.curvyLevel)
+                CurvyLevel.entries.forEach(::planLevel)
+            } else {
+                select(_state.value.selected)
+            }
+        }
+
+        /** Levels being planned now, so a level is never asked twice at once. */
+        private val planning = mutableSetOf<CurvyLevel>()
+
+        /** Counts the plannings, so a curvy route for an earlier trip (other stops, other load) is dropped. */
+        private var generation = 0
+
+        /** Plans the curvy route at [level] when it is not known yet; shows it when it is the chosen level. */
+        private fun planLevel(level: CurvyLevel) {
+            val s = _state.value
+            val destination = s.destination ?: return
+            if (level in s.curvyRoutes || !planning.add(level)) return
+            val asked = generation
+            viewModelScope.launch {
+                try {
+                    val options =
+                        settings.settings
+                            .first()
+                            .routeOptions
+                            .copy(via = trip.stops.value)
+                    val route = planner.curvy(s.start, destination, options, level)
+                    if (asked != generation) return@launch
+                    _state.update { it.copy(curvyRoutes = it.curvyRoutes + (level to route)) }
+                    if (_state.value.curvyTab && _state.value.curvyLevel == level) useCurvy(route)
+                } finally {
+                    if (asked == generation) planning.remove(level)
+                }
+            }
         }
 
         /** Shows the curvy route at [level], planned now when it was not yet; the level is remembered. */
@@ -269,22 +310,7 @@ class RoutePreviewViewModel
             _state.update { it.copy(curvyLevel = level, curvyTab = true) }
             viewModelScope.launch { settings.setCurvyLevel(level) }
             val known = _state.value.curvyRoutes
-            if (level in known) {
-                useCurvy(known[level])
-                return
-            }
-            val s = _state.value
-            val destination = s.destination ?: return
-            viewModelScope.launch {
-                val options =
-                    settings.settings
-                        .first()
-                        .routeOptions
-                        .copy(via = trip.stops.value)
-                val route = planner.curvy(s.start, destination, options, level)
-                _state.update { it.copy(curvyRoutes = it.curvyRoutes + (level to route)) }
-                if (_state.value.curvyTab && _state.value.curvyLevel == level) useCurvy(route)
-            }
+            if (level in known) useCurvy(known[level]) else planLevel(level)
         }
 
         private fun useCurvy(route: Route?) {
@@ -401,6 +427,7 @@ fun RoutePreviewRoute(
         showSimulate = showSimulate,
         onBack = onBack,
         onRetry = viewModel::compute,
+        onStep = viewModel::goTo,
         onSelect = viewModel::select,
         onCurvyTab = viewModel::showCurvy,
         onCurvyLevel = viewModel::selectLevel,
@@ -458,6 +485,7 @@ fun RoutePreviewScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onStart: (TripMode) -> Unit,
+    onStep: (PlanStep) -> Unit = {},
     onSelect: (Int) -> Unit = {},
     onPlanEnergy: () -> Unit = {},
     onCurvyTab: (Boolean) -> Unit = {},
@@ -472,41 +500,45 @@ fun RoutePreviewScreen(
     now: LocalTime = LocalTime.now(),
 ) {
     val t = BrumiTheme.current
-    var stopsOpen by remember { mutableStateOf(false) }
+    val choosing = state.step == PlanStep.ROUTE
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
+        val panelMax = maxHeight * if (landscape) 0.85f else 0.62f
         val route = state.route
-        val camera =
-            route?.let {
-                overviewCamera(state.choices.flatMap { c -> c.route.points }).let { c ->
-                    c.copy(
-                        zoom =
-                            c.zoom - 0.4,
-                    )
-                }
+        // Every route that is on the map: the three choices, or the curvy routes at all four levels.
+        val shown =
+            if (choosing && state.curvyTab) {
+                CurvyLevel.entries.mapNotNull { state.curvyRoutes[it] }
+            } else {
+                state.choices.map { it.route }
             }
+        val camera =
+            shown
+                .flatMap { it.points }
+                .takeIf { it.isNotEmpty() }
+                ?.let { points -> overviewCamera(points).let { c -> c.copy(zoom = c.zoom - 0.4) } }
                 ?: MapCamera(state.destination?.point ?: state.start, zoom = 13.0)
         ThemedMap(
             Modifier.fillMaxSize(),
             camera = camera,
             route = route?.points.orEmpty(),
-            alternatives =
-                if (state.curvyTab) {
-                    emptyList()
-                } else {
-                    state.choices.filterIndexed { i, _ -> i != state.selected }.map { it.route.points }
-                },
+            alternatives = shown.filter { it !== route }.map { it.points },
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
             // Where the chosen route is held up: jams with their delay, closures, roadworks, accidents.
             marks =
-                (if (state.curvyTab) emptyList() else state.onRoute[state.selected]?.marks.orEmpty()) +
+                (if (choosing && !state.curvyTab) state.onRoute[state.selected]?.marks.orEmpty() else emptyList()) +
                     state.stops.map { MapMark.Stop(it.point, it.name) },
         )
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             t.slots.actionButton(
-                ActionButtonParams(null, "back", onBack, contentDescription = "Terug"),
+                ActionButtonParams(
+                    null,
+                    "back",
+                    { if (choosing) onStep(PlanStep.TRIP) else onBack() },
+                    contentDescription = "Terug",
+                ),
                 Modifier.align(Alignment.TopStart),
             )
             // As on the home screen: judge the route by what the roads really look like.
@@ -524,7 +556,9 @@ fun RoutePreviewScreen(
                 Modifier
                     .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
                     .then(if (landscape) Modifier.width(380.dp) else Modifier.fillMaxWidth())
+                    .heightIn(max = panelMax)
                     .themedSurface()
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -533,161 +567,215 @@ fun RoutePreviewScreen(
                     style = t.typography.headline,
                     color = t.colors.onPanel,
                 )
-                state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
-                }
-                state.vehicleNote?.let {
-                    Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
-                }
-                if (state.curvyOffered && !state.loading && state.error == null) {
-                    // Two tabs: the usual choices, and curvy roads with their four levels.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        t.slots.actionButton(
-                            ActionButtonParams("Routes", null, { onCurvyTab(false) }, selected = !state.curvyTab),
-                            Modifier.weight(1f),
-                        )
-                        t.slots.actionButton(
-                            ActionButtonParams("Bochtig", null, { onCurvyTab(true) }, selected = state.curvyTab),
-                            Modifier.weight(1f),
-                        )
-                    }
-                }
-                when {
-                    state.loading -> Text("Route berekenen…", style = t.typography.body, color = t.colors.onPanel)
-                    state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
-                    state.curvyTab -> {
-                        CurvyLevel.entries.forEach { level ->
-                            val planned = state.curvyRoutes[level]
-                            ListRow(
-                                title = level.label,
-                                subtitle =
-                                    when {
-                                        level !in state.curvyRoutes -> level.description
-                                        planned == null -> "Geen bochtige route gevonden"
-                                        else -> summary(planned, now = now)
-                                    },
-                                trailing =
-                                    planned?.let { r ->
-                                        state.choices.firstOrNull()?.let { RoutePlanner.curvinessLabel(it.route, r) }
-                                    },
-                                selected = level == state.curvyLevel,
-                                onClick = { onCurvyLevel(level) },
-                            )
-                        }
-                    }
-                    state.choices.size > 1 -> {
-                        state.choices.forEachIndexed { i, c ->
-                            ListRow(
-                                title = c.label,
-                                subtitle = summary(c.route, now = now),
-                                trailing = state.onRoute[i]?.text?.ifEmpty { null },
-                                selected = i == state.selected,
-                                onClick = { onSelect(i) },
-                            )
-                        }
-                    }
-                    route != null ->
-                        Text(
-                            t.typography.transform(summary(route, state.onRoute[state.selected], now)),
-                            style = t.typography.title,
-                            color = t.colors.positiveText,
-                        )
-                }
-                // What the trip goes along: one row for the stops (managed in their own sheet), one for a lorry's
-                // load. The route choices stay the first thing to look at.
-                if (state.error == null) {
-                    ListRow(
-                        title = if (state.stops.isEmpty()) "Tussenstop toevoegen" else "Tussenstops",
-                        subtitle = stopsSummary(state.stops).ifEmpty { null },
-                        iconKey = if (state.stops.isEmpty()) "pin_add" else "pin",
-                        trailing = if (state.stops.isEmpty()) null else "Wijzig",
-                        onClick = { if (state.stops.isEmpty()) onAddStop() else stopsOpen = true },
-                    )
-                    state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
-                }
-                state.energy?.let { advice ->
-                    Text(
-                        advice.text,
-                        style = t.typography.body,
-                        color = if (advice.needsStop) t.colors.danger else t.colors.onPanel,
-                    )
-                    advice.stops.forEach { stop ->
-                        Text(
-                            (if (advice.energy.electric) "Laadstop: " else "Tankstop: ") + stop.label,
-                            style = t.typography.caption,
-                            color = t.colors.onPanelMuted,
-                        )
-                    }
-                    advice.problem?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
-                    if (advice.needsStop) {
-                        t.slots.actionButton(
-                            ActionButtonParams(
-                                if (advice.planning) "Bezig met plannen…" else advice.action,
-                                if (advice.energy.electric) "charge" else "fuel",
-                                { if (!advice.planning) onPlanEnergy() },
-                            ),
-                            Modifier,
-                        )
-                    }
-                }
-                if (state.demoStart) {
-                    Text(
-                        "Start vanaf Utrecht Centraal: je eigen locatie is niet bekend of ligt buiten Nederland, België, Luxemburg en Duitsland.",
-                        style = t.typography.caption,
-                        color = t.colors.onPanelMuted,
-                    )
+                if (choosing) {
+                    RouteStep(state, now, onSelect, onCurvyTab, onCurvyLevel, onPlanEnergy)
+                } else {
+                    TripStep(state, now, onTripLoad, onAddStop, onRemoveStop, onMoveStop)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (state.error != null) {
-                        t.slots.actionButton(
-                            ActionButtonParams("Opnieuw", null, onRetry, ButtonEmphasis.Primary),
-                            Modifier,
-                        )
-                    } else if (route != null) {
-                        t.slots.actionButton(
-                            ActionButtonParams("Start", null, {
-                                onStart(TripMode.GPS)
-                            }, ButtonEmphasis.Primary, prominent = true),
-                            Modifier,
-                        )
-                        if (showSimulate) {
+                    when {
+                        state.error != null ->
                             t.slots.actionButton(
-                                ActionButtonParams("Simuleer rit", null, { onStart(TripMode.SIMULATE) }),
+                                ActionButtonParams("Opnieuw", null, onRetry, ButtonEmphasis.Primary),
                                 Modifier,
                             )
-                            if (state.canReplay) {
+                        !choosing && state.choices.isNotEmpty() ->
+                            t.slots.actionButton(
+                                ActionButtonParams(
+                                    "Route kiezen",
+                                    null,
+                                    { onStep(PlanStep.ROUTE) },
+                                    ButtonEmphasis.Primary,
+                                    prominent = true,
+                                ),
+                                Modifier,
+                            )
+                        choosing && route != null -> {
+                            t.slots.actionButton(
+                                ActionButtonParams("Start", null, {
+                                    onStart(TripMode.GPS)
+                                }, ButtonEmphasis.Primary, prominent = true),
+                                Modifier,
+                            )
+                            if (showSimulate) {
                                 t.slots.actionButton(
-                                    ActionButtonParams("Spoor", null, { onStart(TripMode.REPLAY) }),
+                                    ActionButtonParams("Simuleer rit", null, { onStart(TripMode.SIMULATE) }),
                                     Modifier,
                                 )
+                                if (state.canReplay) {
+                                    t.slots.actionButton(
+                                        ActionButtonParams("Spoor", null, { onStart(TripMode.REPLAY) }),
+                                        Modifier,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        // The stops in their own sheet: sorting, removing and adding them stays out of the route choice.
-        AnimatedVisibility(stopsOpen, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable { stopsOpen = false })
-        }
-        SlideIn(stopsOpen, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) {
-            StopsSheet(
-                stops = state.stops,
-                onMove = onMoveStop,
-                onRemove = onRemoveStop,
-                onAdd = {
-                    stopsOpen = false
-                    onAddStop()
-                },
-                onClose = { stopsOpen = false },
-                modifier = if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth(),
+        BackHandler(choosing) { onStep(PlanStep.TRIP) }
+    }
+}
+
+/**
+ * Step 1, where to: the destination, the stops on the way (sorted by dragging) and a lorry's load. The routes are
+ * already planned and on the map; which one is chosen in step 2.
+ */
+@Composable
+private fun TripStep(
+    state: RoutePreviewState,
+    now: LocalTime,
+    onTripLoad: (TripLoad) -> Unit,
+    onAddStop: () -> Unit,
+    onRemoveStop: (Place) -> Unit,
+    onMoveStop: (Place, Int) -> Unit,
+) {
+    val t = BrumiTheme.current
+    state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
+        Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
+    }
+    state.vehicleNote?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
+    when {
+        state.loading -> Text("Routes berekenen…", style = t.typography.body, color = t.colors.onPanel)
+        state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
+        else ->
+            Text(
+                t.typography.transform(routesSummary(state.choices, now)),
+                style = t.typography.title,
+                color = t.colors.positiveText,
+            )
+    }
+    if (state.stops.isEmpty()) {
+        t.slots.actionButton(
+            ActionButtonParams("Tussenstop toevoegen", "pin_add", onAddStop),
+            Modifier.fillMaxWidth(),
+        )
+    } else {
+        StopsEditor(state.stops, onMoveStop, onRemoveStop, onAddStop)
+    }
+    if (state.error == null) state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
+    if (state.demoStart) {
+        Text(
+            "Start vanaf Utrecht Centraal: je eigen locatie is niet bekend of ligt buiten Nederland, België, Luxemburg en Duitsland.",
+            style = t.typography.caption,
+            color = t.colors.onPanelMuted,
+        )
+    }
+}
+
+/** Step 2, which way: the usual choices or, in their own tab, the curvy routes; the range; then Start. */
+@Composable
+private fun RouteStep(
+    state: RoutePreviewState,
+    now: LocalTime,
+    onSelect: (Int) -> Unit,
+    onCurvyTab: (Boolean) -> Unit,
+    onCurvyLevel: (CurvyLevel) -> Unit,
+    onPlanEnergy: () -> Unit,
+) {
+    val t = BrumiTheme.current
+    stopsSummary(state.stops).takeIf { it.isNotEmpty() }?.let {
+        Text("Via $it", style = t.typography.caption, color = t.colors.onPanelMuted)
+    }
+    if (state.curvyOffered && !state.loading && state.error == null) {
+        // Two tabs: the usual choices, and curvy roads with their four levels.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.slots.actionButton(
+                ActionButtonParams("Routes", null, { onCurvyTab(false) }, selected = !state.curvyTab),
+                Modifier.weight(1f),
+            )
+            t.slots.actionButton(
+                ActionButtonParams("Bochtig", null, { onCurvyTab(true) }, selected = state.curvyTab),
+                Modifier.weight(1f),
             )
         }
-        BackHandler(stopsOpen) { stopsOpen = false }
     }
+    val route = state.route
+    when {
+        state.loading -> Text("Route berekenen…", style = t.typography.body, color = t.colors.onPanel)
+        state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
+        state.curvyTab -> {
+            CurvyLevel.entries.forEach { level ->
+                val planned = state.curvyRoutes[level]
+                ListRow(
+                    title = level.label,
+                    subtitle =
+                        when {
+                            level !in state.curvyRoutes -> "Berekenen…"
+                            planned == null -> "Geen bochtige route gevonden"
+                            else -> summary(planned, now = now)
+                        },
+                    trailing =
+                        planned?.let { r ->
+                            state.choices.firstOrNull()?.let { RoutePlanner.curvinessLabel(it.route, r) }
+                        },
+                    selected = level == state.curvyLevel,
+                    onClick = { onCurvyLevel(level) },
+                )
+            }
+        }
+        state.choices.size > 1 -> {
+            state.choices.forEachIndexed { i, c ->
+                ListRow(
+                    title = c.label,
+                    subtitle = summary(c.route, now = now),
+                    trailing = state.onRoute[i]?.text?.ifEmpty { null },
+                    selected = i == state.selected,
+                    onClick = { onSelect(i) },
+                )
+            }
+        }
+        route != null ->
+            Text(
+                t.typography.transform(summary(route, state.onRoute[state.selected], now)),
+                style = t.typography.title,
+                color = t.colors.positiveText,
+            )
+    }
+    state.energy?.let { advice ->
+        Text(
+            advice.text,
+            style = t.typography.body,
+            color = if (advice.needsStop) t.colors.danger else t.colors.onPanel,
+        )
+        advice.stops.forEach { stop ->
+            Text(
+                (if (advice.energy.electric) "Laadstop: " else "Tankstop: ") + stop.label,
+                style = t.typography.caption,
+                color = t.colors.onPanelMuted,
+            )
+        }
+        advice.problem?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
+        if (advice.needsStop) {
+            t.slots.actionButton(
+                ActionButtonParams(
+                    if (advice.planning) "Bezig met plannen…" else advice.action,
+                    if (advice.energy.electric) "charge" else "fuel",
+                    { if (!advice.planning) onPlanEnergy() },
+                ),
+                Modifier,
+            )
+        }
+    }
+}
+
+/** "48 min · 46 km · aankomst 09:18" for one route; "3 routes · 48–55 min · aankomst vanaf 09:18" for more. */
+internal fun routesSummary(choices: List<RouteChoice>, now: LocalTime = LocalTime.now()): String {
+    if (choices.size <= 1) return choices.firstOrNull()?.let { summary(it.route, now = now) }.orEmpty()
+    val minutes = choices.map { (it.route.durationSeconds / 60).roundToInt() }
+    val (low, high) = minutes.min() to minutes.max()
+    val time =
+        when {
+            low == high -> Format.minutes(low)
+            high < 60 -> "$low–$high min"
+            else -> "${Format.minutes(low)} – ${Format.minutes(high)}"
+        }
+    val arrival = now.plusSeconds(choices.minOf { it.route.durationSeconds }.toLong()).format(TIME)
+    return "${choices.size} routes · $time · aankomst vanaf $arrival"
 }
 
 /**

@@ -813,8 +813,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 - Aanleiding: feedback dat tussenstops toevoegen "een beetje onprettig" werkt. Gevonden en verbeterd:
 - Een nieuwe tussenstop komt op zijn plek langs de route in plaats van altijd achteraan (geen heen-en-weer meer naar een latere stop).
-- Tussenstops ook vóór vertrek: het routeoverzicht heeft één regel "Tussenstop toevoegen" / "Tussenstops · Wijzig" onder de routekeuze (geen lijst en extra knoppen meer in het overzicht, dat werd rommelig). "Wijzig" opent een eigen venster; na het kiezen van een stop keer je terug naar het overzicht en worden de routes opnieuw berekend.
-- Zelf sorteren: in dat venster (en tijdens de rit via Menu → Tussenstops) versleep je stops aan hun handvat, zoals bij Mijn plaatsen (gedeeld onderdeel `ReorderableRows`); elke stop heeft een eigen prullenbak. Een nieuwe stop of een geplande laad- of tankstop wordt ingevoegd waar de route hem passeert, zonder de eigen volgorde om te gooien.
+- Plannen in twee stappen. Stap 1 "waarheen": bestemming, tussenstops (meteen in de lijst te sorteren door te slepen, weg te halen en toe te voegen) en bij een vrachtwagen "Deze rit"; de drie routes zijn al berekend en staan op de kaart, met "3 routes · 48–55 min · aankomst vanaf 09:18". Knop "Route kiezen". Stap 2 "welke weg": Snelste/Eco/Kortste, de tab Bochtig, actieradius en Start; terug brengt je naar stap 1. Bochtig opent alle vier de niveaus tegelijk en zet ze alle vier op de kaart. Tijdens de rit staan de stops in Menu → Tussenstops (gedeeld `StopsEditor`, slepen via `ReorderableRows`, ook gebruikt bij Mijn plaatsen).
+- Een nieuwe stop of een geplande laad- of tankstop wordt ingevoegd waar de route hem passeert, zonder de eigen volgorde om te gooien.
 - Bevestiging na de nieuwe route: "Via Shell Breukelen · 6 min langer" of "… van de route gehaald · 4 min korter".
 - Tussenstops staan met een speld op de kaart (telefoon en Android Auto).
 - Bug: een tussenstop die werd toegevoegd terwijl er al een nieuwe route berekend werd, ging verloren; nu volgt er direct daarna nog een berekening.

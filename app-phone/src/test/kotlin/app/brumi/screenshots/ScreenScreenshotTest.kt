@@ -66,6 +66,7 @@ import app.brumi.ui.navigation.OverviewRow
 import app.brumi.ui.navigation.ReportDone
 import app.brumi.ui.navigation.RouteOverview
 import app.brumi.ui.onboarding.OnboardingScreen
+import app.brumi.ui.route.PlanStep
 import app.brumi.ui.route.RoutePreviewScreen
 import app.brumi.ui.route.RoutePreviewState
 import app.brumi.ui.route.TripLoad
@@ -281,6 +282,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             RoutePreviewScreen(
                 state =
                     RoutePreviewState(
+                        step = PlanStep.ROUTE,
                         destination = to,
                         choices = listOf(RouteChoice("Snelste route", route)),
                         loading = false,
@@ -324,21 +326,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     @Test
     fun routeStops() =
         shoot("route-tussenstops") {
-            val to = Place("Amsterdam Centraal", "Amsterdam", GeoPoint(52.378, 4.9))
-            val route =
-                Route(listOf(GeoPoint(52.09, 5.12), GeoPoint(52.378, 4.9)), emptyList(), 46_000.0, 2_900.0, to)
             RoutePreviewScreen(
-                state =
-                    RoutePreviewState(
-                        destination = to,
-                        choices = listOf(RouteChoice("Snelste route", route)),
-                        loading = false,
-                        stops =
-                            listOf(
-                                Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
-                                Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
-                            ),
-                    ),
+                state = threeRoutes(PlanStep.TRIP),
                 showSimulate = false,
                 onBack = {},
                 onRetry = {},
@@ -346,6 +335,43 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 now = java.time.LocalTime.of(8, 30),
             )
         }
+
+    @Test
+    fun routeChoice() =
+        shoot("route-kiezen") {
+            RoutePreviewScreen(
+                state = threeRoutes(PlanStep.ROUTE),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    /** Amsterdam via two stops, three ways: step 1 (where to) or step 2 (which way). */
+    private fun threeRoutes(step: PlanStep): RoutePreviewState {
+        val to = Place("Amsterdam Centraal", "Amsterdam", GeoPoint(52.378, 4.9))
+
+        fun route(via: GeoPoint, km: Double, min: Double) =
+            Route(listOf(GeoPoint(52.09, 5.12), via, GeoPoint(52.378, 4.9)), emptyList(), km * 1_000, min * 60, to)
+        return RoutePreviewState(
+            step = step,
+            destination = to,
+            choices =
+                listOf(
+                    RouteChoice("Snelste", route(GeoPoint(52.2, 4.98), 46.0, 48.0)),
+                    RouteChoice("Eco", route(GeoPoint(52.24, 5.06), 44.0, 52.0)),
+                    RouteChoice("Kortste", route(GeoPoint(52.22, 4.9), 41.0, 55.0)),
+                ),
+            loading = false,
+            stops =
+                listOf(
+                    Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
+                    Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
+                ),
+        )
+    }
 
     @Test
     fun routeCurvy() =
@@ -363,6 +389,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             RoutePreviewScreen(
                 state =
                     RoutePreviewState(
+                        step = PlanStep.ROUTE,
                         destination = to,
                         choices = listOf(RouteChoice("Snelste", route(21.0, 19.0))),
                         loading = false,

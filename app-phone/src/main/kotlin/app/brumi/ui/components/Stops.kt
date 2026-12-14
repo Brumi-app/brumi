@@ -1,54 +1,16 @@
 package app.brumi.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
-import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
-import app.brumi.core.theme.slots.ButtonEmphasis
 
 /**
- * The stops of a trip in one place: in driving order, sorted by dragging, each with its own remove button, and a
- * button to add one. Used in the route preview and during the trip.
+ * The stops in driving order, sortable by dragging, each removable, and the button to add one. Used in the first
+ * step of planning a route and in the menu during the trip.
  */
-@Composable
-fun StopsSheet(
-    stops: List<Place>,
-    onMove: (Place, Int) -> Unit,
-    onRemove: (Place) -> Unit,
-    onAdd: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val t = BrumiTheme.current
-    Column(
-        modifier
-            .themedSurface()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Tussenstops", Modifier.weight(1f))
-            t.slots.actionButton(ActionButtonParams("Klaar", null, onClose, ButtonEmphasis.Primary), Modifier)
-        }
-        StopsEditor(stops, onMove, onRemove, onAdd)
-    }
-}
-
-/** The stops in driving order, sortable by dragging, each removable, and the button to add one. */
 @Composable
 fun StopsEditor(
     stops: List<Place>,
