@@ -151,6 +151,12 @@ class RoutePreviewViewModel
         private val _state = MutableStateFlow(RoutePreviewState(destination = trip.destination))
         val state: StateFlow<RoutePreviewState> = _state
 
+        /** Levels being planned now, so a level is never asked twice at once. Above init: compute() uses it. */
+        private val planning = mutableSetOf<CurvyLevel>()
+
+        /** Counts the plannings, so a curvy route for an earlier trip (other stops, other load) is dropped. */
+        private var generation = 0
+
         init {
             compute()
             viewModelScope.launch { trip.stops.collect { s -> _state.update { it.copy(stops = s) } } }
@@ -275,12 +281,6 @@ class RoutePreviewViewModel
                 select(_state.value.selected)
             }
         }
-
-        /** Levels being planned now, so a level is never asked twice at once. */
-        private val planning = mutableSetOf<CurvyLevel>()
-
-        /** Counts the plannings, so a curvy route for an earlier trip (other stops, other load) is dropped. */
-        private var generation = 0
 
         /** Plans the curvy route at [level] when it is not known yet; shows it when it is the chosen level. */
         private fun planLevel(level: CurvyLevel) {
