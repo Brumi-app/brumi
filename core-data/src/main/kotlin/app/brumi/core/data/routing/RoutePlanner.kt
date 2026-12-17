@@ -88,6 +88,12 @@ class RoutePlanner
             /** Routes whose length differs less than this fraction count as the same route. */
             private const val SAME_ROUTE = 0.02
 
+            /**
+             * Kortste and Eco are offered only when they save at least this share of the distance of the fastest;
+             * a few hundred metres are not worth a detour through a town (Hoogeveen–Groningen: 0,7 km on 61 km).
+             */
+            const val MIN_SAVING = 0.05
+
             /** A point further than this from the other route is on a different road. */
             private const val OFF_ROUTE_M = 60.0
             private const val SAMPLE_M = 100.0
@@ -211,7 +217,8 @@ class RoutePlanner
 
             /**
              * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest); standard routes that are the same become one
-             * choice under the first name ("Snelste"). Then the extras that differ from all of them.
+             * choice under the first name ("Snelste"). Kortste and Eco only count when they save [MIN_SAVING] of the
+             * distance. Then the extras that differ from all of them.
              */
             fun combine(
                 routes: List<Route>,
@@ -223,13 +230,16 @@ class RoutePlanner
                 val fastest = routes.first()
                 val result = mutableListOf<RouteChoice>()
 
+                // Shorter by too little (or not at all): no choice of its own, the fastest does it.
+                fun saves(r: Route?) = r?.takeIf { it.lengthMeters <= fastest.lengthMeters * (1 - MIN_SAVING) }
+
                 fun same(a: Route, b: Route) = abs(a.lengthMeters - b.lengthMeters) <= a.lengthMeters * SAME_ROUTE
 
                 fun isNew(r: Route) = result.none { same(it.route, r) }
                 listOfNotNull(
                     RoutePreference.FASTEST to fastest,
-                    RoutePreference.SHORTEST to (shortest ?: fastest),
-                    RoutePreference.ECO to (eco ?: fastest),
+                    RoutePreference.SHORTEST to (saves(shortest) ?: fastest),
+                    RoutePreference.ECO to (saves(eco) ?: fastest),
                     RoutePreference.TOURIST to (tourist ?: fastest),
                 ).forEach { (preference, route) ->
                     val i = result.indexOfFirst { same(it.route, route) }
