@@ -7,6 +7,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.StreetSide
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import kotlinx.serialization.json.JsonObject
@@ -462,6 +463,7 @@ class ValhallaRouter(
                     durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                     onMotorway = onMotorway,
                     entersMotorway = true,
+                    streetNames = streets,
                 )
             }
             val exit = signText("exit_number_elements")
@@ -482,6 +484,14 @@ class ValhallaRouter(
                 durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                 onMotorway = onMotorway,
                 roundaboutExit = m["roundabout_exit_count"]?.jsonPrimitive?.intOrNull?.takeIf { type == 26 && it > 0 },
+                // Valhalla's destination types: 5 on the right, 6 on the left (4 straight ahead).
+                side =
+                    when (type) {
+                        5 -> StreetSide.RIGHT
+                        6 -> StreetSide.LEFT
+                        else -> null
+                    },
+                streetNames = streets,
             )
         }
 

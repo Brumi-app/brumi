@@ -46,6 +46,7 @@ import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.core.theme.slots.VehicleParams
+import app.brumi.core.theme.tokens.MapPalette
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -75,6 +76,9 @@ data class MapCamera(
     /** Where the vehicle is when the camera looks elsewhere (the driver panned away); null: at [target]. */
     val vehicle: GeoPoint? = null,
 )
+
+/** How far the map tilts while driving: a little more with 3D buildings, so they stand out. */
+fun navigationTilt(map: MapPalette): Double = if (map.buildings3d) 55.0 else 45.0
 
 /**
  * The map behind every screen: MapLibre with the theme's generated style when a [LocalMapSource] is

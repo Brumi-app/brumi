@@ -93,6 +93,25 @@ object DefaultSlots {
     val mapCallout: Slot<MapCalloutParams> = { p, m -> DefaultMapCallout(p, m) }
     val mapPlace: Slot<MapPlaceParams> = { p, m -> DefaultMapPlace(p, m) }
     val mapPin: Slot<MapPinParams> = { p, m -> DefaultMapPin(p, m) }
+    val roadName: Slot<RoadNameParams> = { p, m -> DefaultRoadName(p, m) }
+}
+
+/** A small panel pill with the road you are on. */
+@Composable
+private fun DefaultRoadName(p: RoadNameParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Text(
+        t.typography.transform(p.road),
+        style = t.typography.label.copy(fontSize = 15.sp),
+        color = t.colors.onPanel,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier
+                .widthIn(max = 360.dp)
+                .themedSurface(shape = t.shapes.chipShape, withEffect = false)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+    )
 }
 
 /**
@@ -235,6 +254,11 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 compact = p.instructionCollapsed,
             )
+            p.currentRoad?.let { road ->
+                Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), Alignment.Center) {
+                    t.slots.roadName(RoadNameParams(road), Modifier)
+                }
+            }
             t.slots.tripPanel(p.tripParams(docked = true), Modifier.fillMaxWidth())
         }
     }
@@ -371,8 +395,10 @@ internal fun HudBottomItems(
         }
         if (speed) {
             SpeedRow(p, compact, lanes = true)
-        } else if (p.lanes.isNotEmpty()) {
-            t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+        } else {
+            // Landscape: the lanes, and under them the road you are on, level with the arrival card.
+            if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+            p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
         }
     }
 }

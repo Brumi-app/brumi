@@ -94,4 +94,13 @@ class MapStyleImageryTest {
             .forEach { assertTrue(it, it in text) }
         java.io.File(System.getenv("BRUMI_STYLE_OUT") ?: return).writeText(style.toString())
     }
+
+    @Test
+    fun `3D map raises the buildings above the roads and below the route`() {
+        val ids = layerIds(palette.copy(buildings3d = true))
+        assertFalse("building" in ids)
+        assertTrue(ids.indexOf("road-motorway") < ids.indexOf("building-3d"))
+        assertTrue(ids.indexOf("building-3d") < ids.indexOf("route"))
+        assertFalse("building-3d" in layerIds(palette))
+    }
 }

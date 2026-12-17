@@ -43,6 +43,7 @@ import app.brumi.core.map.LocalMapSource
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.ThemedMap
+import app.brumi.core.map.navigationTilt
 import app.brumi.core.map.overviewCamera
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
@@ -319,7 +320,12 @@ class CarMapRenderer(
                                 // Panned away: north up and flat until "Centreren".
                                 MapCamera(pan, zoom = auto + navZoomOffset, vehicle = u.snapped)
                             } else {
-                                MapCamera(u.snapped, zoom = auto + navZoomOffset, bearing = u.bearing, tilt = 45.0)
+                                MapCamera(
+                                    u.snapped,
+                                    zoom = auto + navZoomOffset,
+                                    bearing = u.bearing,
+                                    tilt = navigationTilt(BrumiTheme.current.map),
+                                )
                             }
                         }
                         // Panned away: the vehicle stays where it is on the map.
@@ -407,6 +413,7 @@ class CarMapRenderer(
                 toast = null,
                 sound = sound,
                 landscape = true,
+                currentRoad = s.currentRoad,
                 actions = hudActions,
             ),
             Modifier.fillMaxSize().inside(area),

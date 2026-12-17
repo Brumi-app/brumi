@@ -35,6 +35,8 @@ data class NavigationUiState(
     val onMotorway: Boolean = false,
     /** Short description of the demo step, shown only in debug builds. */
     val demoLabel: String? = null,
+    /** The road you are on ("N371 · Hoogeveenseweg"), or null when unknown. */
+    val currentRoad: String? = null,
 )
 
 /**
@@ -64,6 +66,7 @@ object DemoNavigation {
                 progress = 0.1f,
                 onMotorway = true,
                 demoLabel = "Snelweg, vrij rijden",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -85,6 +88,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Matrixborden",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -111,6 +115,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Flitser en omleidingsadvies",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -136,6 +141,7 @@ object DemoNavigation {
                 progress = 0.45f,
                 onMotorway = true,
                 demoLabel = "Afrit met rijstroken",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -154,6 +160,7 @@ object DemoNavigation {
                 progress = 0.62f,
                 hazardAhead = Hazard(ReportType.SPEED_CAMERA, "Flitser", 400),
                 demoLabel = "Afslaan in de stad (ontwerp)",
+                currentRoad = "Biltstraat",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -180,6 +187,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Trajectcontrole",
+                currentRoad = "A2 · Rijksweg",
             ),
         )
 }

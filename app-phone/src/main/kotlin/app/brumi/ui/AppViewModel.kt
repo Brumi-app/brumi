@@ -304,6 +304,8 @@ class AppViewModel
 
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
 
+        fun setMap3d(on: Boolean) = launch { settingsRepository.setMap3d(on) }
+
         fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
 
         fun setWarnings(warnings: WarningPrefs) = launch { settingsRepository.setWarnings(warnings) }
