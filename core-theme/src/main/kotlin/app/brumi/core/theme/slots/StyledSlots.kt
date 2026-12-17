@@ -155,7 +155,7 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
             }
         }
         val then = i.thenManeuver
-        if (p.prominentThen && then != null) {
+        if (p.showNext && p.prominentThen && then != null) {
             // The next step with its own arrow, in line with the tile above: "Daarna links", "na 200 m · N410".
             Row(
                 verticalAlignment = Alignment.CenterVertically,

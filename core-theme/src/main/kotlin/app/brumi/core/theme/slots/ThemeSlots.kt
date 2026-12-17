@@ -31,6 +31,8 @@ data class InstructionParams(
      * arrow and distance, instead of a small line.
      */
     val prominentThen: Boolean = false,
+    /** False where there is no room for what comes after it (no next step, no "Richting …" line). */
+    val showNext: Boolean = true,
 )
 
 /** The instruction folded small next to the speed while no action is needed soon; a tap unfolds it. */

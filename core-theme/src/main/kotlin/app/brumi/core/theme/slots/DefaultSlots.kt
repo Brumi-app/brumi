@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -241,7 +243,8 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
 /**
  * Landscape (and Android Auto): no side panel. Top left the instruction (when unfolded) with the next step and
  * warnings, bottom left the speed and the folded instruction right above a small card with the arrival time, the
- * lanes and messages beside it, the matrix board centred above the road and the map buttons right.
+ * lanes and messages beside it, the matrix board centred above the road and the map buttons right. Nothing moves
+ * when a warning leaves too little room: first the next step goes, then the arrival time.
  */
 @Composable
 private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
@@ -258,57 +261,66 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
             SlideIn(p.matrixBoard, Edge.TOP) { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
         }
         t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
+        // The instruction with its next step, and the same without it, for when a warning leaves no room.
+        val top: @Composable (Boolean) -> Unit = { withThen ->
+            Column(Modifier.width(LANDSCAPE_SIDE), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // As in portrait: far from the next turn the instruction folds into the speed row; a tap unfolds it.
+                SlideIn(!p.instructionCollapsed, Edge.TOP) {
+                    ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+                        t.slots.instructionBanner(
+                            InstructionParams(
+                                instruction,
+                                onClick = p.actions.onToggleInstruction,
+                                prominentThen = true,
+                                showNext = withThen,
+                            ),
+                            Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                HudWarnings(p, matrix = false)
+            }
+        }
         Layout(
             contents =
                 listOf(
-                    {
-                        Column(Modifier.width(LANDSCAPE_SIDE), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // As in portrait: far from the next turn the instruction folds into the speed row; a tap
-                            // unfolds it.
-                            SlideIn(!p.instructionCollapsed, Edge.TOP) {
-                                ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
-                                    t.slots.instructionBanner(
-                                        InstructionParams(
-                                            instruction,
-                                            onClick = p.actions.onToggleInstruction,
-                                            prominentThen = true,
-                                        ),
-                                        Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                            HudWarnings(p, matrix = false)
-                        }
-                    },
+                    { top(true) },
+                    { top(false) },
                     { Box { SpeedRow(p, compact = p.instructionCollapsed && p.lanes.isEmpty(), lanes = false) } },
                     { t.slots.tripPanel(p.tripParams(docked = false), Modifier.width(LANDSCAPE_SIDE).themedSurface()) },
                     { Box { HudBottomItems(p, Modifier, speed = false) } },
                 ),
             modifier = Modifier.fillMaxSize(),
-        ) { (top, speed, trip, rest), c ->
+        ) { (full, short, speed, trip, rest), c ->
             val loose = c.copy(minWidth = 0, minHeight = 0)
             val gap = 12.dp.roundToPx()
             val side = LANDSCAPE_SIDE.roundToPx()
             val buttons = 76.dp.roundToPx()
-            val topP = top.map { it.measure(loose) }
-            val speedP = speed.map { it.measure(loose) }
-            val tripP = trip.map { it.measure(loose) }
-            val topH = topP.maxOfOrNull { it.height } ?: 0
-            val speedH = speedP.maxOfOrNull { it.height } ?: 0
-            val speedW = speedP.maxOfOrNull { it.width } ?: 0
-            val tripH = tripP.maxOfOrNull { it.height } ?: 0
+
+            fun List<Measurable>.measured() = map { it.measure(loose) }
+
+            fun List<Placeable>.height() = maxOfOrNull { it.height } ?: 0
+            val fullP = full.measured()
+            val shortP = short.measured()
+            val speedP = speed.measured()
+            val tripP = trip.measured()
             val h = c.maxHeight
-            // Speed right above the arrival time, unless the instruction and warnings leave no room for it there:
-            // then beside the arrival card, so nothing overlaps.
-            val above = topH + gap + speedH + gap + tripH <= h
-            val restX = side + gap + if (above) 0 else speedW + gap
+            val bottom = speedP.height() + gap + tripP.height()
+            // Everything keeps its place. Without room for all of it, first the next step goes from the
+            // instruction, then the arrival time.
+            val (topP, showTrip) =
+                when {
+                    fullP.height() + gap + bottom <= h -> fullP to true
+                    shortP.height() + gap + bottom <= h -> shortP to true
+                    else -> shortP to false
+                }
+            val restX = side + gap
             val restP = rest.map { it.measure(loose.copy(maxWidth = (c.maxWidth - restX - buttons).coerceAtLeast(0))) }
             layout(c.maxWidth, h) {
                 topP.forEach { it.place(0, 0) }
-                tripP.forEach { it.place(0, h - it.height) }
-                speedP.forEach {
-                    if (above) it.place(0, h - tripH - gap - it.height) else it.place(side + gap, h - it.height)
-                }
+                if (showTrip) tripP.forEach { it.place(0, h - it.height) }
+                val speedBottom = if (showTrip) h - tripP.height() - gap else h
+                speedP.forEach { it.place(0, speedBottom - it.height) }
                 restP.forEach { it.place(restX, h - it.height) }
             }
         }
@@ -439,7 +451,9 @@ private fun DefaultInstructionBanner(p: InstructionParams, modifier: Modifier) {
             }
         }
         val then = i.thenManeuver
-        if (p.prominentThen && then != null) {
+        if (!p.showNext) {
+            // No room: only the instruction itself.
+        } else if (p.prominentThen && then != null) {
             // The next step with its own arrow: "Daarna links", "na 200 m · N410".
             Row(
                 Modifier
