@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
 import app.brumi.core.model.MatrixAspect
+import app.brumi.core.model.PinKind
 import app.brumi.core.model.PlaceKind
+import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ChangeFromTop
 import app.brumi.core.theme.components.Edge
@@ -85,6 +89,67 @@ object DefaultSlots {
     val compactInstruction: Slot<CompactInstructionParams> = { p, m -> DefaultCompactInstruction(p, m) }
     val mapCallout: Slot<MapCalloutParams> = { p, m -> DefaultMapCallout(p, m) }
     val mapPlace: Slot<MapPlaceParams> = { p, m -> DefaultMapPlace(p, m) }
+    val mapPin: Slot<MapPinParams> = { p, m -> DefaultMapPin(p, m) }
+}
+
+/**
+ * The theme's pin with its tip on the place: green with a dot for the start, the accent colour with its number
+ * for a stop, red with a flag for the destination. A pin in the panel colour behind it keeps it apart from the map.
+ */
+@Composable
+private fun DefaultMapPin(p: MapPinParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val color =
+        when (p.kind) {
+            PinKind.START -> t.colors.positive
+            PinKind.STOP -> t.colors.accent
+            PinKind.DESTINATION -> t.colors.danger
+        }
+    val description =
+        when (p.kind) {
+            PinKind.START -> "Vertrek"
+            PinKind.STOP -> "Stop ${p.number ?: ""}: ${p.name}"
+            PinKind.DESTINATION -> "Bestemming: ${p.name}"
+        }
+    // The pin glyph (24 units) has its tip at 22 units: the pin reports only the height down to the tip, so the
+    // tip is on the place. The head is a circle of radius 7 around (12, 10); the coloured pin sits in the middle of
+    // the larger one behind it, which gives an even edge.
+    val back = 44.dp
+    val front = 40.dp
+    val unit = front / 24
+    Box(
+        modifier
+            .semantics { contentDescription = description }
+            .layout { m, c ->
+                val pl = m.measure(c)
+                layout(pl.width, (back * 22 / 24).roundToPx()) { pl.place(0, 0) }
+            },
+    ) {
+        ThemedIcon("pin", t.colors.panel, size = back)
+        Box(Modifier.align(Alignment.TopCenter).offset(y = (back - front) * 10 / 24)) {
+            ThemedIcon("pin", color, size = front)
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = unit * 4.5f)
+                    .size(unit * 11)
+                    .background(t.colors.panel, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (p.kind) {
+                    PinKind.START -> Box(Modifier.size(unit * 5).background(color, CircleShape))
+                    PinKind.STOP ->
+                        Text(
+                            "${p.number ?: ""}",
+                            style = t.typography.label.copy(fontSize = 12.sp, lineHeight = 12.sp),
+                            color = color,
+                            maxLines = 1,
+                        )
+                    PinKind.DESTINATION -> ThemedIcon("flag", color, size = unit * 8)
+                }
+            }
+        }
+    }
 }
 
 /** Small panel: manoeuvre icon, "Afrit 16 · Houten", "over 2,4 km". */
@@ -1097,12 +1162,21 @@ internal fun DrawScope.drawArrow(color: Color, u: Float) {
 private fun DefaultMapMarker(p: MapMarkerParams, modifier: Modifier) {
     val t = BrumiTheme.current
     val map = t.map
+    // Its kind at a glance: a closure in the danger colour, roadworks orange (the colour of busy
+    // traffic), a jam in the jam colour.
+    val (fill, ink) =
+        when (p.hazard.type) {
+            ReportType.ROAD_CLOSED -> t.colors.danger to t.colors.onDanger
+            ReportType.ROADWORK -> map.busy to map.land
+            ReportType.TRAFFIC_JAM -> map.jam to map.land
+            else -> map.hazard to map.land
+        }
     Box(modifier.size(30.dp).semantics { contentDescription = p.hazard.label }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(30.dp)) {
             val r = size.minDimension / 2
-            drawCircle(map.hazard, r - 2.dp.toPx())
+            drawCircle(fill, r - 2.dp.toPx())
             drawCircle(map.land, r - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
         }
-        ThemedIcon(p.hazard.type.key, map.land, size = 16.dp)
+        ThemedIcon(p.hazard.type.key, ink, size = 16.dp)
     }
 }

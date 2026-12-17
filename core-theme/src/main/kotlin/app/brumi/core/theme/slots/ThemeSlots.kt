@@ -12,6 +12,7 @@ import app.brumi.core.model.Instruction
 import app.brumi.core.model.Lane
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.MatrixBoardInfo
+import app.brumi.core.model.PinKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.SectionCheck
@@ -139,6 +140,9 @@ data class MapCalloutParams(
     val side: CalloutSide = CalloutSide.RIGHT,
 )
 
+/** A pin on the map for the trip's start, a stop ([number] in driving order) or destination; its tip is the place. */
+data class MapPinParams(val kind: PinKind, val name: String, val number: Int? = null)
+
 /** Width and height of the dot that ends a map callout on the road. */
 val CALLOUT_DOT: Dp = 14.dp
 
@@ -213,6 +217,7 @@ data class ThemeSlots(
     val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
     val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
     val mapPlace: Slot<MapPlaceParams> = DefaultSlots.mapPlace,
+    val mapPin: Slot<MapPinParams> = DefaultSlots.mapPin,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
     /** Map ornaments; null for themes without them. */
     val mapDecoration: Slot<MapDecorationParams>? = null,
@@ -240,6 +245,7 @@ data class ThemeSlots(
                 "reportTooltip",
                 "mapCallout",
                 "mapPlace",
+                "mapPin",
                 "compactInstruction",
                 "mapDecoration",
             )

@@ -41,6 +41,8 @@ import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.core.theme.slots.VehicleParams
@@ -192,6 +194,8 @@ private fun BrumiMap(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val styleJson = remember(theme.map, source) { MapStyle.build(theme.map, source) }
+    val shields = theme.map.roadShields
+    val screenDensity = LocalDensity.current.density
     val mapView =
         remember {
             MapLibre.getInstance(context)
@@ -296,7 +300,10 @@ private fun BrumiMap(
     LaunchedEffect(map, styleJson) {
         val m = map ?: return@LaunchedEffect
         style = null
-        m.setStyle(Style.Builder().fromJson(styleJson)) { loaded -> style = loaded }
+        m.setStyle(Style.Builder().fromJson(styleJson)) { loaded ->
+            RoadShields.addImages(loaded, shields, screenDensity)
+            style = loaded
+        }
     }
     LaunchedEffect(map, northUp) {
         val m = map ?: return@LaunchedEffect
@@ -437,6 +444,11 @@ private fun BrumiMap(
                     when (mark) {
                         // Reports and new limits stand beside the road with a line to their place (the designs'
                         // tips); a gantry stands above the road, its foot on it.
+                        // Off the route: only the icon, in the colour of its kind; the text belongs to the route.
+                        is MapMark.Report if mark.ambient ->
+                            AtPoint(m, mark.point, tick, bottom = false) {
+                                theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
+                            }
                         is MapMark.Report ->
                             AtCallout(
                                 m,
@@ -478,10 +490,10 @@ private fun BrumiMap(
                                     },
                                 )
                             }
-                        is MapMark.Stop -> {
-                            val pinPx = with(density) { PIN_SIZE.toPx() }
-                            AtPoint(m, mark.point, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }
-                        }
+                        is MapMark.Pin ->
+                            AtPoint(m, mark.point, tick, bottom = true) {
+                                theme.slots.mapPin(MapPinParams(mark.kind, mark.name, mark.number), Modifier)
+                            }
                         is MapMark.Stretch -> Unit
                     }
                 }

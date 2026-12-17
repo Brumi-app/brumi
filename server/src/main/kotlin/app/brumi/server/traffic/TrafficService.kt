@@ -202,9 +202,10 @@ class TrafficService(
     }
 
     /** Closures and roadworks that start in [box]: at the start of their stretch, with their end when known. */
-    fun closures(box: BBox): List<RoadClosureDto> =
+    /** [jams]: jams and accidents as well (apps from 0.2.4 on ask "jams=1"; older ones would show them as text). */
+    fun closures(box: BBox, jams: Boolean = false): List<RoadClosureDto> =
         snapshot.situations
-            .filter { it.type in CLOSURE_TYPES && it.line.first() in box }
+            .filter { (it.type in CLOSURE_TYPES || (jams && it.type in JAM_TYPES)) && it.line.first() in box }
             .map { RoadClosureDto(it.id, it.type, it.description, it.line.first().lat, it.line.first().lon, it.end) }
 
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
@@ -428,3 +429,4 @@ class NdwImporter(
 
 /** Situation types that are always on the map: closed roads and roadworks. */
 private val CLOSURE_TYPES = setOf("dicht", "werk")
+private val JAM_TYPES = setOf("file", "ongeluk")

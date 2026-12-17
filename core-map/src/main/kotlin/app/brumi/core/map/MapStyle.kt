@@ -355,6 +355,8 @@ object MapStyle {
                         ),
                 ),
             )
+            // Road numbers in the shield of their country, the European number beside them.
+            addAll(RoadShields.layers(m.roadShields, font))
             add(
                 layer(
                     "place",
@@ -397,6 +399,15 @@ object MapStyle {
         layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
         paint = mapOf("line-color" to c(color), "line-width" to width, "line-opacity" to JsonPrimitive(opacity)),
     )
+
+    internal fun symbolLayer(
+        id: String,
+        sourceLayer: String,
+        minZoom: Int? = null,
+        filter: JsonElement? = null,
+        layout: Map<String, JsonElement> = emptyMap(),
+        paint: Map<String, JsonElement> = emptyMap(),
+    ) = layer(id, "symbol", sourceLayer, filter = filter, minZoom = minZoom, layout = layout, paint = paint)
 
     private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
         layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))

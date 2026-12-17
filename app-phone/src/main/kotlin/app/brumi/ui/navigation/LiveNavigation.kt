@@ -44,6 +44,7 @@ import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.model.WarningSound
 import app.brumi.core.model.toMark
+import app.brumi.core.model.tripPins
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
@@ -133,6 +134,9 @@ class NavigationRun(
     private val current =
         settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
     private val _state = MutableStateFlow(LiveNavigationState(route = trip.route))
+
+    /** Where the trip started, for its pin: a new route after a detour starts where the vehicle is. */
+    private val tripStart = trip.route?.points?.firstOrNull()
     val state: StateFlow<LiveNavigationState> = _state
     private var fixJob: Job? = null
     private var engine: NavigationEngine? = null
@@ -446,7 +450,7 @@ class NavigationRun(
                         }
                     } +
                         listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)) +
-                        trip.stops.value.map { MapMark.Stop(it.point, it.name) },
+                        tripPins(tripStart, trip.stops.value, trip.destination),
             )
         }
         voice?.detail = s.voiceDetail
