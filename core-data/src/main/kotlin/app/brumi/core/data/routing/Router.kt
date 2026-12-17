@@ -148,7 +148,8 @@ class ValhallaRouter(
         val trip = response["trip"]?.jsonObject ?: throw ServiceException("Geen route gevonden")
         val others =
             response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
-        return (listOf(trip) + others).map { parse(it, to, options.via) }
+        val cap = topSpeed(options)
+        return (listOf(trip) + others).map { parse(it, to, options.via).let { r -> cap?.let(r::capSpeed) ?: r } }
     }
 
     /** One matrix request for all of [to], so a list of search results costs a single call. */
@@ -210,15 +211,13 @@ class ValhallaRouter(
                 )
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
-                var topSpeed = options.vehicle?.maxSpeedKmh
+                // No top_speed: with it Valhalla misses obvious routes (Hoogeveen–Groningen at 80 km/h: 74 km
+                // over the N34 in 85 min instead of the A28 in 56). The times are capped afterwards ([capSpeed]).
                 when (options.preference) {
                     RoutePreference.FASTEST -> Unit
                     RoutePreference.SHORTEST -> put("shortest", true)
-                    // Economical: no more than 100 km/h, and distance weighs in as well as time.
-                    RoutePreference.ECO -> {
-                        topSpeed = minOf(topSpeed ?: ECO_TOP_SPEED, ECO_TOP_SPEED)
-                        put("use_distance", ECO_USE_DISTANCE)
-                    }
+                    // Economical: distance weighs in as well as time (and no more than 100 km/h, in the times).
+                    RoutePreference.ECO -> put("use_distance", ECO_USE_DISTANCE)
                     // Scenic: off the motorway onto through roads, but no tracks or residential detours.
                     // Curvy routes come from GraphHopper; here (without it) they are the scenic route.
                     RoutePreference.TOURIST, RoutePreference.CURVY -> {
@@ -226,7 +225,6 @@ class ValhallaRouter(
                         put("use_living_streets", 0.0)
                     }
                 }
-                topSpeed?.let { put("top_speed", it) }
                 options.vehicle?.let { size(it, costing) }
             }
         }
@@ -560,6 +558,33 @@ object Polyline {
 }
 
 private const val ECO_TOP_SPEED = 100
+
+/** The highest speed the route's times may count with: the vehicle's, and 100 km/h for the economical route. */
+internal fun topSpeed(options: RouteOptions): Int? {
+    val vehicle = options.vehicle?.maxSpeedKmh
+    return if (options.preference == RoutePreference.ECO) minOf(vehicle ?: ECO_TOP_SPEED, ECO_TOP_SPEED) else vehicle
+}
+
+/**
+ * The route with no stretch faster than [kmh]: a manoeuvre's time grows to its length at that speed when the
+ * router counted it faster, and the total with it. Per manoeuvre, so the motorway gets slower and the town not.
+ */
+internal fun Route.capSpeed(kmh: Int): Route {
+    val mps = kmh / 3.6
+    var extra = 0.0
+    val capped =
+        maneuvers.map { m ->
+            val least = m.lengthMeters / mps
+            if (m.durationSeconds >= least) {
+                m
+            } else {
+                extra += least - m.durationSeconds
+                m.copy(durationSeconds = least)
+            }
+        }
+    return copy(maneuvers = capped, durationSeconds = durationSeconds + extra)
+}
+
 private const val ECO_USE_DISTANCE = 0.4
 
 /** Just above "avoid": motorways only where there is no sensible way around them. */
