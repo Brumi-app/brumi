@@ -37,6 +37,7 @@ import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.ThemedMap
+import app.brumi.core.map.browseTilt
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapPlace
@@ -145,7 +146,7 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
         val landscape = isLandscape
         ThemedMap(
             Modifier.fillMaxSize(),
-            camera = summary?.let { MapCamera(it.destination.point, zoom = 16.5) },
+            camera = summary?.let { MapCamera(it.destination.point, zoom = 16.5, tilt = browseTilt(t.map)) },
             anchor = if (landscape) MapAnchor(0.7f, 0.5f) else MapAnchor(0.5f, 0.22f),
             showVehicle = false,
             pin = summary?.destination?.point,

@@ -2,10 +2,12 @@ package app.brumi.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixBoardInfo
+import app.brumi.core.model.PinKind
 import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
@@ -43,6 +46,8 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.trip.EnergyAdvice
@@ -167,6 +172,23 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 }
                 t.slots.mapPlace(MapPlaceParams(fast, expanded = true), Modifier)
                 t.slots.mapPlace(MapPlaceParams(fuel, expanded = true), Modifier)
+                // Pins of a trip, each above a small dot on its place (the tip should touch it), and reports on
+                // roads nearby: only their icon, in the colour of their kind.
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                    listOf(
+                        MapPinParams(PinKind.START, "Vertrek"),
+                        MapPinParams(PinKind.STOP, "Breukelen", 2),
+                        MapPinParams(PinKind.DESTINATION, "Domplein 9"),
+                    ).forEach { pin ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            t.slots.mapPin(pin, Modifier)
+                            Box(Modifier.size(4.dp).background(t.colors.onPanel))
+                        }
+                    }
+                    listOf(ReportType.ROAD_CLOSED, ReportType.ROADWORK, ReportType.TRAFFIC_JAM).forEach {
+                        t.slots.mapMarker(MapMarkerParams(Hazard(it, it.label, 0)), Modifier)
+                    }
+                }
             }
         }
 

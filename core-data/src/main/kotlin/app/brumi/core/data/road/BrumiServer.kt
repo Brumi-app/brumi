@@ -148,7 +148,7 @@ class BrumiTraffic(
     override suspend fun closures(west: Double, south: Double, east: Double, north: Double): List<RoadClosure> {
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
-        return BrumiServer.parseClosures(http.get("$base/v1/traffic/closures?bbox=$box"))
+        return BrumiServer.parseClosures(http.get("$base/v1/traffic/closures?bbox=$box&jams=1"))
     }
 }
 

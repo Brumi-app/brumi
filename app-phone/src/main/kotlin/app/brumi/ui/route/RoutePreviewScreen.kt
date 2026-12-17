@@ -60,6 +60,7 @@ import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.formatSize
 import app.brumi.core.model.parseSize
 import app.brumi.core.model.stretchAlong
+import app.brumi.core.model.tripPins
 import app.brumi.core.model.untilLabel
 import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.theme.BrumiTheme
@@ -556,7 +557,7 @@ fun RoutePreviewScreen(
             // Where the chosen route is held up: jams with their delay, closures, roadworks, accidents.
             marks =
                 (if (choosing && !state.curvyTab) state.onRoute[state.selected]?.marks.orEmpty() else emptyList()) +
-                    state.stops.map { MapMark.Stop(it.point, it.name) },
+                    tripPins(state.start, state.stops, state.destination),
         )
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             t.slots.actionButton(

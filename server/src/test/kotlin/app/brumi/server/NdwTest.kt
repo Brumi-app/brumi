@@ -131,6 +131,8 @@ class NdwTest {
         // Closures and roadworks on the map, also without a route: only those, not the breakdown.
         assertEquals(listOf("werk"), traffic.closures(BBox(5.0, 52.0, 5.3, 52.2)).map { it.type })
         assertTrue(traffic.closures(BBox(6.0, 53.0, 6.1, 53.1)).isEmpty())
+        // Apps that show jams and accidents as icons ask for them; a breakdown stays off the map.
+        assertEquals(listOf("werk"), traffic.closures(BBox(5.0, 52.0, 5.3, 52.2), jams = true).map { it.type })
     }
 
     @Test

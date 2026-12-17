@@ -78,4 +78,29 @@ class MapStyleImageryTest {
         assertTrue(ids.indexOf("route") < ids.indexOf("traffic-flow"))
         assertTrue(ids.indexOf("traffic-flow") < ids.indexOf("traffic-delay"))
     }
+
+    @Test
+    fun `road numbers in their shields, the European number beside them, above the roads`() {
+        val style = Json.parseToJsonElement(MapStyle.build(palette, source)).jsonObject
+        val layers = style["layers"]!!.jsonArray.map { it.jsonObject }
+        val ids = layers.map { it["id"]!!.jsonPrimitive.content }
+        assertTrue(ids.indexOf("road-motorway") < ids.indexOf("road-shield-national"))
+        assertTrue(ids.indexOf("road-shield-national") < ids.indexOf("road-shield-european"))
+        val national = layers.first { it["id"]!!.jsonPrimitive.content == "road-shield-national" }
+        assertEquals("transportation_name", national["source-layer"]!!.jsonPrimitive.content)
+        val text = national.toString()
+        // Every country's networks, the German ones by their number, and Luxembourg's letters before its number.
+        listOf("NL:A", "NL:N", "BE:N-road", "BE:R-road", "LU:N-road", "LU:CR-road", "DE:A", "DE:B", "\"CR \"")
+            .forEach { assertTrue(it, it in text) }
+        java.io.File(System.getenv("BRUMI_STYLE_OUT") ?: return).writeText(style.toString())
+    }
+
+    @Test
+    fun `3D map raises the buildings above the roads and below the route`() {
+        val ids = layerIds(palette.copy(buildings3d = true))
+        assertFalse("building" in ids)
+        assertTrue(ids.indexOf("road-motorway") < ids.indexOf("building-3d"))
+        assertTrue(ids.indexOf("building-3d") < ids.indexOf("route"))
+        assertFalse("building-3d" in layerIds(palette))
+    }
 }

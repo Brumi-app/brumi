@@ -24,6 +24,7 @@ import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.settings.routeOptions
 import app.brumi.core.map.MapCamera
+import app.brumi.core.map.navigationTilt
 import app.brumi.core.map.overviewCamera
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
@@ -44,6 +45,7 @@ import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.model.WarningSound
 import app.brumi.core.model.toMark
+import app.brumi.core.model.tripPins
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
@@ -56,6 +58,7 @@ import app.brumi.core.navigation.RouteSimulator
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.core.navigation.UpcomingManeuver
 import app.brumi.core.navigation.VoiceGuide
+import app.brumi.core.theme.BrumiTheme
 import app.brumi.trip.EnergyStops
 import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
@@ -133,6 +136,9 @@ class NavigationRun(
     private val current =
         settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
     private val _state = MutableStateFlow(LiveNavigationState(route = trip.route))
+
+    /** Where the trip started, for its pin: a new route after a detour starts where the vehicle is. */
+    private val tripStart = trip.route?.points?.firstOrNull()
     val state: StateFlow<LiveNavigationState> = _state
     private var fixJob: Job? = null
     private var engine: NavigationEngine? = null
@@ -446,7 +452,7 @@ class NavigationRun(
                         }
                     } +
                         listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)) +
-                        trip.stops.value.map { MapMark.Stop(it.point, it.name) },
+                        tripPins(tripStart, trip.stops.value, trip.destination),
             )
         }
         voice?.detail = s.voiceDetail
@@ -1002,7 +1008,7 @@ fun LiveNavigationRoute(
                                     lanesShown = nav.lanes.isNotEmpty(),
                                 ),
                             bearing = update.bearing,
-                            tilt = 45.0,
+                            tilt = navigationTilt(BrumiTheme.current.map),
                             follow = follow,
                         ),
                 routePoints = live.route?.points.orEmpty(),

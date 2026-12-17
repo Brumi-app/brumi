@@ -35,6 +35,8 @@ data class NavigationUiState(
     val onMotorway: Boolean = false,
     /** Short description of the demo step, shown only in debug builds. */
     val demoLabel: String? = null,
+    /** The road you are on ("N371 · Hoogeveenseweg"), or null when unknown. */
+    val currentRoad: String? = null,
 )
 
 /**
@@ -56,6 +58,7 @@ object DemoNavigation {
                         towards = "Utrecht",
                         thenManeuver = Maneuver.EXIT_RIGHT,
                         thenRoad = "Afrit 16 · Houten",
+                        thenDistanceMeters = 1_200,
                     ),
                 lanes = emptyList(),
                 speed = SpeedInfo(limitKmh = 100, currentKmh = 98),
@@ -63,6 +66,7 @@ object DemoNavigation {
                 progress = 0.1f,
                 onMotorway = true,
                 demoLabel = "Snelweg, vrij rijden",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -84,6 +88,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Matrixborden",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -95,6 +100,7 @@ object DemoNavigation {
                         towards = "Utrecht",
                         thenManeuver = Maneuver.EXIT_RIGHT,
                         thenRoad = "Afrit 16 · Houten",
+                        thenDistanceMeters = 1_200,
                     ),
                 lanes = emptyList(),
                 speed = SpeedInfo(limitKmh = 100, currentKmh = 96),
@@ -109,6 +115,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Flitser en omleidingsadvies",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -120,6 +127,7 @@ object DemoNavigation {
                         exitNumber = "16",
                         thenManeuver = Maneuver.LEFT,
                         thenRoad = "N410",
+                        thenDistanceMeters = 300,
                     ),
                 lanes =
                     listOf(
@@ -133,6 +141,7 @@ object DemoNavigation {
                 progress = 0.45f,
                 onMotorway = true,
                 demoLabel = "Afrit met rijstroken",
+                currentRoad = "A12 · Rijksweg",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -143,6 +152,7 @@ object DemoNavigation {
                         "Stationsweg",
                         thenManeuver = Maneuver.RIGHT,
                         thenRoad = "N201",
+                        thenDistanceMeters = 150,
                     ),
                 lanes = emptyList(),
                 speed = SpeedInfo(limitKmh = 50, currentKmh = 48),
@@ -150,6 +160,7 @@ object DemoNavigation {
                 progress = 0.62f,
                 hazardAhead = Hazard(ReportType.SPEED_CAMERA, "Flitser", 400),
                 demoLabel = "Afslaan in de stad (ontwerp)",
+                currentRoad = "Biltstraat",
             ),
             NavigationUiState(
                 destinationName = "Werk",
@@ -161,6 +172,7 @@ object DemoNavigation {
                         towards = "Utrecht",
                         thenManeuver = Maneuver.EXIT_RIGHT,
                         thenRoad = "Afrit 16 · Houten",
+                        thenDistanceMeters = 1_200,
                     ),
                 lanes = emptyList(),
                 speed = SpeedInfo(limitKmh = 70, currentKmh = 69),
@@ -175,6 +187,7 @@ object DemoNavigation {
                     ),
                 onMotorway = true,
                 demoLabel = "Trajectcontrole",
+                currentRoad = "A2 · Rijksweg",
             ),
         )
 }
