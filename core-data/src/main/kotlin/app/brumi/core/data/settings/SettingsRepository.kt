@@ -55,6 +55,8 @@ data class AppSettings(
     val showFuel: Boolean = false,
     /** Aerial photos under the map, whatever the theme. */
     val satellite: Boolean = false,
+    /** Buildings in 3D on the map. */
+    val map3d: Boolean = false,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -115,6 +117,7 @@ class SettingsRepository
                     showCharging = p[SHOW_CHARGING] ?: false,
                     showFuel = p[SHOW_FUEL] ?: false,
                     satellite = p[SATELLITE] ?: false,
+                    map3d = p[MAP_3D] ?: false,
                     onboardingDone = p[ONBOARDING_DONE] ?: false,
                     home = p[HOME]?.let(::decodePlace),
                     work = p[WORK]?.let(::decodePlace),
@@ -209,6 +212,10 @@ class SettingsRepository
 
         suspend fun setShowCharging(on: Boolean) {
             store.edit { it[SHOW_CHARGING] = on }
+        }
+
+        suspend fun setMap3d(on: Boolean) {
+            store.edit { it[MAP_3D] = on }
         }
 
         suspend fun setSatellite(on: Boolean) {
@@ -401,6 +408,7 @@ class SettingsRepository
             val SHOW_CHARGING = booleanPreferencesKey("show_charging")
             val SHOW_FUEL = booleanPreferencesKey("show_fuel")
             val SATELLITE = booleanPreferencesKey("satellite")
+            val MAP_3D = booleanPreferencesKey("map_3d")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }

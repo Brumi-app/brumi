@@ -203,7 +203,12 @@ data class NavigationHudParams(
     val instructionCollapsed: Boolean = false,
     /** See [MapControlsParams.soundHint]. */
     val soundHint: String? = null,
+    /** The road you are on, for the bottom of the screen ("N371 · Hoogeveenseweg"). */
+    val currentRoad: String? = null,
 )
+
+/** The name and number of the road you are on, at the bottom of the screen. */
+data class RoadNameParams(val road: String)
 
 /** All replaceable components, each with a default implementation. */
 @Immutable
@@ -228,6 +233,7 @@ data class ThemeSlots(
     val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
     val mapPlace: Slot<MapPlaceParams> = DefaultSlots.mapPlace,
     val mapPin: Slot<MapPinParams> = DefaultSlots.mapPin,
+    val roadName: Slot<RoadNameParams> = DefaultSlots.roadName,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
     /** Map ornaments; null for themes without them. */
     val mapDecoration: Slot<MapDecorationParams>? = null,
@@ -256,6 +262,7 @@ data class ThemeSlots(
                 "mapCallout",
                 "mapPlace",
                 "mapPin",
+                "roadName",
                 "compactInstruction",
                 "mapDecoration",
             )

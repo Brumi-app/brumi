@@ -97,6 +97,8 @@ data class MapPalette(
     val imagery: Boolean = false,
     /** Brightness of the photos, 0 to 1: lower at night. */
     val imageryBrightness: Float = 1f,
+    /** Buildings standing up in 3D, in the [block] colour, instead of flat. */
+    val buildings3d: Boolean = false,
 )
 
 /** One kind of road number shield: its plate, its number and its edge. */
