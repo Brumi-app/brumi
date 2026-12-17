@@ -28,6 +28,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.components.Motion
+import app.brumi.core.theme.with3d
 import app.brumi.core.theme.withImagery
 import app.brumi.ui.arrival.ArrivalRoute
 import app.brumi.ui.daynight.rememberIsNight
@@ -79,7 +80,10 @@ import kotlinx.serialization.Serializable
 @Composable
 fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
-    val spec = themes[settings.themeId].let { if (settings.satellite) it.withImagery() else it }
+    val spec =
+        themes[settings.themeId]
+            .let { if (settings.satellite) it.withImagery() else it }
+            .let { if (settings.map3d) it.with3d() else it }
     val isNight = rememberIsNight(settings.dayNightMode)
 
     SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)

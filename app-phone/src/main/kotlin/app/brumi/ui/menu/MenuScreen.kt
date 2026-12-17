@@ -120,6 +120,7 @@ data class MenuUiState(
     val speedWarningSound: Boolean = true,
     val showCharging: Boolean = false,
     val showFuel: Boolean = false,
+    val map3d: Boolean = false,
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
@@ -151,6 +152,7 @@ data class MenuActions(
     val onAvoidTolls: (Boolean) -> Unit = {},
     val onShowCharging: (Boolean) -> Unit = {},
     val onShowFuel: (Boolean) -> Unit = {},
+    val onMap3d: (Boolean) -> Unit = {},
     val onAvoidFerries: (Boolean) -> Unit = {},
     val onAvoidEnforcement: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
@@ -228,6 +230,7 @@ fun MenuRoute(
                 speedWarningSound = settings.speedWarningSound,
                 showCharging = settings.showCharging,
                 showFuel = settings.showFuel,
+                map3d = settings.map3d,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
                 testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
@@ -253,6 +256,7 @@ fun MenuRoute(
                 onAvoidTolls = appViewModel::setAvoidTolls,
                 onShowCharging = appViewModel::setShowCharging,
                 onShowFuel = appViewModel::setShowFuel,
+                onMap3d = appViewModel::setMap3d,
                 onAvoidFerries = appViewModel::setAvoidFerries,
                 onAvoidEnforcement = appViewModel::setAvoidEnforcement,
                 onEditSaved = onEditSaved,
@@ -433,6 +437,7 @@ fun MenuScreen(
                         }
                         MenuPage.VOICE -> VoicePage(state, actions)
                         MenuPage.MAP -> {
+                            ToggleRow("Gebouwen in 3D", state.map3d, actions.onMap3d)
                             ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
                             ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
                             PlacesSample(state)
@@ -1052,7 +1057,7 @@ private fun MenuUiState.routeSummary(): String =
     ).joinToString(", ").replaceFirstChar { it.uppercase() }
 
 private fun MenuUiState.mapSummary(): String =
-    listOfNotNull("laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })
+    listOfNotNull("3D".takeIf { map3d }, "laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })
         .joinToString(", ")
         .ifEmpty { "Geen extra's" }
         .replaceFirstChar { it.uppercase() }

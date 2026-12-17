@@ -27,6 +27,8 @@ data class Instruction(
     val towards: String? = null,
     val thenManeuver: Maneuver? = null,
     val thenRoad: String? = null,
+    /** How far the action after it is beyond this one (with [thenManeuver]). */
+    val thenDistanceMeters: Int? = null,
     val exitNumber: String? = null,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,

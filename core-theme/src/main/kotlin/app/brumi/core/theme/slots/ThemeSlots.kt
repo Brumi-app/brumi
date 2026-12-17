@@ -23,7 +23,17 @@ import app.brumi.core.model.ToastMessage
 /** A replaceable drawing function for one component. Screens call slots; themes may replace them. */
 typealias Slot<P> = @Composable (params: P, modifier: Modifier) -> Unit
 
-data class InstructionParams(val instruction: Instruction, val onClick: (() -> Unit)? = null)
+data class InstructionParams(
+    val instruction: Instruction,
+    val onClick: (() -> Unit)? = null,
+    /**
+     * Where there is room (landscape, Android Auto): the action after it as a clear second step with its own
+     * arrow and distance, instead of a small line.
+     */
+    val prominentThen: Boolean = false,
+    /** False where there is no room for what comes after it (no next step, no "Richting …" line). */
+    val showNext: Boolean = true,
+)
 
 /** The instruction folded small next to the speed while no action is needed soon; a tap unfolds it. */
 data class CompactInstructionParams(val instruction: Instruction, val onExpand: () -> Unit)
@@ -193,7 +203,12 @@ data class NavigationHudParams(
     val instructionCollapsed: Boolean = false,
     /** See [MapControlsParams.soundHint]. */
     val soundHint: String? = null,
+    /** The road you are on, for the bottom of the screen ("N371 · Hoogeveenseweg"). */
+    val currentRoad: String? = null,
 )
+
+/** The name and number of the road you are on, at the bottom of the screen. */
+data class RoadNameParams(val road: String)
 
 /** All replaceable components, each with a default implementation. */
 @Immutable
@@ -218,6 +233,7 @@ data class ThemeSlots(
     val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
     val mapPlace: Slot<MapPlaceParams> = DefaultSlots.mapPlace,
     val mapPin: Slot<MapPinParams> = DefaultSlots.mapPin,
+    val roadName: Slot<RoadNameParams> = DefaultSlots.roadName,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
     /** Map ornaments; null for themes without them. */
     val mapDecoration: Slot<MapDecorationParams>? = null,
@@ -246,6 +262,7 @@ data class ThemeSlots(
                 "mapCallout",
                 "mapPlace",
                 "mapPin",
+                "roadName",
                 "compactInstruction",
                 "mapDecoration",
             )

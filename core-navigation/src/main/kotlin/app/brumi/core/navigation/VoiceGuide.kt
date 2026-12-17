@@ -7,6 +7,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.StreetSide
 import app.brumi.core.model.VoiceDetail
 import kotlin.math.max
 
@@ -45,7 +46,12 @@ class VoiceGuide(
         if (update.arrived) {
             if (arrived) return null
             arrived = true
-            return "Je hebt je bestemming bereikt."
+            val side =
+                route.maneuvers
+                    .lastOrNull()
+                    ?.side
+                    ?.let { " Je bestemming ligt ${sideWord(it)}." } ?: ""
+            return "Je hebt je bestemming bereikt.$side"
         }
         val index = update.maneuverIndex
         val m = route.maneuvers.getOrNull(index) ?: return null
@@ -188,7 +194,8 @@ class VoiceGuide(
         val action = if (detail == VoiceDetail.FULL) fullAction(m) else action(m)
         val text =
             when {
-                m.maneuver == Maneuver.ARRIVE && !withDistance -> "je bestemming ligt voor je"
+                m.maneuver == Maneuver.ARRIVE && !withDistance ->
+                    "je nadert je bestemming" + (m.side?.let { ", ${sideWord(it)}" } ?: "")
                 withDistance -> action
                 else -> nowPhrase(action)
             }
@@ -202,6 +209,13 @@ class VoiceGuide(
     }
 
     companion object {
+        /** Where the destination lies: "aan de linkerkant". */
+        internal fun sideWord(side: StreetSide): String =
+            when (side) {
+                StreetSide.LEFT -> "aan de linkerkant"
+                StreetSide.RIGHT -> "aan de rechterkant"
+            }
+
         /**
          * Sample prompts for the settings screen, made by the guide itself: a right turn with lanes, then a
          * roundabout, so the driver hears the difference between the levels before choosing one.
@@ -331,8 +345,8 @@ class VoiceGuide(
                 Maneuver.EXIT_LEFT -> m.exitNumber?.let { "afrit $it" } ?: "afrit links"
                 Maneuver.EXIT_RIGHT -> m.exitNumber?.let { "afrit $it" } ?: "afrit rechts"
                 Maneuver.ROUNDABOUT -> m.roundaboutExit?.let { "rotonde, ${ordinal(it)} afslag" } ?: "de rotonde op"
-                Maneuver.ARRIVE -> "je bestemming"
-                Maneuver.WAYPOINT -> "je tussenstop"
+                Maneuver.ARRIVE -> "bereik je je bestemming"
+                Maneuver.WAYPOINT -> "bereik je je tussenstop"
             }
         }
 

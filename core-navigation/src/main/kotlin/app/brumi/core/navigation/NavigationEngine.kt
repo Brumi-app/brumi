@@ -14,6 +14,7 @@ import app.brumi.core.model.SpeedInfo
 import app.brumi.core.model.SpeedProfile
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -179,7 +180,7 @@ class NavigationEngine(
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
         val delaySeconds = delayAhead(along)
-        val remainingSeconds = (if (total > 0) route.durationSeconds * remaining / total else 0.0) + delaySeconds
+        val remainingSeconds = plannedSecondsFrom(along) + delaySeconds
         val arrival = now().plusSeconds(remainingSeconds.toLong()).format(TIME)
         val state =
             NavigationUiState(
@@ -192,6 +193,7 @@ class NavigationEngine(
                         towards = next.towards,
                         thenManeuver = if (showThen) after.maneuver else null,
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
+                        thenDistanceMeters = if (showThen) roundDistance(next.lengthMeters) else null,
                         exitNumber = next.exitNumber,
                         roundaboutExit = next.roundaboutExit,
                     ),
@@ -203,13 +205,15 @@ class NavigationEngine(
                     ),
                 eta =
                     EtaInfo(
-                        remainingMinutes = (remainingSeconds / 60).roundToInt(),
+                        // Rounded up: still driving is never "0 min".
+                        remainingMinutes = if (remaining < ARRIVED_METERS) 0 else ceil(remainingSeconds / 60).toInt(),
                         remainingMeters = remaining.roundToInt(),
                         arrivalTime = arrival,
                         delayMinutes = (delaySeconds + 30) / 60,
                     ),
                 progress = if (total > 0) (along / total).toFloat() else 1f,
                 onMotorway = current?.onMotorway ?: false,
+                currentRoad = current?.roadLabel,
             )
         val a = route.points[segment]
         val b = route.points[(segment + 1).coerceAtMost(route.points.lastIndex)]
@@ -235,6 +239,37 @@ class NavigationEngine(
             distanceToManeuverMeters = toNext,
             speedMps = fix.speedMps,
         )
+    }
+
+    /**
+     * The planned time for the rest of the route from [along]: the stretches still ahead with their own expected
+     * time, and the part of the current one still to drive. Slow streets near the end count as slow, instead of
+     * at the average speed of the whole route (which put "0 min" on the screen for the last minutes in town).
+     * Without times per stretch, the share of the route's time.
+     */
+    private fun plannedSecondsFrom(along: Double): Double {
+        val legs = route.maneuvers
+        if (legs.none { it.durationSeconds > 0 }) {
+            return if (total >
+                0
+            ) {
+                route.durationSeconds * max(0.0, total - along) / total
+            } else {
+                0.0
+            }
+        }
+        var seconds = 0.0
+        legs.forEachIndexed { i, leg ->
+            val start = cumulative[leg.shapeIndex.coerceIn(0, cumulative.lastIndex)]
+            val end =
+                legs.getOrNull(i + 1)?.let { cumulative[it.shapeIndex.coerceIn(0, cumulative.lastIndex)] } ?: total
+            val length = end - start
+            when {
+                along <= start -> seconds += leg.durationSeconds
+                along < end && length > 0 -> seconds += leg.durationSeconds * (end - along) / length
+            }
+        }
+        return seconds
     }
 
     /** The maneuvers still ahead with their distance, for the route overview. Plain "go straight" steps are left out. */

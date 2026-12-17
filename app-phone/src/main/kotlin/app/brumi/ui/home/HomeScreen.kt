@@ -41,6 +41,7 @@ import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.map.ThemedMap
+import app.brumi.core.map.browseTilt
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
@@ -170,7 +171,15 @@ fun HomeRoute(
                 satellite = settings.satellite,
                 zoom = zoom,
                 toast = toast,
-                camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
+                camera =
+                    position?.let {
+                        MapCamera(
+                            it,
+                            zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0),
+                            tilt = browseTilt(BrumiTheme.current.map),
+                            follow = follow,
+                        )
+                    },
                 chosen = chosen,
                 resume = resume,
                 trafficGeoJson = traffic,

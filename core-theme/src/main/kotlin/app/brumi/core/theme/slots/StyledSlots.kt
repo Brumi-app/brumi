@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -84,69 +86,117 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
     val distance = Format.distance(i.distanceMeters)
     val title = if (style == TileBannerStyle.Neon) "$distance ◂ $word".uppercase().replace(" M ", "M ") else distance
     val sub = if (style == TileBannerStyle.Neon) Format.roadLine(i) else SlotText.actionLine(t, i)
-    Row(
+    Column(
         modifier
             .themedSurface(if (onAccentBanner) SurfaceRole.Accent else SurfaceRole.Panel, border = !onAccentBanner)
             .clickableIf(p.onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        when (style) {
-            TileBannerStyle.Pixel -> ThemedIcon(i.maneuver.iconKey, c.accent, size = 40.dp)
-            else -> {
-                val tileShape: Shape =
-                    when (style) {
-                        TileBannerStyle.Steampunk -> t.shapes.chipShape
-                        else -> t.shapes.controlShape
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            when (style) {
+                TileBannerStyle.Pixel -> ThemedIcon(i.maneuver.iconKey, c.accent, size = 40.dp)
+                else -> {
+                    val tileShape: Shape =
+                        when (style) {
+                            TileBannerStyle.Steampunk -> t.shapes.chipShape
+                            else -> t.shapes.controlShape
+                        }
+                    val tileBg =
+                        when (style) {
+                            TileBannerStyle.Night -> c.accent
+                            TileBannerStyle.Steampunk -> c.onPanel
+                            else -> c.onAccent
+                        }
+                    val glyph =
+                        when (style) {
+                            TileBannerStyle.Night -> c.onAccent
+                            TileBannerStyle.Steampunk -> c.panel
+                            else -> c.accent
+                        }
+                    Box(
+                        Modifier
+                            .size(if (style == TileBannerStyle.Night) 64.dp else 58.dp)
+                            .themedSurface(
+                                shape = tileShape,
+                                border = style == TileBannerStyle.Steampunk,
+                                withEffect = false,
+                                color = tileBg,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ThemedIcon(i.maneuver.iconKey, glyph, size = 36.dp)
                     }
-                val tileBg =
-                    when (style) {
-                        TileBannerStyle.Night -> c.accent
-                        TileBannerStyle.Steampunk -> c.onPanel
-                        else -> c.onAccent
-                    }
-                val glyph =
-                    when (style) {
-                        TileBannerStyle.Night -> c.onAccent
-                        TileBannerStyle.Steampunk -> c.panel
-                        else -> c.accent
-                    }
-                Box(
-                    Modifier
-                        .size(if (style == TileBannerStyle.Night) 64.dp else 58.dp)
-                        .themedSurface(
-                            shape = tileShape,
-                            border = style == TileBannerStyle.Steampunk,
-                            withEffect = false,
-                            color = tileBg,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ThemedIcon(i.maneuver.iconKey, glyph, size = 36.dp)
                 }
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val shadow = t.variant.extras["bannerShadow"]
+                Text(
+                    t.typography.transform(title),
+                    style =
+                        t.typography.display.copy(
+                            fontSize = if (style == TileBannerStyle.Neon) 25.sp else 32.sp,
+                            lineHeight = if (style == TileBannerStyle.Neon) 28.sp else 34.sp,
+                            shadow = shadow?.let { Shadow(it, Offset(4f, 0f), 0f) },
+                        ),
+                    color = distanceColor,
+                    maxLines = 1,
+                )
+                Text(
+                    if (style == TileBannerStyle.Pixel) sub.uppercase() else t.typography.transform(sub),
+                    style = t.typography.title.copy(fontSize = if (style == TileBannerStyle.Pixel) 14.sp else 18.sp),
+                    color = subColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val shadow = t.variant.extras["bannerShadow"]
-            Text(
-                t.typography.transform(title),
-                style =
-                    t.typography.display.copy(
-                        fontSize = if (style == TileBannerStyle.Neon) 25.sp else 32.sp,
-                        lineHeight = if (style == TileBannerStyle.Neon) 28.sp else 34.sp,
-                        shadow = shadow?.let { Shadow(it, Offset(4f, 0f), 0f) },
+        val then = i.thenManeuver
+        if (p.showNext && p.prominentThen && then != null) {
+            // The next step with its own arrow, in line with the tile above: "Daarna links", "na 200 m · N410".
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier.width(
+                        if (style ==
+                            TileBannerStyle.Night
+                        ) {
+                            64.dp
+                        } else {
+                            58.dp
+                        },
                     ),
-                color = distanceColor,
-                maxLines = 1,
-            )
-            Text(
-                if (style == TileBannerStyle.Pixel) sub.uppercase() else t.typography.transform(sub),
-                style = t.typography.title.copy(fontSize = if (style == TileBannerStyle.Pixel) 14.sp else 18.sp),
-                color = subColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ThemedIcon(then.iconKey, if (onAccentBanner) c.onAccent else c.accent, size = 30.dp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        t.typography.transform("Daarna ${SlotText.maneuverWord(t, then)}"),
+                        style = t.typography.title.copy(fontSize = 17.sp),
+                        color = distanceColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val detail =
+                        listOfNotNull(i.thenDistanceMeters?.let { "na ${Format.distance(it)}" }, i.thenRoad)
+                            .joinToString(" · ")
+                    if (detail.isNotEmpty()) {
+                        Text(
+                            t.typography.transform(detail),
+                            style = t.typography.caption.copy(fontSize = 14.sp),
+                            color = subColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -216,18 +266,39 @@ private fun TripBar(p: TripPanelParams, modifier: Modifier) {
         } else {
             modifier
         }
-    Row(
-        surface.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = if (p.docked) 20.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        EtaTexts(p, Modifier.weight(1f))
+    val buttons: @Composable () -> Unit = {
         RoundIconButton("report", c.reportIcon, "Melding maken", p.onReport)
         RoundIconButton("menu", c.onPanel, "Menu", p.onMenu)
+    }
+    val stop: @Composable () -> Unit = {
         t.slots.actionButton(
             ActionButtonParams(t.spec.word("stop", "Stop"), null, p.onStop, ButtonEmphasis.Danger, prominent = true),
             Modifier,
         )
+    }
+    if (p.docked) {
+        Row(
+            surface.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            EtaTexts(p, Modifier.weight(1f))
+            buttons()
+            stop()
+        }
+    } else {
+        // A card (landscape, Android Auto): too narrow for times and buttons side by side, so the times on top.
+        Column(
+            surface.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            EtaTexts(p, Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                buttons()
+                Spacer(Modifier.weight(1f))
+                stop()
+            }
+        }
     }
 }
 

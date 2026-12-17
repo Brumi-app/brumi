@@ -126,7 +126,7 @@ object MapStyle {
                         paint = mapOf("line-color" to c(m.water), "line-width" to zoomed(10 to 1.0, 16 to 4.0)),
                     ),
                 )
-                add(fill("building", "building", m.block, minZoom = 14))
+                if (!m.buildings3d) add(fill("building", "building", m.block, minZoom = 14))
                 // Casings first, then fills, from minor to motorway, so bigger roads lie on top.
                 add(road("road-minor-casing", m.roadEdge, minor, zoomed(13 to 1.5, 18 to 16.0), minZoom = 13))
                 add(road("road-major-casing", m.roadEdge, major, zoomed(9 to 1.5, 18 to 24.0)))
@@ -151,6 +151,46 @@ object MapStyle {
                                 "line-width" to zoomed(13 to 0.6, 18 to 2.5),
                                 "line-dasharray" to JsonArray(listOf(JsonPrimitive(3), JsonPrimitive(3))),
                                 "line-opacity" to JsonPrimitive(0.8),
+                            ),
+                    ),
+                )
+            }
+            // 3D: the buildings stand up from the map at their real height (OpenMapTiles `render_height`), growing
+            // in as you zoom in; above the roads, below the route, which stays visible in front of them.
+            if (m.buildings3d) {
+                fun grow(key: String) =
+                    buildJsonArray {
+                        add(JsonPrimitive("interpolate"))
+                        add(buildJsonArray { add(JsonPrimitive("linear")) })
+                        add(buildJsonArray { add(JsonPrimitive("zoom")) })
+                        add(JsonPrimitive(13))
+                        add(JsonPrimitive(0))
+                        add(JsonPrimitive(14))
+                        add(
+                            buildJsonArray {
+                                add(JsonPrimitive("coalesce"))
+                                add(
+                                    buildJsonArray {
+                                        add(JsonPrimitive("get"))
+                                        add(JsonPrimitive(key))
+                                    },
+                                )
+                                add(JsonPrimitive(0))
+                            },
+                        )
+                    }
+                add(
+                    layer(
+                        "building-3d",
+                        "fill-extrusion",
+                        "building",
+                        minZoom = 13,
+                        paint =
+                            mapOf(
+                                "fill-extrusion-color" to c(m.block),
+                                "fill-extrusion-height" to grow("render_height"),
+                                "fill-extrusion-base" to grow("render_min_height"),
+                                "fill-extrusion-opacity" to JsonPrimitive(0.9),
                             ),
                     ),
                 )

@@ -7,6 +7,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.StreetSide
 import app.brumi.core.model.VoiceDetail
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -49,11 +50,37 @@ class VoiceGuideTest {
                 "Sla nu rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu linksaf naar Oudegracht.",
                 "Over 200 meter, bereik je je bestemming.",
-                "Je bestemming ligt voor je.",
+                "Je nadert je bestemming.",
                 "Je hebt je bestemming bereikt.",
             ),
             prompts,
         )
+    }
+
+    @Test
+    fun `the side of the road the destination is on is said on approach and on arrival`() {
+        val left =
+            route.copy(
+                maneuvers =
+                    route.maneuvers.dropLast(1) + RouteManeuver(Maneuver.ARRIVE, 3, "", side = StreetSide.LEFT),
+            )
+        val engine = NavigationEngine(left)
+        val guide = VoiceGuide(left)
+        val fixes = runBlocking { RouteSimulator(left, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+        val prompts = fixes.mapNotNull { guide.next(engine.update(it)) }
+        assertEquals(
+            listOf(
+                "Je nadert je bestemming, aan de linkerkant.",
+                "Je hebt je bestemming bereikt. Je bestemming ligt aan de linkerkant.",
+            ),
+            prompts.takeLast(2),
+        )
+    }
+
+    @Test
+    fun `short, a turn just before the destination says you reach it after`() {
+        val short = route.copy(maneuvers = route.maneuvers.take(2) + RouteManeuver(Maneuver.ARRIVE, 3, ""))
+        assertEquals("bereik je je bestemming", VoiceGuide.shortAction(short.maneuvers.last()))
     }
 
     @Test

@@ -34,6 +34,7 @@ import app.brumi.core.model.SoundMode
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.ThemeSpec
+import app.brumi.core.theme.with3d
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,7 +75,10 @@ class PhoneCarBridge
         private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
 
         override val theme: StateFlow<ThemeSpec> =
-            current.map { themeRegistry[it.themeId] }.stateIn(scope, SharingStarted.Eagerly, themeRegistry[null])
+            current
+                .map { s ->
+                    themeRegistry[s.themeId].let { if (s.map3d) it.with3d() else it }
+                }.stateIn(scope, SharingStarted.Eagerly, themeRegistry[null])
 
         override val mapSource = MapSource(endpoints.tilesUrl, endpoints.glyphsUrl)
 
