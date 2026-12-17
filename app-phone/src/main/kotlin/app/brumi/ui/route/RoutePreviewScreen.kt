@@ -902,11 +902,11 @@ internal fun vehicleNote(v: Vehicle): String =
 private fun VehicleRow(vehicles: List<Vehicle>, activeId: String?, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val active = vehicles.firstOrNull { it.id == activeId }
+    // Open, the row makes way for the choices: the active vehicle is then only the highlighted one among them.
     ListRow(
-        title = "Voertuig",
-        subtitle = active?.title?.ifEmpty { null } ?: "Geen voertuig",
-        trailing = if (open) null else "Wissel",
-        selected = open,
+        title = if (open) "Kies je voertuig" else "Voertuig",
+        subtitle = if (open) null else active?.title?.ifEmpty { null } ?: "Geen voertuig",
+        trailing = if (open) "Sluit" else "Wissel",
         onClick = { open = !open },
     )
     if (!open) return
