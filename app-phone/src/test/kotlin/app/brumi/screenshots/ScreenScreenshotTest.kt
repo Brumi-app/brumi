@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
@@ -349,6 +351,22 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             )
         }
 
+    @Test
+    fun routeBusy() =
+        shoot("route-berekenen") {
+            // A still bar: a running one never lets the test settle.
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RoutePreviewScreen(
+                    state = threeRoutes(PlanStep.TRIP).copy(choices = emptyList(), loading = true, stops = emptyList()),
+                    showSimulate = false,
+                    onBack = {},
+                    onRetry = {},
+                    onStart = {},
+                    now = java.time.LocalTime.of(8, 30),
+                )
+            }
+        }
+
     /** Amsterdam via two stops, three ways: step 1 (where to) or step 2 (which way). */
     private fun threeRoutes(step: PlanStep): RoutePreviewState {
         val to = Place("Amsterdam Centraal", "Amsterdam", GeoPoint(52.378, 4.9))
@@ -365,6 +383,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     RouteChoice("Kortste", route(GeoPoint(52.22, 4.9), 41.0, 55.0)),
                 ),
             loading = false,
+            vehicles =
+                listOf(
+                    Vehicle("golf", "Golf", type = VehicleType.CAR, drive = Drive.PETROL),
+                    Vehicle("camper", "Camper", type = VehicleType.CAMPER),
+                ),
+            activeVehicleId = "golf",
             stops =
                 listOf(
                     Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),

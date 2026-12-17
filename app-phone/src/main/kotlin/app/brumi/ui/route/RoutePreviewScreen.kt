@@ -54,6 +54,7 @@ import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteReport
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.formatSize
@@ -71,6 +72,7 @@ import app.brumi.trip.LocationSource
 import app.brumi.trip.TripMode
 import app.brumi.trip.TripRepository
 import app.brumi.trip.VehicleEnergyStore
+import app.brumi.ui.components.Busy
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.StopsEditor
 import app.brumi.ui.components.TextInputRow
@@ -79,7 +81,9 @@ import app.brumi.ui.components.stopsSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -118,6 +122,9 @@ data class RoutePreviewState(
     val tripLoad: TripLoad? = null,
     /** Stops on the way, in driving order. */
     val stops: List<Place> = emptyList(),
+    /** The driver's vehicles, to choose from in step 1; the routes keep to the active one. */
+    val vehicles: List<Vehicle> = emptyList(),
+    val activeVehicleId: String? = null,
 ) {
     val route: Route?
         get() = if (curvyTab) curvyRoutes[curvyLevel] else choices.getOrNull(selected)?.route
@@ -160,6 +167,12 @@ class RoutePreviewViewModel
         init {
             compute()
             viewModelScope.launch { trip.stops.collect { s -> _state.update { it.copy(stops = s) } } }
+            viewModelScope.launch {
+                settings.settings
+                    .map { it.vehicles to it.activeVehicleId }
+                    .distinctUntilChanged()
+                    .collect { (all, active) -> _state.update { it.copy(vehicles = all, activeVehicleId = active) } }
+            }
             // A stop added or taken off here: the routes are planned again through the stops. (Planned charging
             // and fuel stops plan again themselves.)
             viewModelScope.launch { trip.stopsEdited.collect { if (it.place != null) compute() } }
@@ -193,6 +206,8 @@ class RoutePreviewViewModel
                     canReplay =
                         trip.replayTrack != null,
                     stops = trip.stops.value,
+                    vehicles = _state.value.vehicles,
+                    activeVehicleId = _state.value.activeVehicleId,
                 )
             viewModelScope.launch {
                 _state.value =
@@ -256,6 +271,16 @@ class RoutePreviewViewModel
                 if (!differs) return@launch
                 // Only offered: the preview stays on the ordinary choices until the driver opens the tab.
                 _state.update { it.copy(curvyOffered = true, curvyLevel = level, curvyRoutes = it.curvyRoutes + found) }
+            }
+        }
+
+        /** Drives this trip with another vehicle (or none): it stays the active one, and the routes are planned again. */
+        fun selectVehicle(id: String?) {
+            if (id == _state.value.activeVehicleId) return
+            _state.update { it.copy(activeVehicleId = id) }
+            viewModelScope.launch {
+                settings.setActiveVehicle(id)
+                compute()
             }
         }
 
@@ -428,6 +453,7 @@ fun RoutePreviewRoute(
         onBack = onBack,
         onRetry = viewModel::compute,
         onStep = viewModel::goTo,
+        onVehicle = viewModel::selectVehicle,
         onSelect = viewModel::select,
         onCurvyTab = viewModel::showCurvy,
         onCurvyLevel = viewModel::selectLevel,
@@ -486,6 +512,7 @@ fun RoutePreviewScreen(
     onRetry: () -> Unit,
     onStart: (TripMode) -> Unit,
     onStep: (PlanStep) -> Unit = {},
+    onVehicle: (String?) -> Unit = {},
     onSelect: (Int) -> Unit = {},
     onPlanEnergy: () -> Unit = {},
     onCurvyTab: (Boolean) -> Unit = {},
@@ -570,7 +597,7 @@ fun RoutePreviewScreen(
                 if (choosing) {
                     RouteStep(state, now, onSelect, onCurvyTab, onCurvyLevel, onPlanEnergy)
                 } else {
-                    TripStep(state, now, onTripLoad, onAddStop, onRemoveStop, onMoveStop)
+                    TripStep(state, now, onVehicle, onTripLoad, onAddStop, onRemoveStop, onMoveStop)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -629,6 +656,7 @@ fun RoutePreviewScreen(
 private fun TripStep(
     state: RoutePreviewState,
     now: LocalTime,
+    onVehicle: (String?) -> Unit,
     onTripLoad: (TripLoad) -> Unit,
     onAddStop: () -> Unit,
     onRemoveStop: (Place) -> Unit,
@@ -638,9 +666,8 @@ private fun TripStep(
     state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
         Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
     }
-    state.vehicleNote?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
     when {
-        state.loading -> Text("Routes berekenen…", style = t.typography.body, color = t.colors.onPanel)
+        state.loading -> Busy("Routes berekenen…")
         state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
         else ->
             Text(
@@ -657,6 +684,7 @@ private fun TripStep(
     } else {
         StopsEditor(state.stops, onMoveStop, onRemoveStop, onAddStop)
     }
+    if (state.vehicles.isNotEmpty()) VehicleRow(state.vehicles, state.activeVehicleId, onVehicle)
     if (state.error == null) state.tripLoad?.let { TripLoadRow(it, onTripLoad) }
     if (state.demoStart) {
         Text(
@@ -681,6 +709,7 @@ private fun RouteStep(
     stopsSummary(state.stops).takeIf { it.isNotEmpty() }?.let {
         Text("Via $it", style = t.typography.caption, color = t.colors.onPanelMuted)
     }
+    state.vehicleNote?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
     if (state.curvyOffered && !state.loading && state.error == null) {
         // Two tabs: the usual choices, and curvy roads with their four levels.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -696,9 +725,10 @@ private fun RouteStep(
     }
     val route = state.route
     when {
-        state.loading -> Text("Route berekenen…", style = t.typography.body, color = t.colors.onPanel)
+        state.loading -> Busy("Routes berekenen…")
         state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
         state.curvyTab -> {
+            if (state.curvyLevel !in state.curvyRoutes) Busy("Bochtige routes berekenen…")
             CurvyLevel.entries.forEach { level ->
                 val planned = state.curvyRoutes[level]
                 ListRow(
@@ -858,11 +888,49 @@ private fun pointAlong(points: List<GeoPoint>, meters: Double): GeoPoint {
  * Which vehicle the routes keep to: its name or kind, and its size. A lorry's weight and height are in the row
  * for this trip below it.
  */
-internal fun vehicleNote(v: app.brumi.core.model.Vehicle): String =
+internal fun vehicleNote(v: Vehicle): String =
     listOf(
         "Voor " + v.description.ifBlank { v.type?.label ?: "je voertuig" },
         if (v.type == VehicleType.TRUCK) "" else v.sizeSummary,
     ).filter { it.isNotBlank() }.joinToString(" · ")
+
+/**
+ * "Voertuig: Golf · Wissel"; tap to see the driver's vehicles and pick another (or none) for this trip. The routes
+ * are planned again for it.
+ */
+@Composable
+private fun VehicleRow(vehicles: List<Vehicle>, activeId: String?, onSelect: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val active = vehicles.firstOrNull { it.id == activeId }
+    ListRow(
+        title = "Voertuig",
+        subtitle = active?.title?.ifEmpty { null } ?: "Geen voertuig",
+        trailing = if (open) null else "Wissel",
+        selected = open,
+        onClick = { open = !open },
+    )
+    if (!open) return
+    vehicles.forEach { v ->
+        ListRow(
+            title = v.title.ifEmpty { "Voertuig" },
+            subtitle = v.summary.ifEmpty { null },
+            selected = v.id == activeId,
+            onClick = {
+                open = false
+                onSelect(v.id)
+            },
+        )
+    }
+    ListRow(
+        title = "Geen voertuig",
+        subtitle = "Gewone auto, zonder voertuiggegevens",
+        selected = active == null,
+        onClick = {
+            open = false
+            onSelect(null)
+        },
+    )
+}
 
 /** "Deze rit: 32 t · 4,1 m hoog"; tap to change the weight and height, and the routes are planned again. */
 @Composable
