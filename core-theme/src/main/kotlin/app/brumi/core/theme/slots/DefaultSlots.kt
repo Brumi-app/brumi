@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -238,28 +239,14 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
 }
 
 /**
- * Landscape: no side panel. Top left the instruction (when unfolded) and warnings, bottom left a small card with
- * the arrival time next to speed and lanes, the matrix board centred above the road and the map buttons right.
+ * Landscape (and Android Auto): no side panel. Top left the instruction (when unfolded) with the next step and
+ * warnings, bottom left the speed and the folded instruction right above a small card with the arrival time, the
+ * lanes and messages beside it, the matrix board centred above the road and the map buttons right.
  */
 @Composable
 private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
     Box(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-        Column(
-            Modifier.align(Alignment.TopStart).width(LANDSCAPE_SIDE),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // As in portrait: far from the next turn the instruction folds into the speed row; a tap unfolds it.
-            SlideIn(!p.instructionCollapsed, Edge.TOP) {
-                ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
-                    t.slots.instructionBanner(
-                        InstructionParams(instruction, onClick = p.actions.onToggleInstruction),
-                        Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            HudWarnings(p, matrix = false)
-        }
         // The board hangs above the road: centred over the map area between the left column and the buttons.
         Box(
             Modifier
@@ -271,13 +258,59 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
             SlideIn(p.matrixBoard, Edge.TOP) { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
         }
         t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
-        Row(
-            Modifier.align(Alignment.BottomStart).padding(end = 76.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            t.slots.tripPanel(p.tripParams(docked = false), Modifier.width(LANDSCAPE_SIDE).themedSurface())
-            HudBottomItems(p, Modifier, compact = p.instructionCollapsed)
+        Layout(
+            contents =
+                listOf(
+                    {
+                        Column(Modifier.width(LANDSCAPE_SIDE), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // As in portrait: far from the next turn the instruction folds into the speed row; a tap
+                            // unfolds it.
+                            SlideIn(!p.instructionCollapsed, Edge.TOP) {
+                                ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+                                    t.slots.instructionBanner(
+                                        InstructionParams(
+                                            instruction,
+                                            onClick = p.actions.onToggleInstruction,
+                                            prominentThen = true,
+                                        ),
+                                        Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                            HudWarnings(p, matrix = false)
+                        }
+                    },
+                    { Box { SpeedRow(p, compact = p.instructionCollapsed && p.lanes.isEmpty(), lanes = false) } },
+                    { t.slots.tripPanel(p.tripParams(docked = false), Modifier.width(LANDSCAPE_SIDE).themedSurface()) },
+                    { Box { HudBottomItems(p, Modifier, speed = false) } },
+                ),
+            modifier = Modifier.fillMaxSize(),
+        ) { (top, speed, trip, rest), c ->
+            val loose = c.copy(minWidth = 0, minHeight = 0)
+            val gap = 12.dp.roundToPx()
+            val side = LANDSCAPE_SIDE.roundToPx()
+            val buttons = 76.dp.roundToPx()
+            val topP = top.map { it.measure(loose) }
+            val speedP = speed.map { it.measure(loose) }
+            val tripP = trip.map { it.measure(loose) }
+            val topH = topP.maxOfOrNull { it.height } ?: 0
+            val speedH = speedP.maxOfOrNull { it.height } ?: 0
+            val speedW = speedP.maxOfOrNull { it.width } ?: 0
+            val tripH = tripP.maxOfOrNull { it.height } ?: 0
+            val h = c.maxHeight
+            // Speed right above the arrival time, unless the instruction and warnings leave no room for it there:
+            // then beside the arrival card, so nothing overlaps.
+            val above = topH + gap + speedH + gap + tripH <= h
+            val restX = side + gap + if (above) 0 else speedW + gap
+            val restP = rest.map { it.measure(loose.copy(maxWidth = (c.maxWidth - restX - buttons).coerceAtLeast(0))) }
+            layout(c.maxWidth, h) {
+                topP.forEach { it.place(0, 0) }
+                tripP.forEach { it.place(0, h - it.height) }
+                speedP.forEach {
+                    if (above) it.place(0, h - tripH - gap - it.height) else it.place(side + gap, h - it.height)
+                }
+                restP.forEach { it.place(restX, h - it.height) }
+            }
         }
     }
 }
@@ -307,6 +340,8 @@ internal fun HudBottomItems(
     modifier: Modifier,
     /** Show the folded instruction in the speed row (when there are no lanes to show). */
     compact: Boolean = false,
+    /** False where the layout shows speed on its own (landscape): then only messages and lanes. */
+    speed: Boolean = true,
 ) {
     val t = BrumiTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -322,17 +357,32 @@ internal fun HudBottomItems(
                 Modifier.widthIn(max = 420.dp),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it), Modifier) }
-            t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
-            if (p.lanes.isNotEmpty()) {
-                t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
-            } else if (compact) {
-                t.slots.compactInstruction(
-                    CompactInstructionParams(p.instruction, p.actions.onToggleInstruction),
-                    Modifier,
-                )
-            }
+        if (speed) {
+            SpeedRow(p, compact, lanes = true)
+        } else if (p.lanes.isNotEmpty()) {
+            t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+        }
+    }
+}
+
+/** Speed sign, current speed, and the lanes ([lanes]) or else the folded instruction ([compact]). */
+@Composable
+internal fun SpeedRow(
+    p: NavigationHudParams,
+    compact: Boolean,
+    lanes: Boolean,
+) {
+    val t = BrumiTheme.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it), Modifier) }
+        t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
+        if (lanes && p.lanes.isNotEmpty()) {
+            t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+        } else if (compact) {
+            t.slots.compactInstruction(
+                CompactInstructionParams(p.instruction, p.actions.onToggleInstruction),
+                Modifier.weight(1f, fill = false),
+            )
         }
     }
 }
@@ -388,20 +438,56 @@ private fun DefaultInstructionBanner(p: InstructionParams, modifier: Modifier) {
                 )
             }
         }
-        SlotText.thenLine(t, i)?.let {
-            Text(
-                t.typography.transform(it),
-                style = t.typography.caption.copy(fontSize = 14.sp),
-                color = t.colors.onAccentMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(
-                            t.colors.accentDeep,
-                        ).padding(horizontal = 18.dp, vertical = 8.dp),
-            )
+        val then = i.thenManeuver
+        if (p.prominentThen && then != null) {
+            // The next step with its own arrow: "Daarna links", "na 200 m · N410".
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(t.colors.accentDeep)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                ThemedIcon(then.iconKey, t.colors.onAccent, size = 32.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        t.typography.transform("Daarna ${SlotText.maneuverWord(t, then)}"),
+                        style = t.typography.title.copy(fontSize = 18.sp),
+                        color = t.colors.onAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val detail =
+                        listOfNotNull(i.thenDistanceMeters?.let { "na ${Format.distance(it)}" }, i.thenRoad)
+                            .joinToString(" · ")
+                    if (detail.isNotEmpty()) {
+                        Text(
+                            t.typography.transform(detail),
+                            style = t.typography.caption.copy(fontSize = 14.sp),
+                            color = t.colors.onAccentMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        } else {
+            SlotText.thenLine(t, i)?.let {
+                Text(
+                    t.typography.transform(it),
+                    style = t.typography.caption.copy(fontSize = 14.sp),
+                    color = t.colors.onAccentMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(
+                                t.colors.accentDeep,
+                            ).padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

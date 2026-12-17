@@ -23,7 +23,15 @@ import app.brumi.core.model.ToastMessage
 /** A replaceable drawing function for one component. Screens call slots; themes may replace them. */
 typealias Slot<P> = @Composable (params: P, modifier: Modifier) -> Unit
 
-data class InstructionParams(val instruction: Instruction, val onClick: (() -> Unit)? = null)
+data class InstructionParams(
+    val instruction: Instruction,
+    val onClick: (() -> Unit)? = null,
+    /**
+     * Where there is room (landscape, Android Auto): the action after it as a clear second step with its own
+     * arrow and distance, instead of a small line.
+     */
+    val prominentThen: Boolean = false,
+)
 
 /** The instruction folded small next to the speed while no action is needed soon; a tap unfolds it. */
 data class CompactInstructionParams(val instruction: Instruction, val onExpand: () -> Unit)

@@ -45,6 +45,8 @@ class NavigationEngineTest {
         assertEquals("N201", u.state.instruction.road)
         assertEquals(1_000, u.state.instruction.distanceMeters)
         assertEquals(Maneuver.ARRIVE, u.state.instruction.thenManeuver)
+        // The arrival is 500 m after the turn: the length of the turn's leg.
+        assertEquals(500, u.state.instruction.thenDistanceMeters)
         assertEquals(50, u.state.speed.currentKmh)
         assertEquals("08:31", u.state.eta.arrivalTime)
         assertFalse(u.offRoute)
@@ -71,6 +73,7 @@ class NavigationEngineTest {
         assertEquals(Maneuver.ARRIVE, u.state.instruction.maneuver)
         assertEquals("Werk", u.state.instruction.road)
         assertNull(u.state.instruction.thenManeuver)
+        assertNull(u.state.instruction.thenDistanceMeters)
     }
 
     @Test

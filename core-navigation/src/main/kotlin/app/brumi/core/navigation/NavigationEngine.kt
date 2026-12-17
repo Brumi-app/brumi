@@ -192,6 +192,7 @@ class NavigationEngine(
                         towards = next.towards,
                         thenManeuver = if (showThen) after.maneuver else null,
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
+                        thenDistanceMeters = if (showThen) roundDistance(next.lengthMeters) else null,
                         exitNumber = next.exitNumber,
                         roundaboutExit = next.roundaboutExit,
                     ),
