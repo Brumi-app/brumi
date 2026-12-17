@@ -43,6 +43,7 @@ import app.brumi.core.map.LocalMapSource
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.ThemedMap
+import app.brumi.core.map.browseTilt
 import app.brumi.core.map.navigationTilt
 import app.brumi.core.map.overviewCamera
 import app.brumi.core.model.GeoPoint
@@ -333,6 +334,7 @@ class CarMapRenderer(
                             MapCamera(
                                 browseCenter ?: position,
                                 zoom = browseZoom,
+                                tilt = browseTilt(BrumiTheme.current.map),
                                 vehicle = browseCenter?.let { position },
                             )
                     }

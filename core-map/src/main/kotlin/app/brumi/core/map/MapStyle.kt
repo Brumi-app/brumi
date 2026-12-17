@@ -163,9 +163,9 @@ object MapStyle {
                         add(JsonPrimitive("interpolate"))
                         add(buildJsonArray { add(JsonPrimitive("linear")) })
                         add(buildJsonArray { add(JsonPrimitive("zoom")) })
-                        add(JsonPrimitive(14))
+                        add(JsonPrimitive(13))
                         add(JsonPrimitive(0))
-                        add(JsonPrimitive(15.5))
+                        add(JsonPrimitive(14))
                         add(
                             buildJsonArray {
                                 add(JsonPrimitive("coalesce"))
@@ -184,7 +184,7 @@ object MapStyle {
                         "building-3d",
                         "fill-extrusion",
                         "building",
-                        minZoom = 14,
+                        minZoom = 13,
                         paint =
                             mapOf(
                                 "fill-extrusion-color" to c(m.block),

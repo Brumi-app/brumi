@@ -80,6 +80,9 @@ data class MapCamera(
 /** How far the map tilts while driving: a little more with 3D buildings, so they stand out. */
 fun navigationTilt(map: MapPalette): Double = if (map.buildings3d) 55.0 else 45.0
 
+/** The free map (home, arrival, the car without a trip): flat, or tilted with 3D buildings, else they look flat. */
+fun browseTilt(map: MapPalette): Double = if (map.buildings3d) 45.0 else 0.0
+
 /**
  * The map behind every screen: MapLibre with the theme's generated style when a [LocalMapSource] is
  * provided, otherwise the [PlaceholderMap]. The own vehicle is drawn by the theme's vehicle slot.
