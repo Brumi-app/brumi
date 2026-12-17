@@ -70,3 +70,10 @@ fun ThemeSpec.withImagery(): ThemeSpec =
     )
 
 private const val NIGHT_PHOTOS = 0.7f
+
+/** The same theme with its buildings in 3D, by day and by night, in the theme's own building colours. */
+fun ThemeSpec.with3d(): ThemeSpec =
+    copy(
+        day = day.copy(map = day.map.copy(buildings3d = true)),
+        night = night.copy(map = night.map.copy(buildings3d = true)),
+    )

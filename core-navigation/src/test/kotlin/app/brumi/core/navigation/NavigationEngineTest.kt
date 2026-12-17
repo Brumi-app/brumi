@@ -45,6 +45,8 @@ class NavigationEngineTest {
         assertEquals("N201", u.state.instruction.road)
         assertEquals(1_000, u.state.instruction.distanceMeters)
         assertEquals(Maneuver.ARRIVE, u.state.instruction.thenManeuver)
+        // The arrival is 500 m after the turn: the length of the turn's leg.
+        assertEquals(500, u.state.instruction.thenDistanceMeters)
         assertEquals(50, u.state.speed.currentKmh)
         assertEquals("08:31", u.state.eta.arrivalTime)
         assertFalse(u.offRoute)
@@ -64,6 +66,30 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `the remaining time follows the slow streets at the end, and is never 0 while still driving`() {
+        // A fast first kilometre (30 s) and a slow last 500 m in town (120 s).
+        val slowEnd =
+            route.copy(
+                maneuvers =
+                    listOf(
+                        RouteManeuver(Maneuver.STRAIGHT, 0, "A28", lengthMeters = 1_000.0, durationSeconds = 30.0),
+                        RouteManeuver(Maneuver.RIGHT, 2, "Dorpsstraat", lengthMeters = 500.0, durationSeconds = 120.0),
+                        RouteManeuver(Maneuver.ARRIVE, 3, ""),
+                    ),
+                durationSeconds = 150.0,
+            )
+        val e = NavigationEngine(slowEnd, now = { LocalTime.of(8, 30) })
+        e.update(LocationFix(start, 13.9))
+        e.update(LocationFix(corner, 13.9))
+        // 300 m into the slow street: 48 s to go (the share of the distance would say 20 s, so "0 min").
+        val u = e.update(LocationFix(corner.lerp(end, 0.6), 8.0))
+        assertEquals(1, u.state.eta.remainingMinutes)
+        assertEquals("08:30", u.state.eta.arrivalTime)
+        val near = e.update(LocationFix(corner.lerp(end, 0.9), 8.0))
+        assertEquals(1, near.state.eta.remainingMinutes)
+    }
+
+    @Test
     fun `after the turn the instruction is the arrival`() {
         engine.update(LocationFix(start, 13.9))
         engine.update(LocationFix(corner, 13.9))
@@ -71,6 +97,7 @@ class NavigationEngineTest {
         assertEquals(Maneuver.ARRIVE, u.state.instruction.maneuver)
         assertEquals("Werk", u.state.instruction.road)
         assertNull(u.state.instruction.thenManeuver)
+        assertNull(u.state.instruction.thenDistanceMeters)
     }
 
     @Test

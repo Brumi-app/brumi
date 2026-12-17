@@ -25,14 +25,14 @@ class RoutePlannerTest {
                 routes = listOf(route(21.0, 18.0), route(21.1, 18.5), route(24.0, 22.0), route(26.0, 25.0)),
                 noMotorway = route(17.0, 27.0),
                 shortest = route(16.0, 29.0),
-                eco = route(20.0, 21.0),
+                eco = route(19.5, 21.0),
                 tourist = route(23.0, 30.0),
             )
         assertEquals(
             listOf("Snelste", "Kortste", "Eco", "Toeristisch", "Zonder snelweg", "Alternatief"),
             choices.map { it.label },
         )
-        assertEquals(listOf(21.0, 16.0, 20.0, 23.0, 17.0, 24.0), choices.map { it.route.lengthMeters / 1_000 })
+        assertEquals(listOf(21.0, 16.0, 19.5, 23.0, 17.0, 24.0), choices.map { it.route.lengthMeters / 1_000 })
     }
 
     @Test
@@ -53,6 +53,30 @@ class RoutePlannerTest {
                 tourist = route(25.0, 30.0),
             )
         assertEquals(listOf("Snelste", "Kortste", "Toeristisch"), choices.map { it.label })
+    }
+
+    @Test
+    fun `a shortest or eco route that saves too little is no choice of its own`() {
+        // Hoogeveen–Groningen by lorry: the shortest saves 0,7 km by going through Assen; eco is longer.
+        val choices =
+            RoutePlanner.combine(
+                listOf(route(61.5, 56.0)),
+                noMotorway = null,
+                shortest = route(60.8, 67.0),
+                eco = route(75.3, 91.0),
+            )
+        assertEquals(listOf("Snelste"), choices.map { it.label })
+        assertEquals(61.5, choices.single().route.lengthMeters / 1_000, 0.01)
+        assertEquals(
+            setOf(RoutePreference.FASTEST, RoutePreference.SHORTEST, RoutePreference.ECO, RoutePreference.TOURIST),
+            choices.single().preferences,
+        )
+    }
+
+    @Test
+    fun `a shortest route that saves enough is offered`() {
+        val choices = RoutePlanner.combine(listOf(route(61.5, 56.0)), noMotorway = null, shortest = route(58.0, 60.0))
+        assertEquals(listOf("Snelste", "Kortste"), choices.map { it.label })
     }
 
     private fun line(vararg points: GeoPoint): Route {

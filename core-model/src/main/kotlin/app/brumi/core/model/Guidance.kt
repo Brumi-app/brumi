@@ -27,6 +27,8 @@ data class Instruction(
     val towards: String? = null,
     val thenManeuver: Maneuver? = null,
     val thenRoad: String? = null,
+    /** How far the action after it is beyond this one (with [thenManeuver]). */
+    val thenDistanceMeters: Int? = null,
     val exitNumber: String? = null,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,
@@ -159,6 +161,14 @@ sealed interface MapMark {
 
     data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
 
+    /** Where the trip starts, a stop on the way ([number] in driving order) or where it ends: a pin. */
+    data class Pin(
+        override val point: GeoPoint,
+        val kind: PinKind,
+        val name: String,
+        val number: Int? = null,
+    ) : MapMark
+
     /** Where the speed limit changes ahead: a small sign, no text. */
     data class LimitChange(override val point: GeoPoint, val limitKmh: Int) : MapMark
 
@@ -170,6 +180,17 @@ sealed interface MapMark {
         override val point: GeoPoint get() = points.first()
     }
 }
+
+enum class PinKind { START, STOP, DESTINATION }
+
+/**
+ * The pins of a trip: its start (when given), its stops numbered in driving order, and its destination. Stops that
+ * are not the driver's own (planned charging or fuel stops) are left to their own marks.
+ */
+fun tripPins(start: GeoPoint?, stops: List<Place>, destination: Place?): List<MapMark.Pin> =
+    listOfNotNull(start?.let { MapMark.Pin(it, PinKind.START, "Vertrek") }) +
+        stops.mapIndexed { i, s -> MapMark.Pin(s.point, PinKind.STOP, s.name, i + 1) } +
+        listOfNotNull(destination?.let { MapMark.Pin(it.point, PinKind.DESTINATION, it.name) })
 
 /** Shorter than this, a stretch is only its marker: a line of a few metres says nothing. */
 const val MIN_STRETCH_METERS = 50.0

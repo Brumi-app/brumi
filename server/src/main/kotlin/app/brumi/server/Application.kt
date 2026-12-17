@@ -275,7 +275,7 @@ fun Application.brumi(
             get("/closures") {
                 val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
                 require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
-                call.respond(traffic.closures(box))
+                call.respond(traffic.closures(box, jams = call.request.queryParameters["jams"] == "1"))
             }
         }
 

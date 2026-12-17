@@ -41,9 +41,12 @@ import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.core.theme.slots.VehicleParams
+import app.brumi.core.theme.tokens.MapPalette
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -73,6 +76,12 @@ data class MapCamera(
     /** Where the vehicle is when the camera looks elsewhere (the driver panned away); null: at [target]. */
     val vehicle: GeoPoint? = null,
 )
+
+/** How far the map tilts while driving: a little more with 3D buildings, so they stand out. */
+fun navigationTilt(map: MapPalette): Double = if (map.buildings3d) 55.0 else 45.0
+
+/** The free map (home, arrival, the car without a trip): flat, or tilted with 3D buildings, else they look flat. */
+fun browseTilt(map: MapPalette): Double = if (map.buildings3d) 45.0 else 0.0
 
 /**
  * The map behind every screen: MapLibre with the theme's generated style when a [LocalMapSource] is
@@ -192,6 +201,8 @@ private fun BrumiMap(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val styleJson = remember(theme.map, source) { MapStyle.build(theme.map, source) }
+    val shields = theme.map.roadShields
+    val screenDensity = LocalDensity.current.density
     val mapView =
         remember {
             MapLibre.getInstance(context)
@@ -296,7 +307,10 @@ private fun BrumiMap(
     LaunchedEffect(map, styleJson) {
         val m = map ?: return@LaunchedEffect
         style = null
-        m.setStyle(Style.Builder().fromJson(styleJson)) { loaded -> style = loaded }
+        m.setStyle(Style.Builder().fromJson(styleJson)) { loaded ->
+            RoadShields.addImages(loaded, shields, screenDensity)
+            style = loaded
+        }
     }
     LaunchedEffect(map, northUp) {
         val m = map ?: return@LaunchedEffect
@@ -437,6 +451,11 @@ private fun BrumiMap(
                     when (mark) {
                         // Reports and new limits stand beside the road with a line to their place (the designs'
                         // tips); a gantry stands above the road, its foot on it.
+                        // Off the route: only the icon, in the colour of its kind; the text belongs to the route.
+                        is MapMark.Report if mark.ambient ->
+                            AtPoint(m, mark.point, tick, bottom = false) {
+                                theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
+                            }
                         is MapMark.Report ->
                             AtCallout(
                                 m,
@@ -477,6 +496,10 @@ private fun BrumiMap(
                                         transformOrigin = TransformOrigin(0.5f, 1f)
                                     },
                                 )
+                            }
+                        is MapMark.Pin ->
+                            AtPoint(m, mark.point, tick, bottom = true) {
+                                theme.slots.mapPin(MapPinParams(mark.kind, mark.name, mark.number), Modifier)
                             }
                         is MapMark.Stretch -> Unit
                     }

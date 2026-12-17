@@ -91,10 +91,31 @@ data class MapPalette(
     /** Road number shield (A12). */
     val shield: Color = jam,
     val onShield: Color = vehicleInner,
+    /** Road number shields on the real map, per country and kind of road; by default the colours of the signs. */
+    val roadShields: RoadShieldPalette = RoadShieldPalette(),
     /** Aerial photos instead of drawn land, water and buildings (roads, labels and the route stay on top). */
     val imagery: Boolean = false,
     /** Brightness of the photos, 0 to 1: lower at night. */
     val imageryBrightness: Float = 1f,
+    /** Buildings standing up in 3D, in the [block] colour, instead of flat. */
+    val buildings3d: Boolean = false,
+)
+
+/** One kind of road number shield: its plate, its number and its edge. */
+@Immutable
+data class ShieldColors(val background: Color, val text: Color, val border: Color)
+
+/**
+ * Road number shields in the colours of the signs: red (NL A, LU N), yellow (NL N, DE B, LU CR), white (BE A, R),
+ * blue (BE N, DE A, LU A) and green (E roads). A theme may change them; the kind of road stays the same.
+ */
+@Immutable
+data class RoadShieldPalette(
+    val red: ShieldColors = ShieldColors(Color(0xFFD52B1E), Color.White, Color.White),
+    val yellow: ShieldColors = ShieldColors(Color(0xFFFFCC00), Color(0xFF111111), Color(0xFF111111)),
+    val white: ShieldColors = ShieldColors(Color.White, Color(0xFF111111), Color(0xFF111111)),
+    val blue: ShieldColors = ShieldColors(Color(0xFF1F4EA1), Color.White, Color.White),
+    val green: ShieldColors = ShieldColors(Color(0xFF00843D), Color.White, Color.White),
 )
 
 /** How the map is decorated and drawn, beyond its colours. */

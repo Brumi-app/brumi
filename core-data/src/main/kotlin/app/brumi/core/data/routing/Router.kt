@@ -7,6 +7,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.StreetSide
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import kotlinx.serialization.json.JsonObject
@@ -148,7 +149,8 @@ class ValhallaRouter(
         val trip = response["trip"]?.jsonObject ?: throw ServiceException("Geen route gevonden")
         val others =
             response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
-        return (listOf(trip) + others).map { parse(it, to, options.via) }
+        val cap = topSpeed(options)
+        return (listOf(trip) + others).map { parse(it, to, options.via).let { r -> cap?.let(r::capSpeed) ?: r } }
     }
 
     /** One matrix request for all of [to], so a list of search results costs a single call. */
@@ -210,23 +212,38 @@ class ValhallaRouter(
                 )
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
-                var topSpeed = options.vehicle?.maxSpeedKmh
+                // No top_speed: with it Valhalla misses obvious routes (Hoogeveen–Groningen at 80 km/h: 74 km
+                // over the N34 in 85 min instead of the A28 in 56). The times are capped afterwards ([capSpeed]).
+                // Tuned on 16 trips in the four countries, by car and lorry, on distance, time with stops
+                // (lights, giving way, turns, roundabouts), stops and fuel (with what each stop costs to pull away
+                // again): see docs/ontwikkelplan.md, log 2026-12-17.
                 when (options.preference) {
+                    // Valhalla's own costs already count junctions: its fastest beat its alternatives in 31 of
+                    // 32 trips, stops included.
                     RoutePreference.FASTEST -> Unit
-                    RoutePreference.SHORTEST -> put("shortest", true)
-                    // Economical: no more than 100 km/h, and distance weighs in as well as time.
-                    RoutePreference.ECO -> {
-                        topSpeed = minOf(topSpeed ?: ECO_TOP_SPEED, ECO_TOP_SPEED)
-                        put("use_distance", ECO_USE_DISTANCE)
+                    // Short but sensible: distance weighs most, time still a little, and every turn costs. The
+                    // plain shortest drove through towns for a few hundred metres (31% slower, 70% more stops).
+                    RoutePreference.SHORTEST -> {
+                        put("use_distance", SHORT_USE_DISTANCE)
+                        put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
+                        put("use_living_streets", 0.1)
                     }
-                    // Scenic: off the motorway onto through roads, but no tracks or residential detours.
-                    // Curvy routes come from GraphHopper; here (without it) they are the scenic route.
+                    // Economical: distance weighs in as well as time (and no more than 100 km/h, in the times);
+                    // for a lorry every turn costs more fuel, so it weighs more.
+                    RoutePreference.ECO -> {
+                        put("use_distance", ECO_USE_DISTANCE)
+                        if (costing == "truck") put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
+                        put("use_living_streets", 0.1)
+                    }
+                    // Scenic: off the motorway onto through roads, but no tracks or residential detours, and not
+                    // every side road (a turn costs). Curvy routes come from GraphHopper; here (without it) they
+                    // are the scenic route.
                     RoutePreference.TOURIST, RoutePreference.CURVY -> {
+                        put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
                         put("use_tracks", 0.0)
                         put("use_living_streets", 0.0)
                     }
                 }
-                topSpeed?.let { put("top_speed", it) }
                 options.vehicle?.let { size(it, costing) }
             }
         }
@@ -446,6 +463,7 @@ class ValhallaRouter(
                     durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                     onMotorway = onMotorway,
                     entersMotorway = true,
+                    streetNames = streets,
                 )
             }
             val exit = signText("exit_number_elements")
@@ -466,6 +484,14 @@ class ValhallaRouter(
                 durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                 onMotorway = onMotorway,
                 roundaboutExit = m["roundabout_exit_count"]?.jsonPrimitive?.intOrNull?.takeIf { type == 26 && it > 0 },
+                // Valhalla's destination types: 5 on the right, 6 on the left (4 straight ahead).
+                side =
+                    when (type) {
+                        5 -> StreetSide.RIGHT
+                        6 -> StreetSide.LEFT
+                        else -> null
+                    },
+                streetNames = streets,
             )
         }
 
@@ -560,10 +586,46 @@ object Polyline {
 }
 
 private const val ECO_TOP_SPEED = 100
-private const val ECO_USE_DISTANCE = 0.4
 
-/** Just above "avoid": motorways only where there is no sensible way around them. */
-private const val TOURIST_USE_HIGHWAYS = 0.05
+/** The highest speed the route's times may count with: the vehicle's, and 100 km/h for the economical route. */
+internal fun topSpeed(options: RouteOptions): Int? {
+    val vehicle = options.vehicle?.maxSpeedKmh
+    return if (options.preference == RoutePreference.ECO) minOf(vehicle ?: ECO_TOP_SPEED, ECO_TOP_SPEED) else vehicle
+}
+
+/**
+ * The route with no stretch faster than [kmh]: a manoeuvre's time grows to its length at that speed when the
+ * router counted it faster, and the total with it. Per manoeuvre, so the motorway gets slower and the town not.
+ */
+internal fun Route.capSpeed(kmh: Int): Route {
+    val mps = kmh / 3.6
+    var extra = 0.0
+    val capped =
+        maneuvers.map { m ->
+            val least = m.lengthMeters / mps
+            if (m.durationSeconds >= least) {
+                m
+            } else {
+                extra += least - m.durationSeconds
+                m.copy(durationSeconds = least)
+            }
+        }
+    return copy(maneuvers = capped, durationSeconds = durationSeconds + extra)
+}
+
+private const val ECO_USE_DISTANCE = 0.6
+
+/** Shortest: distance weighs 90%, time 10%. */
+private const val SHORT_USE_DISTANCE = 0.9
+
+/** Seconds a turn onto another road costs (Valhalla's default: 5). */
+private const val SHORT_MANEUVER_PENALTY = 30
+
+/**
+ * Mostly off the motorway, but on it where the way around is long: 0.05 made trips 64% slower (at worst 2.2×)
+ * with 18 stops per 10 km; 0.2 keeps 14% motorway, 49% slower, at worst 2.3× on a single trip.
+ */
+private const val TOURIST_USE_HIGHWAYS = 0.2
 
 /** Meters per target from a Valhalla matrix answer (kilometers there); null for a target it could not reach. */
 internal fun parseDistances(response: JsonObject, count: Int): List<Int?> {

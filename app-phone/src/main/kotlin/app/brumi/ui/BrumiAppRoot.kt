@@ -28,6 +28,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.components.Motion
+import app.brumi.core.theme.with3d
 import app.brumi.core.theme.withImagery
 import app.brumi.ui.arrival.ArrivalRoute
 import app.brumi.ui.daynight.rememberIsNight
@@ -79,7 +80,10 @@ import kotlinx.serialization.Serializable
 @Composable
 fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
-    val spec = themes[settings.themeId].let { if (settings.satellite) it.withImagery() else it }
+    val spec =
+        themes[settings.themeId]
+            .let { if (settings.satellite) it.withImagery() else it }
+            .let { if (settings.map3d) it.with3d() else it }
     val isNight = rememberIsNight(settings.dayNightMode)
 
     SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)
@@ -186,7 +190,12 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                         when (outcome) {
                             SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
                             SearchOutcome.SAVED -> nav.popBackStack()
-                            SearchOutcome.STOP, SearchOutcome.NEW_DESTINATION ->
+                            // A stop goes back to the trip, or to the route preview when it was added there.
+                            SearchOutcome.STOP ->
+                                if (!nav.popBackStack<LiveNavigationDest>(inclusive = false)) {
+                                    nav.popBackStack<RoutePreviewDest>(inclusive = false)
+                                }
+                            SearchOutcome.NEW_DESTINATION ->
                                 nav.popBackStack<LiveNavigationDest>(inclusive = false)
                         }
                     },
@@ -212,6 +221,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 RoutePreviewRoute(
                     showSimulate = true,
                     onBack = { nav.popBackStack() },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
                     satellite = settings.satellite,
                     onToggleSatellite = { appViewModel.setSatellite(!settings.satellite) },
                     onStart = { mode -> nav.navigate(LiveNavigationDest(mode.name)) { popUpTo(HomeDest) } },

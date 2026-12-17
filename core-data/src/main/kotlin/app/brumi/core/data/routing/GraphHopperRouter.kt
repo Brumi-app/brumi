@@ -154,6 +154,11 @@ class GraphHopperRouter(
                                 else -> street
                             },
                         towards = i["street_destination"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                        streetNames =
+                            listOfNotNull(
+                                i["street_ref"]?.jsonPrimitive?.contentOrNull,
+                                i["street_name"]?.jsonPrimitive?.contentOrNull,
+                            ).filter { it.isNotBlank() },
                         text = i["text"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                         lengthMeters = i["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                         durationSeconds = (i["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0) / 1000,

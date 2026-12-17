@@ -94,7 +94,35 @@ data class RouteManeuver(
     val entersMotorway: Boolean = false,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,
-)
+    /** On arrival: the side of the road the destination is on, when the routing engine knows it. */
+    val side: StreetSide? = null,
+    /** All names of the road after this manoeuvre, numbers included ("N371", "Hoogeveenseweg"). */
+    val streetNames: List<String> = emptyList(),
+) {
+    /**
+     * The road you are on after this manoeuvre, for the bottom of the screen: its number and its name
+     * ("N371 · Hoogeveenseweg", "Stationsweg", "A28"), or null when unknown. Exit and direction signs are not a
+     * road name.
+     */
+    val roadLabel: String?
+        get() {
+            val names =
+                streetNames.map { it.trim() }.filter {
+                    it.isNotEmpty() &&
+                        !it.startsWith("Afrit")
+                }
+            val number = names.firstOrNull { ROAD_NUMBER.matches(it) }
+            val name = names.firstOrNull { !ROAD_NUMBER.matches(it) }
+            return listOfNotNull(number, name).joinToString(" · ").ifEmpty { null }
+        }
+
+    private companion object {
+        /** A road number: A28, N371, E 40, B 56, R0, CR 101. */
+        val ROAD_NUMBER = Regex("""^[A-Z]{1,3} ?\d+[a-z]?$""")
+    }
+}
+
+enum class StreetSide { LEFT, RIGHT }
 
 data class Route(
     val points: List<GeoPoint>,

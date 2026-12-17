@@ -136,12 +136,28 @@ class EnergyStops
                     point = p.point,
                 )
 
-            /** The driver's stops and the energy stops together, in the order the route passes them. */
+            /**
+             * The driver's stops in the driver's own order, with each energy stop put in where the route passes it:
+             * before the first stop that lies further along.
+             */
             fun ordered(route: Route, userStops: List<Place>, energy: List<EnergyStop>): List<Place> {
                 val along = alongOf(route)
-                return (userStops.map { it to along(it.point) } + energy.map { it.place to it.alongMeters })
-                    .sortedBy { it.second }
-                    .map { it.first }
+                val list = userStops.map { it to along(it.point) }.toMutableList()
+                energy.sortedBy { it.alongMeters }.forEach { e -> list.insertAlong(e.place, e.alongMeters) }
+                return list.map { it.first }
+            }
+
+            /** [stops] with [place] put in where [route] passes it, without changing the order of the others. */
+            fun withStop(route: Route, stops: List<Place>, place: Place): List<Place> {
+                val along = alongOf(route)
+                val list = stops.map { it to along(it.point) }.toMutableList()
+                list.insertAlong(place, along(place.point))
+                return list.map { it.first }
+            }
+
+            private fun MutableList<Pair<Place, Double>>.insertAlong(place: Place, at: Double) {
+                val i = indexOfFirst { it.second > at }
+                add(if (i < 0) size else i, place to at)
             }
 
             /** The rest of [route] from [along] metres, for planning stops from where the car is now. */

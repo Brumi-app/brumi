@@ -2,14 +2,18 @@ package app.brumi.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
@@ -27,6 +31,7 @@ import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixBoardInfo
+import app.brumi.core.model.PinKind
 import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
@@ -41,6 +46,8 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.trip.EnergyAdvice
@@ -66,6 +73,7 @@ import app.brumi.ui.navigation.OverviewRow
 import app.brumi.ui.navigation.ReportDone
 import app.brumi.ui.navigation.RouteOverview
 import app.brumi.ui.onboarding.OnboardingScreen
+import app.brumi.ui.route.PlanStep
 import app.brumi.ui.route.RoutePreviewScreen
 import app.brumi.ui.route.RoutePreviewState
 import app.brumi.ui.route.TripLoad
@@ -164,6 +172,23 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 }
                 t.slots.mapPlace(MapPlaceParams(fast, expanded = true), Modifier)
                 t.slots.mapPlace(MapPlaceParams(fuel, expanded = true), Modifier)
+                // Pins of a trip, each above a small dot on its place (the tip should touch it), and reports on
+                // roads nearby: only their icon, in the colour of their kind.
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                    listOf(
+                        MapPinParams(PinKind.START, "Vertrek"),
+                        MapPinParams(PinKind.STOP, "Breukelen", 2),
+                        MapPinParams(PinKind.DESTINATION, "Domplein 9"),
+                    ).forEach { pin ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            t.slots.mapPin(pin, Modifier)
+                            Box(Modifier.size(4.dp).background(t.colors.onPanel))
+                        }
+                    }
+                    listOf(ReportType.ROAD_CLOSED, ReportType.ROADWORK, ReportType.TRAFFIC_JAM).forEach {
+                        t.slots.mapMarker(MapMarkerParams(Hazard(it, it.label, 0)), Modifier)
+                    }
+                }
             }
         }
 
@@ -281,6 +306,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             RoutePreviewScreen(
                 state =
                     RoutePreviewState(
+                        step = PlanStep.ROUTE,
                         destination = to,
                         choices = listOf(RouteChoice("Snelste route", route)),
                         loading = false,
@@ -322,6 +348,78 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun routeStops() =
+        shoot("route-tussenstops") {
+            RoutePreviewScreen(
+                state = threeRoutes(PlanStep.TRIP),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
+    fun routeChoice() =
+        shoot("route-kiezen") {
+            RoutePreviewScreen(
+                state = threeRoutes(PlanStep.ROUTE),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
+    fun routeBusy() =
+        shoot("route-berekenen") {
+            // A still bar: a running one never lets the test settle.
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                RoutePreviewScreen(
+                    state = threeRoutes(PlanStep.TRIP).copy(choices = emptyList(), loading = true, stops = emptyList()),
+                    showSimulate = false,
+                    onBack = {},
+                    onRetry = {},
+                    onStart = {},
+                    now = java.time.LocalTime.of(8, 30),
+                )
+            }
+        }
+
+    /** Amsterdam via two stops, three ways: step 1 (where to) or step 2 (which way). */
+    private fun threeRoutes(step: PlanStep): RoutePreviewState {
+        val to = Place("Amsterdam Centraal", "Amsterdam", GeoPoint(52.378, 4.9))
+
+        fun route(via: GeoPoint, km: Double, min: Double) =
+            Route(listOf(GeoPoint(52.09, 5.12), via, GeoPoint(52.378, 4.9)), emptyList(), km * 1_000, min * 60, to)
+        return RoutePreviewState(
+            step = step,
+            destination = to,
+            choices =
+                listOf(
+                    RouteChoice("Snelste", route(GeoPoint(52.2, 4.98), 46.0, 48.0)),
+                    RouteChoice("Eco", route(GeoPoint(52.24, 5.06), 44.0, 52.0)),
+                    RouteChoice("Kortste", route(GeoPoint(52.22, 4.9), 41.0, 55.0)),
+                ),
+            loading = false,
+            vehicles =
+                listOf(
+                    Vehicle("golf", "Golf", type = VehicleType.CAR, drive = Drive.PETROL),
+                    Vehicle("camper", "Camper", type = VehicleType.CAMPER),
+                ),
+            activeVehicleId = "golf",
+            stops =
+                listOf(
+                    Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
+                    Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
+                ),
+        )
+    }
+
+    @Test
     fun routeCurvy() =
         shoot("route-bochtig") {
             val to = Place("Hohe Acht", "Adenau", GeoPoint(50.38, 7.0))
@@ -337,6 +435,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             RoutePreviewScreen(
                 state =
                     RoutePreviewState(
+                        step = PlanStep.ROUTE,
                         destination = to,
                         choices = listOf(RouteChoice("Snelste", route(21.0, 19.0))),
                         loading = false,
@@ -482,6 +581,19 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuLorry() = shoot("menu-voertuig-vrachtwagen") { Menu(MenuPage.VEHICLE, vehicles = listOf(SAMPLE_LORRY)) }
 
     @Test
+    fun menuStops() =
+        shoot("menu-tussenstops") {
+            Menu(
+                MenuPage.STOPS,
+                stops =
+                    listOf(
+                        Place("Shell Breukelen", "A2", GeoPoint(52.17, 5.0)),
+                        Place("Bakkerij Bart", "Amstelveen", GeoPoint(52.3, 4.86)),
+                    ),
+            )
+        }
+
+    @Test
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
@@ -531,6 +643,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         page: MenuPage,
         warning: ReportType = ReportType.SPEED_CAMERA,
         vehicles: List<Vehicle> = SAMPLE_VEHICLES,
+        stops: List<Place> = emptyList(),
     ) {
         MenuScreen(
             MenuUiState(
@@ -549,6 +662,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 vehicles = vehicles,
                 activeVehicleId = vehicles.first().id,
                 myPlaces = SAMPLE_MY_PLACES,
+                stops = stops,
             ),
             MenuActions(),
             initialPage = page,

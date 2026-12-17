@@ -230,6 +230,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 sound = state.sound,
                 soundHint = soundHint,
                 landscape = landscape,
+                currentRoad = nav.currentRoad,
                 actions =
                     NavigationHudActions(
                         onReport = actions.onReport,
