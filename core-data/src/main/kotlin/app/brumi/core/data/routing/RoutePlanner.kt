@@ -4,7 +4,6 @@ import app.brumi.core.data.network.ServiceException
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
-import app.brumi.core.model.VehicleType
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
@@ -55,23 +54,14 @@ class RoutePlanner
                         }
                     }
                 val shortest = other(options.copy(preference = RoutePreference.SHORTEST))
-                // No economical route for a lorry: Valhalla's lorry costs with distance weighing in give a longer
-                // and slower route.
-                val eco =
-                    if (options.vehicle?.type ==
-                        VehicleType.TRUCK
-                    ) {
-                        null
-                    } else {
-                        other(options.copy(preference = RoutePreference.ECO))
-                    }
+                val eco = other(options.copy(preference = RoutePreference.ECO))
                 val tourist = other(options.copy(preference = RoutePreference.TOURIST))
                 val noMotorway = if (options.avoidMotorways) null else other(options.copy(avoidMotorways = true))
                 combine(
                     main.await(),
                     noMotorway?.await(),
                     shortest.await(),
-                    eco?.await(),
+                    eco.await(),
                     tourist.await(),
                 )
             }

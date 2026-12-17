@@ -270,6 +270,41 @@ class RoutingAndSearchTest {
     }
 
     @Test
+    fun `the basic routes are sensible - shortest weighs distance, not the straightest line`() {
+        val router = ValhallaRouter("https://x", http)
+        val to = Place("B", "", GeoPoint(52.1, 5.1))
+
+        fun opts(p: RoutePreference, vehicle: app.brumi.core.model.Vehicle? = null) =
+            router
+                .request(
+                    GeoPoint(52.0, 5.0),
+                    to,
+                    RouteOptions(preference = p, vehicle = vehicle),
+                    null,
+                )["costing_options"]!!
+                .jsonObject
+                .values
+                .single()
+                .jsonObject
+        val shortest = opts(RoutePreference.SHORTEST)
+        assertNull(shortest["shortest"])
+        assertEquals("0.9", shortest["use_distance"].toString())
+        assertEquals("30", shortest["maneuver_penalty"].toString())
+        val fastest = opts(RoutePreference.FASTEST)
+        assertNull(fastest["use_distance"])
+        assertNull(fastest["maneuver_penalty"])
+        assertEquals("0.6", opts(RoutePreference.ECO)["use_distance"].toString())
+        assertNull(opts(RoutePreference.ECO)["maneuver_penalty"])
+        val lorry =
+            app.brumi.core.model
+                .Vehicle("t", "", type = app.brumi.core.model.VehicleType.TRUCK)
+        assertEquals("30", opts(RoutePreference.ECO, lorry)["maneuver_penalty"].toString())
+        val tourist = opts(RoutePreference.TOURIST)
+        assertEquals("0.2", tourist["use_highways"].toString())
+        assertEquals("30", tourist["maneuver_penalty"].toString())
+    }
+
+    @Test
     fun `capped times, a stretch the router counted faster takes as long as the top speed allows`() {
         val to = Place("B", "", GeoPoint(52.1, 5.1))
         val route =

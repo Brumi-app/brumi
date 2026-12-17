@@ -213,14 +213,32 @@ class ValhallaRouter(
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
                 // No top_speed: with it Valhalla misses obvious routes (Hoogeveen–Groningen at 80 km/h: 74 km
                 // over the N34 in 85 min instead of the A28 in 56). The times are capped afterwards ([capSpeed]).
+                // Tuned on 16 trips in the four countries, by car and lorry, on distance, time with stops
+                // (lights, giving way, turns, roundabouts), stops and fuel (with what each stop costs to pull away
+                // again): see docs/ontwikkelplan.md, log 2026-12-17.
                 when (options.preference) {
+                    // Valhalla's own costs already count junctions: its fastest beat its alternatives in 31 of
+                    // 32 trips, stops included.
                     RoutePreference.FASTEST -> Unit
-                    RoutePreference.SHORTEST -> put("shortest", true)
-                    // Economical: distance weighs in as well as time (and no more than 100 km/h, in the times).
-                    RoutePreference.ECO -> put("use_distance", ECO_USE_DISTANCE)
-                    // Scenic: off the motorway onto through roads, but no tracks or residential detours.
-                    // Curvy routes come from GraphHopper; here (without it) they are the scenic route.
+                    // Short but sensible: distance weighs most, time still a little, and every turn costs. The
+                    // plain shortest drove through towns for a few hundred metres (31% slower, 70% more stops).
+                    RoutePreference.SHORTEST -> {
+                        put("use_distance", SHORT_USE_DISTANCE)
+                        put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
+                        put("use_living_streets", 0.1)
+                    }
+                    // Economical: distance weighs in as well as time (and no more than 100 km/h, in the times);
+                    // for a lorry every turn costs more fuel, so it weighs more.
+                    RoutePreference.ECO -> {
+                        put("use_distance", ECO_USE_DISTANCE)
+                        if (costing == "truck") put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
+                        put("use_living_streets", 0.1)
+                    }
+                    // Scenic: off the motorway onto through roads, but no tracks or residential detours, and not
+                    // every side road (a turn costs). Curvy routes come from GraphHopper; here (without it) they
+                    // are the scenic route.
                     RoutePreference.TOURIST, RoutePreference.CURVY -> {
+                        put("maneuver_penalty", SHORT_MANEUVER_PENALTY)
                         put("use_tracks", 0.0)
                         put("use_living_streets", 0.0)
                     }
@@ -585,10 +603,19 @@ internal fun Route.capSpeed(kmh: Int): Route {
     return copy(maneuvers = capped, durationSeconds = durationSeconds + extra)
 }
 
-private const val ECO_USE_DISTANCE = 0.4
+private const val ECO_USE_DISTANCE = 0.6
 
-/** Just above "avoid": motorways only where there is no sensible way around them. */
-private const val TOURIST_USE_HIGHWAYS = 0.05
+/** Shortest: distance weighs 90%, time 10%. */
+private const val SHORT_USE_DISTANCE = 0.9
+
+/** Seconds a turn onto another road costs (Valhalla's default: 5). */
+private const val SHORT_MANEUVER_PENALTY = 30
+
+/**
+ * Mostly off the motorway, but on it where the way around is long: 0.05 made trips 64% slower (at worst 2.2×)
+ * with 18 stops per 10 km; 0.2 keeps 14% motorway, 49% slower, at worst 2.3× on a single trip.
+ */
+private const val TOURIST_USE_HIGHWAYS = 0.2
 
 /** Meters per target from a Valhalla matrix answer (kilometers there); null for a target it could not reach. */
 internal fun parseDistances(response: JsonObject, count: Int): List<Int?> {
