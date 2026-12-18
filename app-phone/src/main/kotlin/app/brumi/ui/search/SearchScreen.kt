@@ -292,6 +292,26 @@ class SearchViewModel
         }
     }
 
+/** My places whose name fits [query], as the list shows them while typing. */
+internal fun matchingMyPlaces(
+    state: SearchUiState,
+    query: String,
+): List<MyPlace> =
+    if (query.isBlank()) state.myPlaces else state.myPlaces.filter { it.name.contains(query.trim(), ignoreCase = true) }
+
+/**
+ * The one place a search found, counting the fitting My places, or null when there are none or several.
+ * After a spoken search that place is chosen without a tap.
+ */
+internal fun onlyCandidate(
+    state: SearchUiState,
+    mode: SearchMode,
+): Place? {
+    if (state.error != null || state.query.isBlank()) return null
+    val mine = if (mode.suggestsMyPlaces) matchingMyPlaces(state, state.query).mapNotNull { it.place } else emptyList()
+    return (mine + state.results).distinctBy { it.point }.singleOrNull()
+}
+
 /** [onChosen] gets true when a destination was chosen, false when Thuis or Werk was stored. */
 @Composable
 fun SearchRoute(
@@ -305,19 +325,32 @@ fun SearchRoute(
     val category by viewModel.category.collectAsStateWithLifecycle()
     val placeName by viewModel.placeName.collectAsStateWithLifecycle()
     var spoken by remember { mutableStateOf<String?>(null) }
+
+    /** The spoken text whose search is still awaited: one place found for it is chosen at once. */
+    var awaitingVoice by remember { mutableStateOf<String?>(null) }
     val voice =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             result.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 ?.firstOrNull()
-                ?.let { spoken = it }
+                ?.let {
+                    spoken = it
+                    awaitingVoice = it
+                }
         }
+    val mode = viewModel.mode.copy(category = category, placeName = placeName)
+    LaunchedEffect(awaitingVoice, state) {
+        val asked = awaitingVoice ?: return@LaunchedEffect
+        if (state.query != asked || state.loading) return@LaunchedEffect
+        awaitingVoice = null
+        onlyCandidate(state, mode)?.let { onChosen(viewModel.choose(it)) }
+    }
     val context = LocalContext.current
     val voiceAvailable = remember { SpeechRecognizer.isRecognitionAvailable(context) }
     SearchScreen(
         query = query,
         state = state,
-        mode = viewModel.mode.copy(category = category, placeName = placeName),
+        mode = mode,
         onCategory = { viewModel.category.value = it },
         spoken = spoken,
         onQuery = { viewModel.query.value = it },
@@ -446,17 +479,7 @@ fun SearchScreen(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (mode.suggestsMyPlaces) {
                     // Before typing: all of them. While typing: the ones whose name fits ("thuis", "werk").
-                    val matches =
-                        if (query.isBlank()) {
-                            state.myPlaces
-                        } else {
-                            state.myPlaces.filter {
-                                it.name.contains(
-                                    query.trim(),
-                                    ignoreCase = true,
-                                )
-                            }
-                        }
+                    val matches = matchingMyPlaces(state, query)
                     // While typing, My places and the search results are two lists: each gets a heading.
                     if (query.isNotBlank() && matches.isNotEmpty()) {
                         item(key = "mine-title") { GroupTitle("Mijn plaatsen", Modifier.padding(top = 4.dp)) }
