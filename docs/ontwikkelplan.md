@@ -871,3 +871,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Omleidingsadvies rekent met de tijd per stuk route (zoals de aankomsttijd) en staat op de plek van de aankomstkaart, zodat snelheid en huidige weg op hun plek blijven. Pixel-RPG: daar vervangt het de ritkaart; retro arcade: midden in beeld.
 - Geen vraag over laden of tanken vlak voor een afslag. Twee recente bestemmingen op het startscherm. Pixel-RPG: het commandomenu is ingeklapt ("► Acties"). De knoppen van het omleidingskaartje breken niet meer midden in een woord (onder elkaar in een smalle kaart).
 - Server uitgerold: afsluitingen en werkzaamheden met `start` en `lengthMeters`.
+
+### 2026-12-18 — Zoekdienst, spraakzoeken en rotondes
+
+- Zoeken gaf een 502: na de data-update van 16 december kwam Photon niet terug (`docker compose start` deed niets). Weer gestart; `update-data.sh` gebruikt nu `up -d` en brengt zoeken en bochtige routes aan het eind altijd omhoog. Op de server gezet.
+- Spraakzoeken: vindt het zoeken na het inspreken precies één plaats (Mijn plaatsen meegeteld), dan wordt die meteen gekozen.
+- Rotonde: de instructie "neem de 2e afslag" bleef alleen staan tot de ingang van de rotonde. Nu blijft hij staan tot de afslag genomen is (Valhalla: het punt van "verlaat de rotonde"; GraphHopper: het eind van het rotonde-interval), met de afstand tot de afslag.

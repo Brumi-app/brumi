@@ -137,6 +137,12 @@ class GraphHopperRouter(
                             ?.firstOrNull()
                             ?.jsonPrimitive
                             ?.intOrNull ?: 0
+                    val end =
+                        i["interval"]
+                            ?.jsonArray
+                            ?.getOrNull(1)
+                            ?.jsonPrimitive
+                            ?.intOrNull
                     val onMotorway = motorway.any { start in it }
                     val maneuver = maneuverOf(sign) ?: return@mapNotNull null
                     val street =
@@ -170,6 +176,8 @@ class GraphHopperRouter(
                                 maneuver ==
                                     Maneuver.ROUNDABOUT
                             },
+                        // The roundabout instruction's points run round it to the exit.
+                        exitShapeIndex = end?.takeIf { maneuver == Maneuver.ROUNDABOUT && it > start },
                     )
                 }
             return Route(

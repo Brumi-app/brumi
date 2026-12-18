@@ -376,6 +376,7 @@ class ValhallaRouter(
                             last.copy(
                                 road = last.road.ifBlank { m.road },
                                 towards = last.towards ?: m.towards,
+                                exitShapeIndex = m.shapeIndex,
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )

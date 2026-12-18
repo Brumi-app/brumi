@@ -94,6 +94,11 @@ data class RouteManeuver(
     val entersMotorway: Boolean = false,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,
+    /**
+     * On a roundabout: the point index where it is left. The instruction stays until there, so "neem de 2e afslag"
+     * is still shown while driving round, not only up to the entry.
+     */
+    val exitShapeIndex: Int? = null,
     /** On arrival: the side of the road the destination is on, when the routing engine knows it. */
     val side: StreetSide? = null,
     /** All names of the road after this manoeuvre, numbers included ("N371", "Hoogeveenseweg"). */

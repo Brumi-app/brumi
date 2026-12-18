@@ -89,6 +89,8 @@ class RoutingAndSearchTest {
 
             assertEquals(listOf(Maneuver.ROUNDABOUT, Maneuver.ARRIVE), route.maneuvers.map { it.maneuver })
             assertEquals(1, route.maneuvers[0].roundaboutExit)
+            // The instruction stays while driving round, until the exit at point 1.
+            assertEquals(1, route.maneuvers[0].exitShapeIndex)
             assertEquals("Schutstraat", route.maneuvers[0].road)
             assertEquals(320.0, route.maneuvers[0].lengthMeters, 0.1)
         }
