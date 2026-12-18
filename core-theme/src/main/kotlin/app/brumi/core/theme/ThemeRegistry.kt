@@ -33,6 +33,8 @@ class ThemeRegistry(source: ThemeFileSource, private val includeInternal: Boolea
                 "klassiek-donker" to "brumi",
                 "klassiek-nacht" to "brumi-nacht",
                 "satelliet" to "brumi",
+                // Neon-glasbuizen made way for Retro-pc.
+                "neonbuizen" to "retro-pc",
             )
         const val ASSET_ROOT = "brumi-themes"
 

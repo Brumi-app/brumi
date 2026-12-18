@@ -8,7 +8,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import kotlin.math.abs
-import kotlin.math.cos
 
 /** A route the driver can pick in the route preview. */
 data class RouteChoice(
@@ -205,14 +204,7 @@ class RoutePlanner
             private fun distanceToLine(p: GeoPoint, line: List<GeoPoint>): Double =
                 line
                     .zipWithNext { a, b ->
-                        val k = cos(Math.toRadians(a.lat))
-                        val bx = (b.lon - a.lon) * k
-                        val by = b.lat - a.lat
-                        val px = (p.lon - a.lon) * k
-                        val py = p.lat - a.lat
-                        val len2 = bx * bx + by * by
-                        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
-                        p.distanceTo(a.lerp(b, t))
+                        p.distanceTo(a.lerp(b, p.fractionAlong(a, b)))
                     }.minOrNull() ?: Double.MAX_VALUE
 
             /**

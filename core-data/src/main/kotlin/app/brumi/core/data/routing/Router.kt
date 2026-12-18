@@ -252,15 +252,14 @@ class ValhallaRouter(
                 "exclude_polygons",
                 buildJsonArray {
                     options.avoid.forEach { p ->
-                        val dLat = AVOID_HALF_METERS / 111_195.0
-                        val dLon = dLat / kotlin.math.cos(Math.toRadians(p.lat))
                         add(
                             buildJsonArray {
                                 listOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1, -1 to -1).forEach { (x, y) ->
+                                    val corner = p.offset(y * AVOID_HALF_METERS, x * AVOID_HALF_METERS)
                                     add(
                                         buildJsonArray {
-                                            add(JsonPrimitive(p.lon + x * dLon))
-                                            add(JsonPrimitive(p.lat + y * dLat))
+                                            add(JsonPrimitive(corner.lon))
+                                            add(JsonPrimitive(corner.lat))
                                         },
                                     )
                                 }

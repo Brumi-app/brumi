@@ -9,6 +9,7 @@ import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
 import app.brumi.core.model.StreetSide
 import app.brumi.core.model.VoiceDetail
+import app.brumi.core.model.capitalized
 import kotlin.math.max
 
 /**
@@ -217,7 +218,7 @@ class VoiceGuide(
                     m.maneuver == Maneuver.ROUNDABOUT || m.maneuver in SELF_EVIDENT -> short
                     else -> "Nu $short"
                 }
-            return text.replaceFirstChar { it.uppercase() }
+            return text.capitalized()
         }
         val prefix = if (withDistance) "Over ${distance(d)}, " else ""
         val action = if (detail == VoiceDetail.FULL) fullAction(m) else action(m)
@@ -228,7 +229,7 @@ class VoiceGuide(
                 withDistance -> action
                 else -> nowPhrase(action)
             }
-        return (prefix + text).replaceFirstChar { it.uppercase() }
+        return (prefix + text).capitalized()
     }
 
     /** "Sla rechtsaf" becomes "Sla nu rechtsaf". */

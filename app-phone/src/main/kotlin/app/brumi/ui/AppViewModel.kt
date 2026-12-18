@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.brumi.BuildConfig
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.history.RecentDestinationDao
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.road.TrafficFeed
@@ -223,7 +224,7 @@ class AppViewModel
 
         val allHistory: StateFlow<List<RecentDestination>> =
             historyRepository
-                .recent(limit = 200)
+                .recent(limit = RecentDestinationDao.KEEP_RECENT)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         fun clearHistory() = launch { historyRepository.clear() }

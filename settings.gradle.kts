@@ -25,9 +25,4 @@ include(
     ":core-map",
     ":core-navigation",
     ":core-data",
-    ":data-routing",
-    ":data-search",
-    ":data-traffic",
-    ":data-reports",
-    ":data-speed",
 )

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +35,7 @@ import app.brumi.core.model.Format
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.speedTint
 import app.brumi.core.theme.components.themedSurface

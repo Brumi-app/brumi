@@ -210,9 +210,7 @@ class CarMapRenderer(
         val zoom = if (navigating) NAV_ZOOM + navZoomOffset else browseZoom
         // Metres per pixel at this zoom (512 px tiles), roughly; enough for panning.
         val metersPerPx = 78_271.5 / Math.pow(2.0, zoom) * Math.cos(Math.toRadians(center.lat)) / 2
-        val dLat = distanceY * metersPerPx / 111_320.0
-        val dLon = distanceX * metersPerPx / (111_320.0 * Math.cos(Math.toRadians(center.lat)))
-        val moved = GeoPoint(center.lat + dLat, center.lon + dLon)
+        val moved = center.offset(northMeters = distanceY * metersPerPx, eastMeters = distanceX * metersPerPx)
         if (navigating) navPanCenter = moved else browseCenter = moved
     }
 

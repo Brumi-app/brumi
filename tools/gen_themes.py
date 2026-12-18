@@ -37,7 +37,8 @@ for g, keys in re.findall(r"\['([^']+)',\[([^\]]*)\]\]", src.split("const GROUPS
     for k in re.findall(r"'(\w+)'", keys):
         GROUPS[k] = g
 
-SKIP = {"licht", "donker", "nacht", "rpg", "arcade", "cyber", "steam"}
+# "neon" (Neonbuizen) was replaced by the hand-made Retro-pc theme.
+SKIP = {"licht", "donker", "nacht", "rpg", "arcade", "cyber", "steam", "neon"}
 IDS = {
     "schat": "schatkaart", "mars": "marsrover", "winter": "winterwonderland", "potlood": "potloodschets",
     "krijt": "krijtbord", "borduur": "borduurgaren", "solar": "solarpunk", "bauhaus": "bauhaus", "eink": "e-ink",

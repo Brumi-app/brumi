@@ -249,8 +249,14 @@ object AlertTones {
     fun samples(sound: AlertSound, style: SoundStyle = SoundStyle.STUDIO): ShortArray =
         cache.getOrPut(sound to style) { render(sound, style) }
 
-    /** Makes every sound of [style] ahead, so the first warning plays without delay. */
-    fun prepare(style: SoundStyle) = AlertSound.entries.forEach { samples(it, style) }
+    /**
+     * Makes every sound of [style] ahead, so the first warning plays without delay. The sounds of other styles (a
+     * previous theme, samples heard in the settings) are let go: about a megabyte per style.
+     */
+    fun prepare(style: SoundStyle) {
+        cache.keys.removeAll { it.second != style }
+        AlertSound.entries.forEach { samples(it, style) }
+    }
 
     /** Length of [sound] in milliseconds, the ring of its last note included. */
     fun millis(sound: AlertSound, style: SoundStyle = SoundStyle.STUDIO): Long {

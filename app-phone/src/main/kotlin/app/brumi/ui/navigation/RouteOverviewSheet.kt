@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,9 +14,11 @@ import androidx.compose.ui.unit.dp
 import app.brumi.core.model.EtaInfo
 import app.brumi.core.model.Format
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.capitalized
 import app.brumi.core.navigation.UpcomingManeuver
 import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.ui.components.ListRow
@@ -57,7 +58,7 @@ data class RouteOverview(
                                 .action(
                                     m,
                                     withNames = false,
-                                ).replaceFirstChar { it.uppercase() }
+                                ).capitalized()
                         },
                     subtitle =
                         when {

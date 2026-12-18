@@ -15,7 +15,6 @@ import app.brumi.core.model.SpeedProfile
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -332,13 +331,7 @@ class NavigationEngine(
     private fun project(p: GeoPoint, i: Int): Snap {
         val a = route.points[i]
         val b = route.points[i + 1]
-        val k = cos(Math.toRadians(a.lat))
-        val bx = (b.lon - a.lon) * k
-        val by = b.lat - a.lat
-        val px = (p.lon - a.lon) * k
-        val py = p.lat - a.lat
-        val len2 = bx * bx + by * by
-        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val t = p.fractionAlong(a, b)
         val point = a.lerp(b, t)
         return Snap(i, point, cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t, p.distanceTo(point))
     }

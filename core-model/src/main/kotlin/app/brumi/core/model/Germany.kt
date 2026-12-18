@@ -109,10 +109,8 @@ object Germany {
             val t = if (len2 == 0.0) 0.0 else ((px * dx + py * dy) / len2).coerceIn(0.0, 1.0)
             val ex = px - t * dx
             val ey = py - t * dy
-            best = minOf(best, sqrt(ex * ex + ey * ey) * METERS_PER_DEGREE)
+            best = minOf(best, sqrt(ex * ex + ey * ey) * GeoPoint.METERS_PER_DEGREE)
         }
         return best
     }
-
-    private const val METERS_PER_DEGREE = 111_195.0
 }

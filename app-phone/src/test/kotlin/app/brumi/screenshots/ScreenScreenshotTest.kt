@@ -88,6 +88,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 /**
  * Renders every phone screen in every theme, in day and night, portrait and landscape.
@@ -110,16 +111,29 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         Assume.assumeTrue(themeId in FULL || screen in GALLERY)
         FontCaches.clear()
         RuntimeEnvironment.setQualifiers(if (landscape) "w891dp-h411dp-land-xxhdpi" else "w411dp-h891dp-port-xxhdpi")
+        val path = "src/test/screenshots/$screen/$variant.png"
         val capture = {
-            captureRoboImage("src/test/screenshots/$screen/$variant.png") {
+            captureRoboImage(path) {
                 BrumiTheme(registry[themeId], night) { content() }
             }
+        }
+        if (System.getProperty("roborazzi.test.record") == "true") {
+            // Robolectric now and then draws a text in another theme's font (see FontCaches). A reference is only
+            // kept when two drawings with fresh fonts agree, so a stray font never becomes the reference.
+            repeat(RECORD_TRIES) {
+                capture()
+                val first = File(path).readBytes()
+                FontCaches.clear()
+                capture()
+                if (File(path).readBytes().contentEquals(first)) return
+                FontCaches.clear()
+            }
+            error("$screen/$variant: the drawings keep differing")
         }
         try {
             capture()
         } catch (e: AssertionError) {
-            // Robolectric now and then draws a text in another theme's font (see FontCaches). Once more with
-            // fresh fonts; a real change fails again.
+            // The same stray font while comparing: once more with fresh fonts; a real change fails again.
             FontCaches.clear()
             capture()
         }
@@ -707,6 +721,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     }
 
     companion object {
+        /** Pairs of drawings tried before recording gives up. */
+        private const val RECORD_TRIES = 4
+
         private val SAMPLE_RECENT =
             listOf(
                 RecentDestination(1, "Werk", "Stationsweg 12, Houten", 52.03, 5.17, 1_765_000_000_000, 21_400),
