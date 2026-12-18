@@ -893,7 +893,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Kaart:** de lijnen van trajecten worden alleen opnieuw naar de kaart gestuurd als ze echt veranderen, niet bij elke positie.
 - **Privacy:** de ritgeschiedenis op het toestel houdt hooguit de laatste 200 bestemmingen (zoveel als het geschiedenisscherm toont).
 
-### 2026-12-18 — Coderonde: de tien voorstellen, menu en Retro-pc
+### 2026-12-18 — Release 0.2.5: thema's overal compleet, testbevindingen, coderonde (APK 56 → 14 MB), Retro-pc
 
 - **Menu:** terug uit een subpagina (bijvoorbeeld "Over") staat het menu meteen op de plek waar je was, zonder eerst bovenaan te beginnen en te verspringen. Elke menupagina houdt zijn eigen scrollpositie; een pagina die je opnieuw opent begint bovenaan.
 - **Opgeruimd:** de lege modules `data-routing`, `data-search`, `data-traffic`, `data-reports` en `data-speed` zijn weg.
