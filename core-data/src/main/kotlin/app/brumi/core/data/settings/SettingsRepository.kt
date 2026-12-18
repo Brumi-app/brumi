@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,6 +20,8 @@ import app.brumi.core.model.VehicleType
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -33,6 +36,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -100,56 +104,59 @@ class SettingsRepository
     @Inject
     constructor(private val store: DataStore<Preferences>) {
         val settings: Flow<AppSettings> =
-            store.data.map { p ->
-                AppSettings(
-                    themeId = p[THEME_ID],
-                    dayNightMode =
-                        p[DAY_NIGHT]?.let { v ->
-                            DayNightMode.entries.firstOrNull { it.name == v }
-                        } ?: DayNightMode.SUN,
-                    spokenInstructions = p[SPOKEN] ?: true,
-                    avoidMotorways = p[AVOID_MOTORWAYS] ?: false,
-                    avoidTolls = p[AVOID_TOLLS] ?: false,
-                    avoidFerries = p[AVOID_FERRIES] ?: false,
-                    avoidEnforcement = p[AVOID_ENFORCEMENT] ?: false,
-                    askReportConfirmation = p[ASK_CONFIRM] ?: true,
-                    showTraffic = p[SHOW_TRAFFIC] ?: true,
-                    showCharging = p[SHOW_CHARGING] ?: false,
-                    showFuel = p[SHOW_FUEL] ?: false,
-                    satellite = p[SATELLITE] ?: false,
-                    map3d = p[MAP_3D] ?: false,
-                    onboardingDone = p[ONBOARDING_DONE] ?: false,
-                    home = p[HOME]?.let(::decodePlace),
-                    work = p[WORK]?.let(::decodePlace),
-                    speedMarginKmh = p[SPEED_MARGIN] ?: 2,
-                    speedWarningSound = p[SPEED_SOUND] ?: true,
-                    simulationSpeed = p[SIM_SPEED] ?: 2f,
-                    testRangeKm = p[TEST_RANGE] ?: 0,
-                    vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
-                    activeVehicleId = p[ACTIVE_VEHICLE],
-                    routePreference =
-                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.standard.firstOrNull { it.name == v } }
-                            ?: RoutePreference.FASTEST,
-                    voiceDetail =
-                        p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
-                            ?: VoiceDetail.NORMAL,
-                    warnings = p[WARNINGS]?.let(WarningPrefs::decode) ?: WarningPrefs(),
-                    laneGuidance = p[LANE_GUIDANCE] ?: true,
-                    curvyLevel =
-                        p[CURVY_LEVEL]?.let { v ->
-                            app.brumi.core.data.routing.CurvyLevel.entries
-                                .firstOrNull { it.name == v }
-                        } ?: app.brumi.core.data.routing.CurvyLevel.CURVY,
-                    myPlaces =
-                        myPlaces(
-                            p[HOME]?.let(::decodePlace),
-                            p[WORK]?.let(::decodePlace),
-                            p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
-                            p[PLACE_ORDER]?.split(',').orEmpty(),
-                            p[PLACE_USES]?.let(::decodeUses).orEmpty(),
-                        ),
-                )
-            }
+            store.data
+                // A file that cannot be read now (storage trouble) gives the defaults instead of ending the app.
+                .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+                .map { p ->
+                    AppSettings(
+                        themeId = p[THEME_ID],
+                        dayNightMode =
+                            p[DAY_NIGHT]?.let { v ->
+                                DayNightMode.entries.firstOrNull { it.name == v }
+                            } ?: DayNightMode.SUN,
+                        spokenInstructions = p[SPOKEN] ?: true,
+                        avoidMotorways = p[AVOID_MOTORWAYS] ?: false,
+                        avoidTolls = p[AVOID_TOLLS] ?: false,
+                        avoidFerries = p[AVOID_FERRIES] ?: false,
+                        avoidEnforcement = p[AVOID_ENFORCEMENT] ?: false,
+                        askReportConfirmation = p[ASK_CONFIRM] ?: true,
+                        showTraffic = p[SHOW_TRAFFIC] ?: true,
+                        showCharging = p[SHOW_CHARGING] ?: false,
+                        showFuel = p[SHOW_FUEL] ?: false,
+                        satellite = p[SATELLITE] ?: false,
+                        map3d = p[MAP_3D] ?: false,
+                        onboardingDone = p[ONBOARDING_DONE] ?: false,
+                        home = p[HOME]?.let(::decodePlace),
+                        work = p[WORK]?.let(::decodePlace),
+                        speedMarginKmh = p[SPEED_MARGIN] ?: 2,
+                        speedWarningSound = p[SPEED_SOUND] ?: true,
+                        simulationSpeed = p[SIM_SPEED] ?: 2f,
+                        testRangeKm = p[TEST_RANGE] ?: 0,
+                        vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
+                        activeVehicleId = p[ACTIVE_VEHICLE],
+                        routePreference =
+                            p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.standard.firstOrNull { it.name == v } }
+                                ?: RoutePreference.FASTEST,
+                        voiceDetail =
+                            p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
+                                ?: VoiceDetail.NORMAL,
+                        warnings = p[WARNINGS]?.let(WarningPrefs::decode) ?: WarningPrefs(),
+                        laneGuidance = p[LANE_GUIDANCE] ?: true,
+                        curvyLevel =
+                            p[CURVY_LEVEL]?.let { v ->
+                                app.brumi.core.data.routing.CurvyLevel.entries
+                                    .firstOrNull { it.name == v }
+                            } ?: app.brumi.core.data.routing.CurvyLevel.CURVY,
+                        myPlaces =
+                            myPlaces(
+                                p[HOME]?.let(::decodePlace),
+                                p[WORK]?.let(::decodePlace),
+                                p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                                p[PLACE_ORDER]?.split(',').orEmpty(),
+                                p[PLACE_USES]?.let(::decodeUses).orEmpty(),
+                            ),
+                    )
+                }.distinctUntilChanged()
 
         /**
          * A random id for this installation, only sent to the Brumi server with reports and votes (for rate limits

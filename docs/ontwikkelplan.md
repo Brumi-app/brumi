@@ -880,3 +880,15 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Gesproken afstanden in vijftigtallen onder 500 m en honderdtallen daarboven ("over 150 meter"), en de melding begint net vóór die afstand (1,5 s rijden), zodat de genoemde afstand klopt. Eerder kwam "over 200 meter" pas bij 160 m.
 - Aankomst bij normaal en uitgebreid: "Je bent gearriveerd bij <naam of adres>. Je bestemming bevindt zich aan de linkerkant." Kort houdt de korte zin.
 - Straatnaam onder de kaart: na een rotonde of een oprit staat de weg waar je op uitkomt er, niet de (naamloze) rotonde of oprit.
+
+### 2026-12-18 — Coderonde: stabiliteit, lekken en grootte
+
+- **Grootte:** de release-APK gaat van 56,5 naar 28,3 MB. De release bevat alleen nog ARM-code (de x86-bibliotheken van MapLibre zijn alleen voor emulators; de debugbuild houdt ze). Het ongebruikte lettertype Inter (876 kB) is weg en de overige lettertypen zijn ingekort (7,8 → 5,4 MB).
+- **Lettertypen:** elk lettertype in `core-theme/src/main/res/font` is ingekort tot Latijnse letters (ook Duits, Frans), leestekens, pijlen en symbolen, zonder hinting, met `python tools/subset-fonts.py <bronmap> <doelmap>` (fontTools). Een nieuw lettertype eerst zo inkorten.
+- **Netwerk:** verzoeken zijn echt af te breken: een zoekopdracht die door de volgende letter wordt vervangen, of een scherm dat sluit, laat het oude verzoek niet meer doorlopen.
+- **Vangnet:** de rit, de auto-koppeling, de melding en het ophalen van de instellingen bij de start vangen een onverwachte fout op en loggen die, in plaats van de app tijdens het rijden te laten crashen.
+- **Instellingen:** een beschadigd of onleesbaar instellingenbestand geeft de standaardinstellingen in plaats van een crash bij elke start; dezelfde instellingen worden niet dubbel verwerkt.
+- **Lekken en geheugen:** de updatedownload sluit altijd zijn verbinding en ruimt een mislukte installatie op; een half aangemaakt geluidsspoor wordt vrijgegeven; alleen de geluiden van het actieve thema blijven in het geheugen (eerder tot ca. 1 MB per ooit gehoorde stijl); het ophalen van limieten en rijstroken voor een vervangen route stopt; de meldingsdienst start nooit twee keer dezelfde updates.
+- **Spraak:** start de tekst-naar-spraak niet, dan probeert de app het bij de volgende zin opnieuw in plaats van voorgoed stil te blijven.
+- **Kaart:** de lijnen van trajecten worden alleen opnieuw naar de kaart gestuurd als ze echt veranderen, niet bij elke positie.
+- **Privacy:** de ritgeschiedenis op het toestel houdt hooguit de laatste 200 bestemmingen (zoveel als het geschiedenisscherm toont).

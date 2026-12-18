@@ -71,7 +71,7 @@ class PhoneCarBridge
         private val energyStops: EnergyStops,
         placesLoader: MapPlacesLoader,
     ) : CarBridge {
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + keepGoing("de auto"))
         private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
 
         override val theme: StateFlow<ThemeSpec> =

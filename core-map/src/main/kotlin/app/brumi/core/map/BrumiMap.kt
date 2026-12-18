@@ -352,10 +352,11 @@ private fun BrumiMap(
             traffic ?: MapStyle.linesGeoJson(emptyList()),
         )
     }
-    LaunchedEffect(style, marks) {
-        style?.getSourceAs<GeoJsonSource>(MapStyle.STRETCH_SOURCE)?.setGeoJson(
-            MapStyle.stretchesGeoJson(marks.filterIsInstance<MapMark.Stretch>().map { it.points }),
-        )
+    // The marks change with every position (limits, pins); the stretches in them hardly ever. Only a real change
+    // sends the map a new line source.
+    val stretches = marks.filterIsInstance<MapMark.Stretch>().map { it.points }
+    LaunchedEffect(style, stretches) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.STRETCH_SOURCE)?.setGeoJson(MapStyle.stretchesGeoJson(stretches))
     }
     LaunchedEffect(style, alternatives) {
         style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))

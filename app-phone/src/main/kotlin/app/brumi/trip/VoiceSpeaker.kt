@@ -108,6 +108,7 @@ class VoiceSpeaker
             val style = soundStyle
             val samples = AlertTones.samples(alert.sound, style)
             val ms = AlertTones.millis(alert.sound, style)
+            var built: AudioTrack? = null
             try {
                 val track =
                     AudioTrack
@@ -123,6 +124,7 @@ class VoiceSpeaker
                         ).setBufferSizeInBytes(samples.size * 2)
                         .setTransferMode(AudioTrack.MODE_STATIC)
                         .build()
+                built = track
                 track.write(samples, 0, samples.size)
                 audio.requestAudioFocus(focus)
                 track.play()
@@ -133,7 +135,8 @@ class VoiceSpeaker
                     if (alert.speech == null && tts?.isSpeaking != true) audio.abandonAudioFocusRequest(focus)
                 }, ms + 150)
             } catch (_: RuntimeException) {
-                // No audio output available: the spoken line still follows.
+                // No audio output available: the spoken line still follows. A half-made track is let go.
+                if (built != null && playing !== built) built.release()
             }
             alert.speech?.let { line ->
                 val speak =
@@ -157,7 +160,12 @@ class VoiceSpeaker
         private fun create(): TextToSpeech =
             TextToSpeech(context) { status ->
                 val engine = tts ?: return@TextToSpeech
-                if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+                if (status != TextToSpeech.SUCCESS) {
+                    // No speech engine (yet): let it go, so the next prompt tries again instead of waiting forever.
+                    tts = null
+                    engine.shutdown()
+                    return@TextToSpeech
+                }
                 engine.setLanguage(DUTCH)
                 engine.setAudioAttributes(attributes)
                 engine.setOnUtteranceProgressListener(

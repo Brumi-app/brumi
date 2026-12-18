@@ -143,6 +143,9 @@ class NavigationRun(
     private val tripStart = trip.route?.points?.firstOrNull()
     val state: StateFlow<LiveNavigationState> = _state
     private var fixJob: Job? = null
+
+    /** Speed limits and lanes being fetched for the route followed now. */
+    private val routeJobs = mutableListOf<Job>()
     private var engine: NavigationEngine? = null
     private var voice: VoiceGuide? = null
     private var rerouting = false
@@ -218,23 +221,28 @@ class NavigationRun(
         val e = NavigationEngine(route)
         engine = e
         voice = VoiceGuide(route, current.value.voiceDetail)
-        scope.launch {
-            // Without limits or lanes the trip simply shows no sign or lane arrows. A lorry, bus or caravan sees
-            // its own limit where that is lower than the road's.
-            e.speedProfile =
-                try {
-                    speedLimits.along(route).forVehicle(current.value.activeVehicle)
-                } catch (_: ServiceException) {
-                    null
-                }
-        }
-        scope.launch {
-            try {
-                e.setLanes(laneSource.along(route))
-            } catch (_: ServiceException) {
-                // No lanes.
+        // Limits and lanes of a route that was just replaced are no longer worth waiting for.
+        routeJobs.forEach { it.cancel() }
+        routeJobs.clear()
+        routeJobs +=
+            scope.launch {
+                // Without limits or lanes the trip simply shows no sign or lane arrows. A lorry, bus or caravan sees
+                // its own limit where that is lower than the road's.
+                e.speedProfile =
+                    try {
+                        speedLimits.along(route).forVehicle(current.value.activeVehicle)
+                    } catch (_: ServiceException) {
+                        null
+                    }
             }
-        }
+        routeJobs +=
+            scope.launch {
+                try {
+                    e.setLanes(laneSource.along(route))
+                } catch (_: ServiceException) {
+                    // No lanes.
+                }
+            }
         e.delayAhead = ::extraDelay
         ahead.pointAt = e::pointAlong
         ahead.line = route.points

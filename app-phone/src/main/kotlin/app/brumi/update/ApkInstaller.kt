@@ -79,6 +79,8 @@ class ApkInstaller
                     InstallState.Failed("Downloaden lukt niet. Controleer je verbinding en probeer het opnieuw.")
             } catch (e: SecurityException) {
                 status.value = InstallState.Failed("Android staat installeren niet toe: ${e.message.orEmpty()}")
+            } catch (e: RuntimeException) {
+                status.value = InstallState.Failed("Installeren lukt niet: ${e.message.orEmpty()}")
             }
         }
 
@@ -88,8 +90,10 @@ class ApkInstaller
             params.setAppPackageName(context.packageName)
             val sessionId = installer.createSession(params)
             val session = installer.openSession(sessionId)
+            var connection: HttpURLConnection? = null
+            var committed = false
             try {
-                val connection = (URL(url).openConnection() as HttpURLConnection)
+                connection = (URL(url).openConnection() as HttpURLConnection)
                 connection.instanceFollowRedirects = true
                 connection.connectTimeout = TIMEOUT_MILLIS
                 connection.readTimeout = TIMEOUT_MILLIS
@@ -123,11 +127,12 @@ class ApkInstaller
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
                 val callback = PendingIntent.getBroadcast(context, sessionId, intent, flags)
                 session.commit(callback.intentSender)
-            } catch (e: IOException) {
-                session.abandon()
-                throw e
+                committed = true
             } finally {
+                // Whatever went wrong (no network, a full disk, a refusal): no half-written session stays behind.
+                if (!committed) runCatching { session.abandon() }
                 session.close()
+                connection?.disconnect()
             }
         }
 

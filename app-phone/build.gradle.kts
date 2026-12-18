@@ -71,6 +71,9 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            // Phones and car head units run ARM; the x86 builds of MapLibre (some 27 MB) are only for emulators,
+            // which use the debug build.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             // Empty until our own server runs: reports and live traffic are then switched off.
             buildConfigField("String", "BRUMI_URL", "\"${secret("BRUMI_SERVER_URL") ?: ""}\"")
         }
