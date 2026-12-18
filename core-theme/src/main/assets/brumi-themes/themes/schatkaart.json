@@ -34,5 +34,7 @@
     "dx": 3.0,
     "dy": 4.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "shipbell",
+  "iconStyle": {"weight": 1.05, "sketch": true}
 }

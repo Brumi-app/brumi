@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
+import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
 import app.brumi.core.theme.components.ThemedIcon
@@ -49,7 +50,9 @@ internal object StyledSlots {
     val nightBanner: Slot<InstructionParams> = { p, m -> TileBanner(p, m, TileBannerStyle.Night) }
     val nightHazard: Slot<HazardNoticeParams> = { p, m -> HazardCard(p, m) }
     val nightTrip: Slot<TripPanelParams> = { p, m -> TripBar(p, m) }
-    val noControls: Slot<MapControlsParams> = { _, _ -> }
+
+    /** Report and menu sit in the trip panel; the map keeps the other buttons. */
+    val panelControls: Slot<MapControlsParams> = { p, m -> MapButtons(p, m, withPanelActions = false) }
     val inlineSpeed: Slot<CurrentSpeedParams> = { p, m -> InlineSpeed(p, m) }
     val filledVehicle: Slot<VehicleParams> = { p, m -> FilledVehicle(p, m) }
     val nightMarker: Slot<MapMarkerParams> = { p, m -> TriangleMarker(p, m) }
@@ -137,7 +140,7 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
                 Text(
                     t.typography.transform(title),
                     style =
-                        t.typography.display.copy(
+                        t.typography.number.copy(
                             fontSize = if (style == TileBannerStyle.Neon) 25.sp else 32.sp,
                             lineHeight = if (style == TileBannerStyle.Neon) 28.sp else 34.sp,
                             shadow = shadow?.let { Shadow(it, Offset(4f, 0f), 0f) },
@@ -155,24 +158,36 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
             }
         }
         val then = i.thenManeuver
+        val tileWidth =
+            if (style ==
+                TileBannerStyle.Night
+            ) {
+                64.dp
+            } else if (style == TileBannerStyle.Pixel) {
+                40.dp
+            } else {
+                58.dp
+            }
+        if (p.showNext && !(p.prominentThen && then != null)) {
+            // Portrait: what comes next as one short line under the text, as in the other banners.
+            SlotText.thenLine(t, i)?.let { line ->
+                Text(
+                    if (style == TileBannerStyle.Pixel) line.uppercase() else t.typography.transform(line),
+                    style = t.typography.caption.copy(fontSize = if (style == TileBannerStyle.Pixel) 13.sp else 15.sp),
+                    color = subColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = tileWidth + 14.dp),
+                )
+            }
+        }
         if (p.showNext && p.prominentThen && then != null) {
             // The next step with its own arrow, in line with the tile above: "Daarna links", "na 200 m · N410".
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(
-                    Modifier.width(
-                        if (style ==
-                            TileBannerStyle.Night
-                        ) {
-                            64.dp
-                        } else {
-                            58.dp
-                        },
-                    ),
-                    contentAlignment = Alignment.Center,
-                ) {
+                Box(Modifier.width(tileWidth), contentAlignment = Alignment.Center) {
                     ThemedIcon(then.iconKey, if (onAccentBanner) c.onAccent else c.accent, size = 30.dp)
                 }
                 Column(Modifier.weight(1f)) {
@@ -385,6 +400,8 @@ private fun InlineSpeed(p: CurrentSpeedParams, modifier: Modifier) {
             t.typography.transform("km/u"),
             style = t.typography.caption,
             color = tint.muted,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(bottom = 4.dp),
         )
     }
@@ -457,51 +474,60 @@ private fun NeonVehicle(p: VehicleParams, modifier: Modifier) {
     }
 }
 
-/** Night: a red warning triangle; the callout around it carries the text. */
+/** Night: a warning triangle in the kind's colour with its icon; the callout around it carries the text. */
 @Composable
 private fun TriangleMarker(p: MapMarkerParams, modifier: Modifier) {
-    val map = BrumiTheme.map
-    Canvas(modifier.size(30.dp).semantics { contentDescription = p.hazard.label }) {
-        val w = size.width
-        val h = size.height
-        val tri =
-            Path().apply {
-                moveTo(w / 2, h * 0.1f)
-                lineTo(w * 0.95f, h * 0.88f)
-                lineTo(w * 0.05f, h * 0.88f)
-                close()
-            }
-        drawPath(tri, map.hazard)
-        drawPath(tri, map.land, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
-        drawRect(map.land, Offset(w / 2 - 1.6.dp.toPx(), h * 0.38f), Size(3.2.dp.toPx(), h * 0.25f))
-        drawCircle(map.land, 1.8.dp.toPx(), Offset(w / 2, h * 0.74f))
+    val t = BrumiTheme.current
+    val map = t.map
+    val (fill, ink) = markerColors(t, p.hazard.type)
+    Box(modifier.size(34.dp).semantics { contentDescription = p.hazard.label }) {
+        Canvas(Modifier.size(34.dp)) {
+            val w = size.width
+            val h = size.height
+            val tri =
+                Path().apply {
+                    moveTo(w / 2, h * 0.06f)
+                    lineTo(w * 0.97f, h * 0.9f)
+                    lineTo(w * 0.03f, h * 0.9f)
+                    close()
+                }
+            drawPath(tri, fill)
+            drawPath(tri, map.land, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+        }
+        ThemedIcon(p.hazard.type.key, ink, Modifier.align(Alignment.Center).padding(top = 9.dp), size = 15.dp)
     }
 }
 
-/** Steampunk: dark disc with a brass ring and a red lens. */
+/** Steampunk: dark disc with a brass ring and the kind's icon as the lens. */
 @Composable
 private fun BrassMarker(p: MapMarkerParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    val map = t.map
-    Canvas(modifier.size(36.dp).semantics { contentDescription = p.hazard.label }) {
-        val r = size.minDimension / 2
-        drawCircle(t.colors.panel, r - 2.dp.toPx())
-        drawCircle(t.colors.border, r - 2.dp.toPx(), style = Stroke(4.dp.toPx()))
-        drawCircle(map.hazard, r * 0.4f)
-        drawCircle(map.vehicle, r * 0.17f)
+    val (fill, _) = markerColors(t, p.hazard.type)
+    Box(modifier.size(36.dp).semantics { contentDescription = p.hazard.label }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(36.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(t.colors.panel, r - 2.dp.toPx())
+            drawCircle(t.colors.border, r - 2.dp.toPx(), style = Stroke(4.dp.toPx()))
+        }
+        ThemedIcon(p.hazard.type.key, fill, size = 17.dp)
     }
 }
 
-/** Neon: glowing diamond with "!" and a scanner label. */
+/**
+ * Neon: a glowing diamond with the kind's icon. A theme may name its cameras (word "cameraLabel", "SCAN-CAM"):
+ * then a speed camera carries that name beside it; the callout around it says what it is.
+ */
 @Composable
 private fun DiamondMarker(p: MapMarkerParams, modifier: Modifier) {
     val t = BrumiTheme.current
     val map = t.map
+    val (fill, _) = markerColors(t, p.hazard.type)
+    val name = t.spec.words["cameraLabel"]?.takeIf { p.hazard.type == ReportType.SPEED_CAMERA }
     Row(modifier.semantics { contentDescription = p.hazard.label }, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(40.dp)) {
                 val c = center
-                val d = size.minDimension * 0.45f
+                val d = size.minDimension * 0.47f
                 val diamond =
                     Path().apply {
                         moveTo(c.x, c.y - d)
@@ -510,17 +536,19 @@ private fun DiamondMarker(p: MapMarkerParams, modifier: Modifier) {
                         lineTo(c.x - d, c.y)
                         close()
                     }
-                drawPath(diamond, map.hazard.copy(alpha = 0.25f), style = Stroke(8.dp.toPx()))
+                drawPath(diamond, fill.copy(alpha = 0.25f), style = Stroke(8.dp.toPx()))
                 drawPath(diamond, map.land)
-                drawPath(diamond, map.hazard, style = Stroke(3.dp.toPx()))
+                drawPath(diamond, fill, style = Stroke(3.dp.toPx()))
             }
-            Text("!", style = t.typography.number.copy(fontSize = 16.sp, lineHeight = 16.sp), color = map.hazard)
+            ThemedIcon(p.hazard.type.key, fill, size = 16.dp)
         }
-        Text(
-            t.spec.word("cameraLabel", p.hazard.label).uppercase(),
-            style = t.typography.accent.copy(fontSize = 13.sp),
-            color = map.hazard,
-            modifier = Modifier.padding(start = 4.dp),
-        )
+        if (name != null) {
+            Text(
+                name.uppercase(),
+                style = t.typography.accent.copy(fontSize = 13.sp),
+                color = map.hazard,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
     }
 }

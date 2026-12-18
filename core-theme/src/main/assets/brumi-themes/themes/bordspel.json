@@ -36,5 +36,7 @@
   "mapDecor": "classic",
   "slots": {
     "vehicle": "bordspel"
-  }
+  },
+  "sound": "marimba",
+  "iconStyle": {"weight": 1.3}
 }

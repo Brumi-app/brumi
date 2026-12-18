@@ -216,7 +216,7 @@ object MapStyle {
                     null,
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-                    paint = mapOf("line-color" to c(m.roadEdge), "line-width" to zoomed(8 to 6.0, 18 to 22.0)),
+                    paint = mapOf("line-color" to c(m.routeCasing), "line-width" to zoomed(8 to 6.0, 18 to 22.0)),
                 ),
             )
             add(

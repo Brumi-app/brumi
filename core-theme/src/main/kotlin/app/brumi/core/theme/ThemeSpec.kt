@@ -2,6 +2,7 @@ package app.brumi.core.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import app.brumi.core.model.SoundStyle
 import app.brumi.core.theme.icons.ThemeIcons
 import app.brumi.core.theme.slots.ThemeSlots
 import app.brumi.core.theme.tokens.MapDecor
@@ -45,6 +46,8 @@ data class ThemeSpec(
     val slots: ThemeSlots,
     /** Slot names this theme overrides, for diagnostics and tests. */
     val overriddenSlots: Set<String>,
+    /** The instrument the warning sounds are played on. */
+    val sound: SoundStyle = SoundStyle.STUDIO,
 ) {
     fun variant(night: Boolean): ThemeVariant = if (night) this.night else day
 

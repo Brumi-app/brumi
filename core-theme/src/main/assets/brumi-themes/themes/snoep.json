@@ -33,5 +33,7 @@
     "dx": 0.0,
     "dy": 5.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "bubble",
+  "iconStyle": {"weight": 1.35}
 }

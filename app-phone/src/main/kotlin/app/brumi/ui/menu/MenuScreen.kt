@@ -1240,7 +1240,18 @@ private fun LanesSample(on: Boolean) {
     }
 }
 
-private val SAMPLE_TURN = Instruction(Maneuver.SLIGHT_RIGHT, 600, "A12", towards = "Utrecht", exitNumber = "16")
+/** An exit with what follows it, as on the road: the banner shows the next step under it, in every theme. */
+private val SAMPLE_TURN =
+    Instruction(
+        Maneuver.SLIGHT_RIGHT,
+        600,
+        "A12",
+        towards = "Utrecht",
+        thenManeuver = Maneuver.RIGHT,
+        thenRoad = "N228",
+        thenDistanceMeters = 400,
+        exitNumber = "16",
+    )
 private val SAMPLE_LANES =
     listOf(
         Lane(listOf(LaneDirection.THROUGH), recommended = false),

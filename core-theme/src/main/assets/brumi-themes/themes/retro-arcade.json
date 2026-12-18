@@ -39,5 +39,6 @@
     "vehicle": "arcade",
     "mapMarker": "arcade"
   },
-  "mapDecor": "arcade"
+  "mapDecor": "arcade",
+  "sound": "arcade"
 }

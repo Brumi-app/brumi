@@ -45,5 +45,6 @@
   "mapDecor": "pixel",
   "words": {
     "hazardDialog": "Een wilde {LABEL} verschijnt over {distance}! Houd je aan de {limit}."
-  }
+  },
+  "sound": "chiptune"
 }

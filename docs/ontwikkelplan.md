@@ -848,3 +848,13 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-17 — Release 0.2.4: plannen in twee stappen, spelden, wegnummers, meldingen in de buurt, 3D-kaart
 
 - Bevat de vier secties hierboven sinds 0.2.3: tussenstops en plannen in twee stappen met betere basisroutes (PR #52), kaartspelden, meldingen in de buurt en wegnummers (#62, issues #53–#55), liggend en Android Auto (#63, issues #56–#57), aankomsttijd, straatnaam, gesproken aankomst en 3D-kaart (#64, issues #58–#61). Server: `/v1/traffic/closures` geeft met `jams=1` ook files en ongelukken (al uitgerold).
+
+### 2026-12-18 — Themaronde: alle functies in elk thema, leesbaarheid, werkzaamheden aantikken, meldingsgeluiden per thema
+
+- Elk thema toont nu de volgende stap ("Daarna rechts · N201") onder de instructie, ook nacht, steampunk, neon en pixel; retro arcade heeft een afslagpijl op het notitiebriefje. Nacht, steampunk en cyberpunk hebben de knoppen geluid, centreren, tussenstop, parkeren en laden; pixel-RPG en retro arcade kunnen de instructie inklappen en tonen de huidige weg, met dezelfde extra acties (RPG in het commandomenu).
+- Kaartmarkeringen per thema tonen het icoon en de kleur van het soort melding (werkzaamheden, file, afsluiting, flitser) in plaats van overal een flitser; de dubbele tekst "FLITSER Flitser" in de neonthema's is weg.
+- Iconen in themastijl: per thema lijndikte, lijnuiteinden en hoeken (`iconStyle`), schetsiconen voor potloodschets, krijtbord, stoepkrijt, scrapbook en schatkaart, en stiklijnen voor borduurgaren en denim.
+- Voorbeeld in Menu → Instructies: de afslag met daarna de volgende stap.
+- Leesbaarheid: in alle thema's minstens 4,5:1 voor instructietekst, de "daarna"-regel, de stopknop en grijze tekst (de test eist dat nu). Waar de route op de weg wegviel krijgt hij een eigen rand (`routeCasing`). Afstanden en snelheden in een leesbaar cijferlettertype bij art nouveau, kalligrafie, halloween, zomer en tattoo.
+- Werkzaamheden en afsluitingen op de vrije kaart zijn aan te tikken: een blad met weg, gevolg, lengte, sinds, tot en afstand. De server geeft daarvoor `start` en `lengthMeters` mee (nog uit te rollen).
+- Meldingsgeluiden opnieuw opgebouwd, met lagen, ruimte en echo en gelijke luidheid. Elk thema heeft een eigen klankkleur (`sound`): chiptune voor pixel-RPG, arcade voor retro arcade, kerstballen en sleebelletjes voor kerst, theremin voor halloween, stoomfluit voor steampunk, synthwave voor de neonthema's, vuurwerk voor oud en nieuw, scheepsbel voor schatkaart, enzovoort (22 klankkleuren).

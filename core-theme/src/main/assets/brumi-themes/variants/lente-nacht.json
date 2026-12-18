@@ -47,7 +47,8 @@
     "label": "#C1D8B6",
     "tree": "#23411B",
     "gantry": "#8EB77B",
-    "hazard": "#E04F5F"
+    "hazard": "#E04F5F",
+    "routeCasing": "#A38FD9"
   },
   "reportColors": {
     "flitser": "#D7261E",

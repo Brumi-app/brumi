@@ -36,8 +36,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
+import app.brumi.core.model.SoundMode
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.ChangeFromTop
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 
 /** Slot styles of the Pixel RPG theme (ontwerpen/PixelRPG, LiggendRPG). */
@@ -61,7 +66,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+                RpgBanner(p, prominentThen = true)
                 QuestCard(p, Modifier.fillMaxWidth())
                 p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
                 p.debugContent?.invoke()
@@ -86,7 +91,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+            RpgBanner(p, prominentThen = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
@@ -113,6 +118,20 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
     }
 }
 
+/** The instruction box; far from the next turn it folds into the speed row, a tap unfolds it. */
+@Composable
+private fun RpgBanner(p: NavigationHudParams, prominentThen: Boolean) {
+    val t = BrumiTheme.current
+    SlideIn(!p.instructionCollapsed, Edge.TOP) {
+        ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+            t.slots.instructionBanner(
+                InstructionParams(instruction, onClick = p.actions.onToggleInstruction, prominentThen = prominentThen),
+                Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun RpgBottomLeft(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
@@ -124,10 +143,14 @@ private fun RpgBottomLeft(p: NavigationHudParams, modifier: Modifier) {
             )
         }
         if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+        if (p.instructionCollapsed) {
+            t.slots.compactInstruction(CompactInstructionParams(p.instruction, p.actions.onToggleInstruction), Modifier)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it, size = 54.dp), Modifier) }
             t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
         }
+        p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
     }
 }
 
@@ -190,32 +213,51 @@ private fun QuestCard(p: NavigationHudParams, modifier: Modifier) {
     }
 }
 
-/** Command menu: "► MELDEN", "GELUID", "MENU", "STOP". */
+/**
+ * Command menu: "► MELDEN", the sound mode ("GELUID: KORT", a tap switches), a stop on the way, parking or
+ * charging near the destination, re-centring, "MENU" and "STOP".
+ */
 @Composable
 private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
+    val a = p.actions
     val items =
-        listOf(
-            t.spec.word("report", "Melden") to p.actions.onReport,
-            p.sound.next().label to p.actions.onToggleSound,
-            "Menu" to p.actions.onMenu,
-            t.spec.word("stop", "Stop") to p.actions.onStop,
+        listOfNotNull(
+            t.spec.word("report", "Melden") to a.onReport,
+            "Geluid: ${soundWord(p.sound)}" to a.onToggleSound,
+            a.onAddStop?.let { "Tussenstop" to it },
+            a.onFindParking?.let { "Parkeren" to it },
+            a.onFindCharging?.let { "Laden" to it },
+            "Centreer" to a.onLocate,
+            "Menu" to a.onMenu,
+            t.spec.word("stop", "Stop") to a.onStop,
         )
     Column(modifier.themedSurface().padding(6.dp)) {
         items.forEachIndexed { index, (label, action) ->
             Text(
                 (if (index == 0) "► " else "   ") + label.uppercase(),
-                style = t.typography.title.copy(fontSize = 17.sp),
+                style = t.typography.title.copy(fontSize = 15.sp),
                 color = t.colors.onPanel,
+                maxLines = 1,
                 modifier =
                     Modifier
                         .heightIn(min = 40.dp)
                         .clickable(role = Role.Button, onClick = action)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
             )
         }
     }
 }
+
+/** The sound mode in one short word, for a menu line. */
+internal fun soundWord(mode: SoundMode): String =
+    when (mode) {
+        SoundMode.OFF -> "uit"
+        SoundMode.ALERTS -> "meldingen"
+        SoundMode.SHORT -> "kort"
+        SoundMode.NORMAL -> "normaal"
+        SoundMode.FULL -> "uitgebreid"
+    }
 
 /** Dialogue box: toast, then hazard ("Een wilde FLITSER verschijnt..."), then the next step. */
 @Composable
@@ -310,26 +352,33 @@ private fun PixelCar(p: VehicleParams, modifier: Modifier) {
     }
 }
 
-/** A white sign with a red "!" next to the road. */
+/** A white pixel sign next to the road with the kind's pixel icon in its colour. */
 @Composable
 private fun PixelSign(p: MapMarkerParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    Canvas(modifier.size(width = 26.dp, height = 30.dp).semantics { contentDescription = p.hazard.label }) {
-        drawPixels(
-            listOf(
-                "DDDDDDDDDDD",
-                "DWWWWWWWWWD",
-                "DWWWWRWWWWD",
-                "DWWWWRWWWWD",
-                "DWWWWRWWWWD",
-                "DWWWWRWWWWD",
-                "DWWWWWWWWWD",
-                "DWWWWRWWWWD",
-                "DWWWWWWWWWD",
-                "DDDDDDDDDDD",
-            ),
-            mapOf('D' to t.map.vehicleInner, 'W' to t.colors.panel, 'R' to t.map.hazard),
-        )
+    val (fill, _) = markerColors(t, p.hazard.type)
+    Box(
+        modifier.size(width = 30.dp, height = 30.dp).semantics { contentDescription = p.hazard.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(30.dp)) {
+            drawPixels(
+                listOf(
+                    "DDDDDDDDDD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DWWWWWWWWD",
+                    "DDDDDDDDDD",
+                ),
+                mapOf('D' to t.map.vehicleInner, 'W' to t.colors.panel),
+            )
+        }
+        ThemedIcon(p.hazard.type.key, fill, size = 18.dp)
     }
 }
 

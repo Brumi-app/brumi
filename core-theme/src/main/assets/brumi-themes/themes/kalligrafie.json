@@ -6,6 +6,7 @@
   "night": "kalligrafie-nacht",
   "fonts": {
     "display": "cormorant",
+    "number": "playfair",
     "body": "cormorant",
     "displayWeight": 800
   },
@@ -27,5 +28,7 @@
   "effect": {
     "type": "none"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "harp",
+  "iconStyle": {"weight": 0.75}
 }

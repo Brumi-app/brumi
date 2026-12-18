@@ -29,5 +29,7 @@
     "color": "#D9B45A",
     "size": 2
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "vibes",
+  "iconStyle": {"weight": 0.95, "cap": "butt", "join": "miter"}
 }

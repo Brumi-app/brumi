@@ -43,5 +43,7 @@
     "type": "scanlines",
     "color": "#2E000000",
     "size": 10
-  }
+  },
+  "sound": "synthwave",
+  "iconStyle": {"weight": 1.15}
 }

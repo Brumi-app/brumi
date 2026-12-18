@@ -50,5 +50,7 @@
     "minutes": "minuten",
     "stop": "Stoom af",
     "hazard": "Waarschuwing: {label_lc} {distance}"
-  }
+  },
+  "sound": "steam",
+  "iconStyle": {"weight": 1.15, "join": "bevel"}
 }

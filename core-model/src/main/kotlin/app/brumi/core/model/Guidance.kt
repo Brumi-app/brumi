@@ -157,6 +157,8 @@ sealed interface MapMark {
         val focus: Boolean = false,
         /** Not on the route but in the area (closures, roadworks): only from a regional zoom level on. */
         val ambient: Boolean = false,
+        /** The closure or roadworks it shows, for its details on a tap. */
+        val closure: RoadClosure? = null,
     ) : MapMark
 
     data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
@@ -218,4 +220,4 @@ data class ToastMessage(val text: String, val undoLabel: String? = null, val sec
 
 /** A closure or roadworks in the area as a callout on the map. */
 fun RoadClosure.toMark(now: Long = System.currentTimeMillis()): MapMark.Report =
-    MapMark.Report(point, Hazard(type, description, 0, until = untilLabel(until, now)), ambient = true)
+    MapMark.Report(point, Hazard(type, description, 0, until = untilLabel(until, now)), ambient = true, closure = this)

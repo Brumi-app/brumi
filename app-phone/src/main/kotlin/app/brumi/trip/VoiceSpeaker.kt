@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import app.brumi.core.model.SoundStyle
 import app.brumi.core.navigation.Alert
 import app.brumi.core.navigation.AlertSound
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -68,6 +69,18 @@ class VoiceSpeaker
 
         private val main = Handler(Looper.getMainLooper())
 
+        /**
+         * The theme's instrument for the warning sounds. Setting another one makes its sounds in the background,
+         * so the first warning after a theme change plays at once.
+         */
+        @Volatile
+        var soundStyle: SoundStyle = SoundStyle.STUDIO
+            set(value) {
+                if (field == value) return
+                field = value
+                Thread({ AlertTones.prepare(value) }, "brumi-tones").apply { priority = Thread.MIN_PRIORITY }.start()
+            }
+
         /** The warning sound playing now, and the spoken line still waiting for it to end. */
         private var playing: AudioTrack? = null
         private var pendingLine: Runnable? = null
@@ -92,8 +105,9 @@ class VoiceSpeaker
          * behind an instruction that is being spoken, so neither cuts the other off.
          */
         fun alert(alert: Alert) {
-            val samples = AlertTones.samples(alert.sound)
-            val ms = AlertTones.millis(alert.sound)
+            val style = soundStyle
+            val samples = AlertTones.samples(alert.sound, style)
+            val ms = AlertTones.millis(alert.sound, style)
             try {
                 val track =
                     AudioTrack

@@ -6,6 +6,7 @@
   "night": "zomer-nacht",
   "fonts": {
     "display": "pacifico",
+    "number": "baloo",
     "body": "nunito",
     "displayWeight": 800
   },
@@ -33,5 +34,7 @@
     "dx": 0.0,
     "dy": 6.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "steelpan",
+  "iconStyle": {"weight": 1.15}
 }

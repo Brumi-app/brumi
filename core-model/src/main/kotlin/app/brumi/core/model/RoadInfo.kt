@@ -41,6 +41,10 @@ data class RoadClosure(
     val point: GeoPoint,
     /** Until when (epoch ms), when known. */
     val until: Long? = null,
+    /** Since when (epoch ms), when known. */
+    val since: Long? = null,
+    /** How long the stretch is, when known. */
+    val lengthMeters: Int? = null,
 )
 
 /** One gantry of matrix signs on the route, left lane first. */

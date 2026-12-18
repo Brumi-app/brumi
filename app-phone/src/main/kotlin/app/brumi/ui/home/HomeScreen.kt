@@ -60,6 +60,8 @@ import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.ToastParams
 import app.brumi.ui.ChosenLocation
+import app.brumi.ui.components.ClosureDetailsPage
+import app.brumi.ui.components.ClosureInfo
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.SectionTitle
@@ -93,6 +95,8 @@ data class HomeUiState(
     val closures: List<MapMark> = emptyList(),
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
+    /** A closure or roadworks tapped on the map. */
+    val selectedClosure: ClosureInfo? = null,
     /** Own position, for the distance to [selectedPlace]. */
     val position: GeoPoint? = null,
     /** The driver moved the map away from the own position: the recent list makes room. */
@@ -123,6 +127,7 @@ data class HomeActions(
     val onDismissResume: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
     val onPlaceClick: (MapPlace?) -> Unit = {},
+    val onClosureClick: (RoadClosure?) -> Unit = {},
     val onMapRotated: (Boolean) -> Unit = {},
     val onNorthUp: () -> Unit = {},
 )
@@ -149,6 +154,8 @@ fun HomeRoute(
     places: List<MapPlace> = emptyList(),
     closures: List<RoadClosure> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
+    selectedClosure: ClosureInfo? = null,
+    onClosure: (RoadClosure?) -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -186,6 +193,7 @@ fun HomeRoute(
                 places = places,
                 closures = remember(closures) { closures.map { it.toMark() } },
                 selectedPlace = selectedPlace,
+                selectedClosure = selectedClosure,
                 position = position,
                 mapMoved = !follow,
                 mapRotated = rotated,
@@ -211,7 +219,14 @@ fun HomeRoute(
                 },
                 onMapMoved = { follow = false },
                 onMapArea = onMapArea,
-                onPlaceClick = { selectedPlace = it },
+                onPlaceClick = {
+                    onClosure(null)
+                    selectedPlace = it
+                },
+                onClosureClick = {
+                    selectedPlace = null
+                    onClosure(it)
+                },
                 onMapRotated = { rotated = it },
                 onNorthUp = { northUp++ },
                 onQuickPick = { pick ->
@@ -275,6 +290,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             marks = state.places.map { MapMark.Place(it.point, it) } + state.closures,
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
+            onClosureClick = actions.onClosureClick,
             onRotated = actions.onMapRotated,
             northUp = state.northUp,
         )
@@ -393,6 +409,9 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     },
                     onClose = { actions.onPlaceClick(null) },
                 )
+            }
+            SlideIn(state.selectedClosure, Edge.BOTTOM) { info ->
+                ClosureDetailsPage(info, state.position, onClose = { actions.onClosureClick(null) })
             }
         }
     }

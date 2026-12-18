@@ -30,5 +30,7 @@
   "effect": {
     "type": "none"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "scifi",
+  "iconStyle": {"weight": 1.0, "cap": "square", "join": "miter"}
 }

@@ -9,11 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.icons.Glyph
+import app.brumi.core.theme.icons.GlyphPart
 import app.brumi.core.theme.tokens.BadgeShape
 
 /** Draws the theme's glyph for [key] in [tint]. Unknown keys draw nothing (and fail the theme tests). */
@@ -46,24 +49,36 @@ fun ThemedIcon(
     }
 }
 
+private fun GlyphPart.style(widthFactor: Float): Stroke =
+    Stroke(
+        width = strokeWidth * widthFactor,
+        cap = cap,
+        join = join,
+        pathEffect = dash?.let { PathEffect.dashPathEffect(it) },
+    )
+
 /** Draws a glyph filling the current draw area. */
 fun DrawScope.drawGlyph(glyph: Glyph, tint: Color) {
     when (glyph) {
         is Glyph.Vector -> {
             val factor = minOf(size.width, size.height) / glyph.viewport
             scale(factor, factor, pivot = Offset.Zero) {
-                glyph.parts.forEach { part ->
-                    val style =
-                        if (part.stroke) {
-                            Stroke(
-                                width = part.strokeWidth,
-                                cap = part.cap,
-                                join = part.join,
-                            )
-                        } else {
-                            Fill
+                if (glyph.sketch) {
+                    // The second, lighter pass of a pencil, slightly beside the first.
+                    translate(glyph.viewport * 0.03f, glyph.viewport * 0.022f) {
+                        glyph.parts.forEach { part ->
+                            if (part.stroke) {
+                                drawPath(
+                                    part.path,
+                                    tint.copy(alpha = tint.alpha * 0.45f),
+                                    style = part.style(0.7f),
+                                )
+                            }
                         }
-                    drawPath(part.path, tint, style = style)
+                    }
+                }
+                glyph.parts.forEach { part ->
+                    drawPath(part.path, tint, style = if (part.stroke) part.style(1f) else Fill)
                 }
             }
         }

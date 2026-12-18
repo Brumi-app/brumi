@@ -6,6 +6,7 @@
   "night": "tattoo-nacht",
   "fonts": {
     "display": "sancreek",
+    "number": "oswald",
     "body": "oswald",
     "displayWeight": 800
   },
@@ -31,5 +32,7 @@
   "effect": {
     "type": "none"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "guitar",
+  "iconStyle": {"weight": 1.45}
 }

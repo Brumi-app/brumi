@@ -60,6 +60,7 @@ import app.brumi.core.model.PinKind
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.ResolvedTheme
 import app.brumi.core.theme.components.ChangeFromTop
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.ReportBadge
@@ -466,7 +467,16 @@ private fun DefaultInstructionBanner(p: InstructionParams, modifier: Modifier) {
         ) {
             ThemedIcon(i.maneuver.iconKey, t.colors.onAccent, size = 44.dp)
             Column(Modifier.weight(1f)) {
-                Text(Format.distance(i.distanceMeters), style = t.typography.display, color = t.colors.onAccent)
+                // A number read at a glance: in the theme's number font, at the size of the title.
+                Text(
+                    Format.distance(i.distanceMeters),
+                    style =
+                        t.typography.number.copy(
+                            fontSize = t.typography.display.fontSize,
+                            lineHeight = t.typography.display.lineHeight,
+                        ),
+                    color = t.colors.onAccent,
+                )
                 Text(
                     t.typography.transform(Format.roadLine(i)),
                     style = t.typography.title.copy(fontSize = 18.sp),
@@ -845,19 +855,32 @@ internal fun EtaTexts(p: TripPanelParams, modifier: Modifier, uppercase: Boolean
 
 /** Column of square map buttons: report, stop on the way, parking and charging near the end, sound, re-centre, menu. */
 @Composable
-private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
+private fun DefaultMapControls(
+    p: MapControlsParams,
+    modifier: Modifier,
+) = MapButtons(p, modifier, withPanelActions = true)
+
+/**
+ * The map buttons. Without [withPanelActions] only those the trip panel does not have: themes whose trip panel
+ * carries report and menu (night, steampunk, neon) still get sound, re-centring and the stop, parking and
+ * charging buttons.
+ */
+@Composable
+internal fun MapButtons(p: MapControlsParams, modifier: Modifier, withPanelActions: Boolean) {
     val t = BrumiTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        t.slots.actionButton(
-            ActionButtonParams(
-                null,
-                "report",
-                p.onReport,
-                contentDescription = "Melding maken",
-                iconTint = t.colors.reportIcon,
-            ),
-            Modifier,
-        )
+        if (withPanelActions) {
+            t.slots.actionButton(
+                ActionButtonParams(
+                    null,
+                    "report",
+                    p.onReport,
+                    contentDescription = "Melding maken",
+                    iconTint = t.colors.reportIcon,
+                ),
+                Modifier,
+            )
+        }
         p.onAddStop?.let {
             t.slots.actionButton(
                 ActionButtonParams(null, "pin_add", it, contentDescription = "Tussenstop toevoegen"),
@@ -898,7 +921,9 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
             ),
             Modifier,
         )
-        t.slots.actionButton(ActionButtonParams(null, "menu", p.onMenu, contentDescription = "Menu"), Modifier)
+        if (withPanelActions) {
+            t.slots.actionButton(ActionButtonParams(null, "menu", p.onMenu, contentDescription = "Menu"), Modifier)
+        }
     }
 }
 
@@ -1283,20 +1308,25 @@ internal fun DrawScope.drawArrow(color: Color, u: Float) {
     drawPath(arrow, color)
 }
 
+/**
+ * Fill and ink of a map marker for [type]: a closure in the danger colour, roadworks orange (the colour of busy
+ * traffic), a jam in the jam colour, everything else in the hazard colour. Every marker style uses these, so the
+ * kind is clear at a glance in every theme.
+ */
+internal fun markerColors(t: ResolvedTheme, type: ReportType): Pair<Color, Color> =
+    when (type) {
+        ReportType.ROAD_CLOSED -> t.colors.danger to t.colors.onDanger
+        ReportType.ROADWORK -> t.map.busy to t.map.land
+        ReportType.TRAFFIC_JAM -> t.map.jam to t.map.land
+        else -> t.map.hazard to t.map.land
+    }
+
 /** Disc in the hazard colour with the report icon, on the road. */
 @Composable
 private fun DefaultMapMarker(p: MapMarkerParams, modifier: Modifier) {
     val t = BrumiTheme.current
     val map = t.map
-    // Its kind at a glance: a closure in the danger colour, roadworks orange (the colour of busy
-    // traffic), a jam in the jam colour.
-    val (fill, ink) =
-        when (p.hazard.type) {
-            ReportType.ROAD_CLOSED -> t.colors.danger to t.colors.onDanger
-            ReportType.ROADWORK -> map.busy to map.land
-            ReportType.TRAFFIC_JAM -> map.jam to map.land
-            else -> map.hazard to map.land
-        }
+    val (fill, ink) = markerColors(t, p.hazard.type)
     Box(modifier.size(30.dp).semantics { contentDescription = p.hazard.label }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(30.dp)) {
             val r = size.minDimension / 2

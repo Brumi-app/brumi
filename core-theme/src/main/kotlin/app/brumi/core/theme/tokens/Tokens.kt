@@ -85,6 +85,8 @@ data class MapPalette(
     val hazard: Color = jam,
     val blockOutline: Color = block,
     val roadEdge: Color = minorRoad,
+    /** The outline of the route, so it stands out from the road under it. */
+    val routeCasing: Color = roadEdge,
     /** Decoration colours of the map style: gears, windows, houses, rain. */
     val decor: Color = tree,
     val decorAlt: Color = label,

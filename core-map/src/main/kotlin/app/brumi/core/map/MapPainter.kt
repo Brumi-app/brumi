@@ -324,6 +324,8 @@ internal class MapPainter(
             when (decor) {
                 MapDecor.Classic -> {
                     extras["routeGlow"]?.let { drawPath(path, it.copy(alpha = 0.18f), style = stroke(22f)) }
+                    // An outline only where the theme gives the route its own: else it would hide in the road.
+                    if (m.routeCasing != m.roadEdge) drawPath(path, m.routeCasing, style = stroke(14f))
                     drawPath(path, m.route, style = stroke(10f))
                 }
                 MapDecor.Pixel ->

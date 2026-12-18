@@ -36,5 +36,7 @@
     "type": "scanlines",
     "color": "#2E3A5E95",
     "size": 6
-  }
+  },
+  "sound": "guitar",
+  "iconStyle": {"weight": 1.1, "dash": [2.6, 1.2]}
 }

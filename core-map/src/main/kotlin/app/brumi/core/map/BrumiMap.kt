@@ -36,6 +36,7 @@ import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
@@ -114,6 +115,8 @@ fun ThemedMap(
     onVisibleArea: ((MapArea) -> Unit)? = null,
     /** A tap on a charging location or fuel station; null: not tappable. */
     onPlaceClick: ((MapPlace) -> Unit)? = null,
+    /** A tap on a closure or roadworks in the area (its icon on the map); null: not tappable. */
+    onClosureClick: ((RoadClosure) -> Unit)? = null,
     /** Called when the map gets turned away from north, or back. */
     onRotated: ((Boolean) -> Unit)? = null,
     /** Raise to turn the map back to north. */
@@ -151,6 +154,7 @@ fun ThemedMap(
             marks,
             onVisibleArea,
             onPlaceClick,
+            onClosureClick,
             onRotated,
             northUp,
         )
@@ -194,6 +198,7 @@ private fun BrumiMap(
     marks: List<MapMark>,
     onVisibleArea: ((MapArea) -> Unit)?,
     onPlaceClick: ((MapPlace) -> Unit)?,
+    onClosureClick: ((RoadClosure) -> Unit)?,
     onRotated: ((Boolean) -> Unit)?,
     northUp: Int,
 ) {
@@ -217,6 +222,7 @@ private fun BrumiMap(
     val onMoved by rememberUpdatedState(onUserMovedMap)
     val onLong by rememberUpdatedState(onLongPress)
     val onPlace by rememberUpdatedState(onPlaceClick)
+    val onClosure by rememberUpdatedState(onClosureClick)
     val currentMarks by rememberUpdatedState(marks)
     val onRotate by rememberUpdatedState(onRotated)
     val rotated = remember { BooleanArray(1) }
@@ -291,8 +297,15 @@ private fun BrumiMap(
                 }
             }
             m.addOnMapClickListener { latLng ->
+                val density = context.resources.displayMetrics.density
+                // A closure's icon first: it is drawn on top of the places.
+                val closure = onClosure?.let { closureAt(m, latLng, currentMarks, density) }
+                if (closure != null) {
+                    onClosure?.invoke(closure)
+                    return@addOnMapClickListener true
+                }
                 val handler = onPlace ?: return@addOnMapClickListener false
-                val hit = placeAt(m, latLng, currentMarks, context.resources.displayMetrics.density)
+                val hit = placeAt(m, latLng, currentMarks, density)
                 hit?.let(handler)
                 hit != null
             }
@@ -559,6 +572,23 @@ private fun placeAt(m: MapLibreMap, at: LatLng, marks: List<MapMark>, density: F
         .minByOrNull { (_, p) -> (p.x - tap.x) * (p.x - tap.x) + (p.y - tap.y) * (p.y - tap.y) }
         ?.first
         ?.place
+}
+
+/** The closure or roadworks whose icon is under the tap, when the map shows them. */
+private fun closureAt(m: MapLibreMap, at: LatLng, marks: List<MapMark>, density: Float): RoadClosure? {
+    if (m.cameraPosition.zoom < AMBIENT_ZOOM) return null
+    val tap = m.projection.toScreenLocation(at)
+    val reach = DISC_REACH_DP * density
+    return marks
+        .filterIsInstance<MapMark.Report>()
+        .mapNotNull { mark ->
+            mark.closure?.let {
+                it to
+                    m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
+            }
+        }.filter { (_, p) -> kotlin.math.abs(p.x - tap.x) <= reach && kotlin.math.abs(p.y - tap.y) <= reach }
+        .minByOrNull { (_, p) -> (p.x - tap.x) * (p.x - tap.x) + (p.y - tap.y) * (p.y - tap.y) }
+        ?.first
 }
 
 /** Degrees from north before the map counts as turned. */
