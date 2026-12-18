@@ -1,18 +1,23 @@
 package app.brumi.core.data.network
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 /** Server addresses, set per build (see app-phone/build.gradle.kts). */
 data class ServiceEndpoints(
@@ -66,16 +71,16 @@ class JsonHttp(
             headers,
         )
 
-    private suspend fun call(request: Request, headers: Map<String, String> = emptyMap()): JsonElement =
-        withContext(Dispatchers.IO) {
-            val response =
-                try {
-                    val builder = request.newBuilder().header("User-Agent", USER_AGENT)
-                    headers.forEach { (k, v) -> builder.header(k, v) }
-                    client.newCall(builder.build()).execute()
-                } catch (e: IOException) {
-                    throw ServiceException("Geen verbinding met de server", e)
-                }
+    private suspend fun call(request: Request, headers: Map<String, String> = emptyMap()): JsonElement {
+        val builder = request.newBuilder().header("User-Agent", USER_AGENT)
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        val response =
+            try {
+                client.newCall(builder.build()).await()
+            } catch (e: IOException) {
+                throw ServiceException("Geen verbinding met de server", e)
+            }
+        return withContext(Dispatchers.IO) {
             response.use {
                 val text = it.body.string()
                 if (!it.isSuccessful) {
@@ -99,6 +104,7 @@ class JsonHttp(
                 }
             }
         }
+    }
 
     companion object {
         const val USER_AGENT = "Brumi/0.1 (Android navigation app)"
@@ -112,3 +118,23 @@ class JsonHttp(
                 .build()
     }
 }
+
+/**
+ * Runs the call without blocking a thread, and cancels it when the coroutine is cancelled: a search replaced by the
+ * next letter typed, or a screen that closes, no longer waits for or downloads an answer nobody reads.
+ */
+internal suspend fun Call.await(): Response =
+    suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(
+            object : Callback {
+                override fun onResponse(call: Call, response: Response) {
+                    cont.resume(response) { _, value, _ -> value.close() }
+                }
+
+                override fun onFailure(call: Call, e: IOException) {
+                    cont.resumeWithException(e)
+                }
+            },
+        )
+    }

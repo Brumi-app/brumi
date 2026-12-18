@@ -566,5 +566,31 @@ class CarArrivalScreen(
             ).build()
 }
 
+/** A question with two answers, for cars without alerts (Car API below 5); either answer closes it. */
+class CarQuestionScreen(
+    carContext: CarContext,
+    bridge: CarBridge,
+    map: CarMapRenderer,
+    private val question: String,
+    private val yes: Pair<String, () -> Unit>,
+    private val no: Pair<String, () -> Unit>,
+) : BrumiCarScreen(carContext, bridge, map) {
+    override fun onGetTemplate(): Template =
+        MessageTemplate
+            .Builder(question)
+            .setHeaderAction(Action.BACK)
+            .addAction(
+                action(yes.first) {
+                    yes.second()
+                    screenManager.pop()
+                },
+            ).addAction(
+                action(no.first) {
+                    no.second()
+                    screenManager.pop()
+                },
+            ).build()
+}
+
 /** Waits for the shared trip to have a route before showing it (start from the car or the phone). */
 internal suspend fun CarBridge.awaitTrip() = trip.first { it != null }

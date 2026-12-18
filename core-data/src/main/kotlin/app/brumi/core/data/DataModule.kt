@@ -2,8 +2,10 @@ package app.brumi.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import app.brumi.core.data.history.BrumiDatabase
@@ -36,6 +38,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
 @Module
@@ -46,7 +49,11 @@ object DataModule {
     fun settingsStore(
         @ApplicationContext context: Context,
     ): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile("settings") })
+        PreferenceDataStoreFactory.create(
+            // A damaged settings file starts over with the defaults, instead of failing at every start.
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            produceFile = { context.preferencesDataStoreFile("settings") },
+        )
 
     @Provides
     @Singleton
@@ -55,9 +62,14 @@ object DataModule {
     ): BrumiDatabase =
         Room.databaseBuilder(context, BrumiDatabase::class.java, "brumi.db").build()
 
+    /** One client for every request: one pool of connections and threads for the whole app. */
     @Provides
     @Singleton
-    fun jsonHttp(): JsonHttp = JsonHttp()
+    fun httpClient(): OkHttpClient = JsonHttp.defaultClient()
+
+    @Provides
+    @Singleton
+    fun jsonHttp(client: OkHttpClient): JsonHttp = JsonHttp(client)
 
     @Provides
     @Singleton
@@ -102,7 +114,12 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun linkResolver(search: PlaceSearch): LinkResolver = LinkResolver(search)
+    fun linkResolver(
+        search: PlaceSearch,
+        client: OkHttpClient,
+    ): LinkResolver =
+        // Follows a short link one step at a time, on the shared connections.
+        LinkResolver(search, client.newBuilder().followRedirects(false).build())
 
     @Provides
     fun recentDestinationDao(db: BrumiDatabase): RecentDestinationDao = db.recentDestinations()

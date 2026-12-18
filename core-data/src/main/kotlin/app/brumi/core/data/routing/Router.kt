@@ -252,15 +252,14 @@ class ValhallaRouter(
                 "exclude_polygons",
                 buildJsonArray {
                     options.avoid.forEach { p ->
-                        val dLat = AVOID_HALF_METERS / 111_195.0
-                        val dLon = dLat / kotlin.math.cos(Math.toRadians(p.lat))
                         add(
                             buildJsonArray {
                                 listOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1, -1 to -1).forEach { (x, y) ->
+                                    val corner = p.offset(y * AVOID_HALF_METERS, x * AVOID_HALF_METERS)
                                     add(
                                         buildJsonArray {
-                                            add(JsonPrimitive(p.lon + x * dLon))
-                                            add(JsonPrimitive(p.lat + y * dLat))
+                                            add(JsonPrimitive(corner.lon))
+                                            add(JsonPrimitive(corner.lat))
                                         },
                                     )
                                 }
@@ -360,12 +359,15 @@ class ValhallaRouter(
                     if (staysOnRoad && last != null) {
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
+                                streetNames = last.streetNames.ifEmpty { m.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )
                     } else if (type in MERGE_TYPES && last?.entersMotorway == true) {
+                        // The road you are on after the on-ramp is the motorway, not the (nameless) ramp.
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
+                                streetNames = m.streetNames.ifEmpty { last.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )
@@ -376,6 +378,9 @@ class ValhallaRouter(
                             last.copy(
                                 road = last.road.ifBlank { m.road },
                                 towards = last.towards ?: m.towards,
+                                exitShapeIndex = m.shapeIndex,
+                                // After the roundabout you are on the road it leads to, not on the roundabout.
+                                streetNames = m.streetNames.ifEmpty { last.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )

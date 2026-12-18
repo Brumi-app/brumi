@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +53,7 @@ import app.brumi.core.model.toMark
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.SlideIn
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -370,7 +370,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         null,
                         "traffic",
                         actions.onToggleTraffic,
-                        contentDescription = "Verkeer tonen",
+                        contentDescription =
+                            if (state.showTraffic) "Verkeer aan, tik om te verbergen" else "Verkeer tonen",
                         selected = state.showTraffic,
                     ),
                     Modifier,
@@ -380,7 +381,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         null,
                         "satellite",
                         actions.onToggleSatellite,
-                        contentDescription = "Satellietweergave",
+                        contentDescription =
+                            if (state.satellite) "Satellietweergave: aan" else "Satellietweergave: uit",
                         selected = state.satellite,
                     ),
                     Modifier,
@@ -525,7 +527,7 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
         )
         return
     }
-    // Compact: only the last destination, with a button to the rest. The map keeps as much room as possible.
+    // Compact: the last two destinations, one tap to drive, and a button to the rest. The map keeps its room.
     Column(
         Modifier.fillMaxWidth().themedSurface().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -551,6 +553,15 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
                     contentDescription = "Alle recente bestemmingen",
                 ),
                 Modifier.fillMaxHeight(),
+            )
+        }
+        recent.getOrNull(1)?.let { second ->
+            ListRow(
+                title = second.name,
+                subtitle = "${second.address} · ${visitedLabel(second.visitedAtEpochMillis)}",
+                trailing = Format.distance(second.distanceMeters),
+                iconKey = "clock",
+                onClick = { actions.onRecent(second) },
             )
         }
     }

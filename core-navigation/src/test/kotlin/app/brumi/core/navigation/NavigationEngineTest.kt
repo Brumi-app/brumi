@@ -53,6 +53,45 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `on a roundabout its exit instruction stays until the exit is taken`() {
+        // Straight north in 100 m steps: the roundabout is entered at point 2 and left at point 4.
+        val points = (0..6).map { GeoPoint(52.0 + it * 100 / 111_195.0, 5.0) }
+        val round =
+            Route(
+                points = points,
+                maneuvers =
+                    listOf(
+                        RouteManeuver(Maneuver.STRAIGHT, 0, "Dorpsstraat", lengthMeters = 200.0),
+                        RouteManeuver(
+                            Maneuver.ROUNDABOUT,
+                            2,
+                            "N381",
+                            roundaboutExit = 2,
+                            exitShapeIndex = 4,
+                            lengthMeters = 400.0,
+                        ),
+                        RouteManeuver(Maneuver.ARRIVE, 6, ""),
+                    ),
+                lengthMeters = 600.0,
+                durationSeconds = 60.0,
+                destination = Place("Werk", "", points.last()),
+            )
+        val e = NavigationEngine(round, now = { LocalTime.of(8, 30) })
+
+        fun at(meters: Int) = e.update(LocationFix(GeoPoint(52.0 + meters / 111_195.0, 5.0), 8.0)).state.instruction
+
+        assertEquals(Maneuver.ROUNDABOUT, at(150).maneuver)
+        // Past the entry, driving round: still "neem de 2e afslag", counting down to the exit.
+        val round250 = at(250)
+        assertEquals(Maneuver.ROUNDABOUT, round250.maneuver)
+        assertEquals(2, round250.roundaboutExit)
+        assertEquals(150, round250.distanceMeters)
+        assertEquals(Maneuver.ROUNDABOUT, at(390).maneuver)
+        // Off the roundabout the next instruction comes.
+        assertEquals(Maneuver.ARRIVE, at(450).maneuver)
+    }
+
+    @Test
     fun `halfway along the first leg the distance and progress update`() {
         val u = engine.update(LocationFix(GeoPoint((start.lat + corner.lat) / 2 + 0.00001, 5.00005), 13.9))
         assertEquals(500, u.state.instruction.distanceMeters)

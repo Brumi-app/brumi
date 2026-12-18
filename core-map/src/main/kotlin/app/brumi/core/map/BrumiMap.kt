@@ -117,6 +117,8 @@ fun ThemedMap(
     onPlaceClick: ((MapPlace) -> Unit)? = null,
     /** A tap on a closure or roadworks in the area (its icon on the map); null: not tappable. */
     onClosureClick: ((RoadClosure) -> Unit)? = null,
+    /** A tap on one of the [alternatives] (its index); null: not tappable. */
+    onAlternativeClick: ((Int) -> Unit)? = null,
     /** Called when the map gets turned away from north, or back. */
     onRotated: ((Boolean) -> Unit)? = null,
     /** Raise to turn the map back to north. */
@@ -155,6 +157,7 @@ fun ThemedMap(
             onVisibleArea,
             onPlaceClick,
             onClosureClick,
+            onAlternativeClick,
             onRotated,
             northUp,
         )
@@ -199,6 +202,7 @@ private fun BrumiMap(
     onVisibleArea: ((MapArea) -> Unit)?,
     onPlaceClick: ((MapPlace) -> Unit)?,
     onClosureClick: ((RoadClosure) -> Unit)?,
+    onAlternativeClick: ((Int) -> Unit)?,
     onRotated: ((Boolean) -> Unit)?,
     northUp: Int,
 ) {
@@ -223,6 +227,8 @@ private fun BrumiMap(
     val onLong by rememberUpdatedState(onLongPress)
     val onPlace by rememberUpdatedState(onPlaceClick)
     val onClosure by rememberUpdatedState(onClosureClick)
+    val onAlternative by rememberUpdatedState(onAlternativeClick)
+    val currentAlternatives by rememberUpdatedState(alternatives)
     val currentMarks by rememberUpdatedState(marks)
     val onRotate by rememberUpdatedState(onRotated)
     val rotated = remember { BooleanArray(1) }
@@ -304,10 +310,16 @@ private fun BrumiMap(
                     onClosure?.invoke(closure)
                     return@addOnMapClickListener true
                 }
-                val handler = onPlace ?: return@addOnMapClickListener false
-                val hit = placeAt(m, latLng, currentMarks, density)
-                hit?.let(handler)
-                hit != null
+                val handler = onPlace
+                val hit = handler?.let { placeAt(m, latLng, currentMarks, density) }
+                if (hit != null) {
+                    handler(hit)
+                    return@addOnMapClickListener true
+                }
+                // Another route to choose: a tap on its line picks it.
+                val other = onAlternative?.let { alternativeAt(m, latLng, currentAlternatives, density) }
+                other?.let { onAlternative?.invoke(it) }
+                other != null
             }
             m.addOnMapLongClickListener { latLng ->
                 val handler = onLong ?: return@addOnMapLongClickListener false
@@ -340,10 +352,11 @@ private fun BrumiMap(
             traffic ?: MapStyle.linesGeoJson(emptyList()),
         )
     }
-    LaunchedEffect(style, marks) {
-        style?.getSourceAs<GeoJsonSource>(MapStyle.STRETCH_SOURCE)?.setGeoJson(
-            MapStyle.stretchesGeoJson(marks.filterIsInstance<MapMark.Stretch>().map { it.points }),
-        )
+    // The marks change with every position (limits, pins); the stretches in them hardly ever. Only a real change
+    // sends the map a new line source.
+    val stretches = marks.filterIsInstance<MapMark.Stretch>().map { it.points }
+    LaunchedEffect(style, stretches) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.STRETCH_SOURCE)?.setGeoJson(MapStyle.stretchesGeoJson(stretches))
     }
     LaunchedEffect(style, alternatives) {
         style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))
@@ -591,6 +604,36 @@ private fun closureAt(m: MapLibreMap, at: LatLng, marks: List<MapMark>, density:
         ?.first
 }
 
+/** The index of the alternative route whose line passes within reach of the tap, the nearest one. */
+private fun alternativeAt(m: MapLibreMap, at: LatLng, lines: List<List<GeoPoint>>, density: Float): Int? {
+    val tap = m.projection.toScreenLocation(at)
+    val reach = LINE_REACH_DP * density
+    return lines
+        .mapIndexedNotNull { i, line ->
+            val screen = line.map { m.projection.toScreenLocation(LatLng(it.lat, it.lon)) }
+            val d =
+                screen
+                    .zipWithNext { a, b -> segmentDistance(tap.x, tap.y, a.x, a.y, b.x, b.y) }
+                    .minOrNull() ?: return@mapIndexedNotNull null
+            (i to d).takeIf { d <= reach }
+        }.minByOrNull { it.second }
+        ?.first
+}
+
+/** Distance in pixels from point (px, py) to the segment a–b. */
+private fun segmentDistance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+    val dx = bx - ax
+    val dy = by - ay
+    val len = dx * dx + dy * dy
+    val t = if (len == 0f) 0f else (((px - ax) * dx + (py - ay) * dy) / len).coerceIn(0f, 1f)
+    val x = ax + t * dx - px
+    val y = ay + t * dy - py
+    return kotlin.math.sqrt(x * x + y * y)
+}
+
+/** How far from a route line a tap still picks it. */
+private const val LINE_REACH_DP = 18f
+
 /** Degrees from north before the map counts as turned. */
 private const val NORTH_MARGIN = 1.0
 private const val NORTH_MILLIS = 400
@@ -721,7 +764,7 @@ fun overviewCamera(points: List<GeoPoint>): MapCamera {
             300.0,
         )
     // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
-    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val metersPerDpAt15 = metersPerDpAt15(center.lat)
     val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }
@@ -742,9 +785,12 @@ fun overviewCamera(
     val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
     val northSouth = GeoPoint(minLat, center.lon).distanceTo(GeoPoint(maxLat, center.lon))
     val eastWest = GeoPoint(center.lat, minLon).distanceTo(GeoPoint(center.lat, maxLon))
-    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val metersPerDpAt15 = metersPerDpAt15(center.lat)
     // 80 % of the area, so the route does not touch the cards.
     val needed = maxOf(northSouth / (heightDp * 0.8), eastWest / (widthDp * 0.8), 300.0 / widthDp) / metersPerDpAt15
     val zoom = 15 - ln(needed) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }
+
+/** Metres per dp at zoom 15 (512 px tiles) at latitude [lat]: about 1.5 m at our latitudes. */
+private fun metersPerDpAt15(lat: Double): Double = 78_271.5 * cos(Math.toRadians(lat)) / 32_768.0

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import app.brumi.core.navigation.NavigationUiState
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.SlideIn
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.NavigationHudActions
 import app.brumi.core.theme.slots.NavigationHudParams

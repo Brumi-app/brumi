@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,7 @@ import app.brumi.core.theme.components.ChangeFromTop
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 
@@ -67,7 +70,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
         ) {
             Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RpgBanner(p, prominentThen = true)
-                QuestCard(p, Modifier.fillMaxWidth())
+                QuestOrReroute(p, Modifier.fillMaxWidth())
                 p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
                 p.debugContent?.invoke()
                 Spacer(Modifier.weight(1f))
@@ -92,12 +95,18 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             RpgBanner(p, prominentThen = false)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
-                    p.debugContent?.invoke()
+            if (p.reroute != null) {
+                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
+                p.debugContent?.invoke()
+                QuestOrReroute(p, Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
+                        p.debugContent?.invoke()
+                    }
+                    QuestCard(p, Modifier.width(196.dp))
                 }
-                QuestCard(p, Modifier.width(196.dp))
             }
             p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
         }
@@ -115,6 +124,21 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
             }
             DialogBox(p, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** The trip card with the arrival time, or in its place a faster route on offer. */
+@Composable
+private fun QuestOrReroute(p: NavigationHudParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val offer = p.reroute
+    if (offer != null) {
+        t.slots.rerouteAdvice(
+            RerouteAdviceParams(offer, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+            modifier,
+        )
+    } else {
+        QuestCard(p, modifier)
     }
 }
 
@@ -136,12 +160,6 @@ private fun RpgBanner(p: NavigationHudParams, prominentThen: Boolean) {
 private fun RpgBottomLeft(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        p.reroute?.let {
-            t.slots.rerouteAdvice(
-                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
-                Modifier.widthIn(max = 260.dp),
-            )
-        }
         if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
         if (p.instructionCollapsed) {
             t.slots.compactInstruction(CompactInstructionParams(p.instruction, p.actions.onToggleInstruction), Modifier)
@@ -232,8 +250,26 @@ private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
             "Menu" to a.onMenu,
             t.spec.word("stop", "Stop") to a.onStop,
         )
+    // Folded to one line, so the map stays free; while the reroute card asks, the menu steps aside.
+    if (p.reroute != null) return
+    var open by remember { mutableStateOf(false) }
+    if (!open) {
+        Text(
+            "► " + t.spec.word("commands", "Acties").uppercase(),
+            style = t.typography.title.copy(fontSize = 15.sp),
+            color = t.colors.onPanel,
+            maxLines = 1,
+            modifier =
+                modifier
+                    .themedSurface()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { open = true }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+        )
+        return
+    }
     Column(modifier.themedSurface().padding(6.dp)) {
-        items.forEachIndexed { index, (label, action) ->
+        (items + ("Sluiten" to {})).forEachIndexed { index, (label, action) ->
             Text(
                 (if (index == 0) "► " else "   ") + label.uppercase(),
                 style = t.typography.title.copy(fontSize = 15.sp),
@@ -242,8 +278,10 @@ private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
                 modifier =
                     Modifier
                         .heightIn(min = 40.dp)
-                        .clickable(role = Role.Button, onClick = action)
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .clickable(role = Role.Button) {
+                            open = false
+                            action()
+                        }.padding(horizontal = 10.dp, vertical = 9.dp),
             )
         }
     }

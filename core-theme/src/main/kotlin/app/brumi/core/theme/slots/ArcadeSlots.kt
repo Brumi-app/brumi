@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 
@@ -91,14 +91,15 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
                     Modifier.widthIn(max = 360.dp),
                 )
             }
-            p.reroute?.let {
-                t.slots.rerouteAdvice(
-                    RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
-                    Modifier.widthIn(max = 360.dp),
-                )
-            }
             if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
             p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
+        }
+        // A faster route on offer: in the middle of the screen, so road name and lanes keep their place.
+        p.reroute?.let {
+            t.slots.rerouteAdvice(
+                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                Modifier.align(Alignment.Center).padding(horizontal = 16.dp).widthIn(max = 360.dp),
+            )
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             MiniMap(Modifier.size(112.dp))

@@ -38,11 +38,26 @@ interface RecentDestinationDao {
         address: String,
     )
 
-    /** One entry per destination: a new visit replaces the older one. */
+    /** Removes all but the [keep] most recent visits. */
+    @Query(
+        "DELETE FROM recent_destination WHERE id NOT IN " +
+            "(SELECT id FROM recent_destination ORDER BY visitedAtEpochMillis DESC LIMIT :keep)",
+    )
+    suspend fun keepRecent(keep: Int)
+
+    /**
+     * One entry per destination: a new visit replaces the older one. Only the last [KEEP_RECENT] are kept: the history
+     * screen never shows more, and older trips have no business staying on the phone.
+     */
     @Transaction
     suspend fun upsertVisit(destination: RecentDestination) {
         deleteSame(destination.name, destination.address)
         insert(destination)
+        keepRecent(KEEP_RECENT)
+    }
+
+    companion object {
+        const val KEEP_RECENT = 200
     }
 
     @Query("DELETE FROM recent_destination")

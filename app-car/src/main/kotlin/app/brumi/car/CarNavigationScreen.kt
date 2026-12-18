@@ -55,6 +55,9 @@ class CarNavigationScreen(
                     endTrip()
                     return@collect
                 }
+                // Arrived: the arrival screen is up once. Traffic and settings still update the trip until the
+                // driver taps Klaar; each of those would push another screen on top, until the host gives up.
+                if (finished) return@collect
                 trip = t
                 if (t.arrived) {
                     finished = true
@@ -133,21 +136,48 @@ class CarNavigationScreen(
                     secondary = toast.secondaryLabel?.let { it to bridge::toastSecondary },
                     seconds = if (toast.secondaryLabel != null) 10 else 6,
                 )
+            } else if (toast.undoLabel != null && toast.secondaryLabel != null) {
+                // A question ("Flitser nog aanwezig?") on a car without alerts: a screen with both answers.
+                screenManager.push(
+                    CarQuestionScreen(
+                        carContext,
+                        bridge,
+                        map,
+                        toast.text,
+                        toast.undoLabel!! to bridge::toastPrimary,
+                        toast.secondaryLabel!! to bridge::toastSecondary,
+                    ),
+                )
             } else {
                 CarToast.makeText(carContext, toast.text, CarToast.LENGTH_LONG).show()
             }
             bridge.toastShown()
         }
         val offer = t.reroute
-        if (offer != null && offer != shownReroute && alertsSupported()) {
+        if (offer != null && offer != shownReroute) {
             shownReroute = offer
-            alert(
-                id = ALERT_REROUTE,
-                title = "${offer.reason} · ${offer.savedMinutes} min sneller via ${offer.viaRoad}",
-                primary = "Kies route" to bridge::acceptReroute,
-                secondary = "Blijven" to bridge::dismissReroute,
-                seconds = 20,
-            )
+            val title = "${offer.reason} · ${offer.savedMinutes} min sneller via ${offer.viaRoad}"
+            if (alertsSupported()) {
+                alert(
+                    id = ALERT_REROUTE,
+                    title = title,
+                    primary = "Kies route" to bridge::acceptReroute,
+                    secondary = "Blijven" to bridge::dismissReroute,
+                    seconds = 20,
+                )
+            } else {
+                // Older cars have no alerts: the advice as its own screen, so it is still offered.
+                screenManager.push(
+                    CarQuestionScreen(
+                        carContext,
+                        bridge,
+                        map,
+                        title,
+                        "Kies route" to bridge::acceptReroute,
+                        "Blijven" to bridge::dismissReroute,
+                    ),
+                )
+            }
         }
         if (offer == null) shownReroute = null
     }
@@ -192,7 +222,7 @@ class CarNavigationScreen(
                         .setAddress(t.route.destination.detail)
                         .build(),
                     estimate,
-                ).apply { if (s.instruction.road.isNotBlank()) setCurrentRoad(s.instruction.road) }
+                ).apply { s.currentRoad?.takeIf { it.isNotBlank() }?.let(::setCurrentRoad) }
                 .build()
         runCatching { navigation.updateTrip(cluster) }
     }

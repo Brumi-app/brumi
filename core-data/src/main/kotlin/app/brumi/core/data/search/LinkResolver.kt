@@ -2,6 +2,7 @@ package app.brumi.core.data.search
 
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.data.network.await
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.LinkTarget
 import app.brumi.core.model.Place
@@ -66,7 +67,7 @@ class LinkResolver(
                         .build()
                 val location =
                     try {
-                        client.newCall(request).execute().use { it.header("Location") }
+                        client.newCall(request).await().use { it.header("Location") }
                     } catch (_: IOException) {
                         return@withContext null
                     } ?: return@withContext current

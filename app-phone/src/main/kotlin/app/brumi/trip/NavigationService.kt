@@ -28,6 +28,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,7 +103,9 @@ class NavigationService : Service() {
 
     private val icons = mutableMapOf<String, Bitmap?>()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var updates: Job? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + keepGoing("de melding"))
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -132,11 +135,14 @@ class NavigationService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        scope.launch {
-            trip.notice.filterNotNull().collect { n ->
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(n))
+        // Android may deliver the start more than once: one collector is enough.
+        updates?.cancel()
+        updates =
+            scope.launch {
+                trip.notice.filterNotNull().collect { n ->
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(n))
+                }
             }
-        }
         return START_NOT_STICKY
     }
 

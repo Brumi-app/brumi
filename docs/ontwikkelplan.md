@@ -84,7 +84,7 @@ De telefoon en Android Auto praten met dezelfde kern; alleen de schermlaag versc
 - `:core-theme`: thema-engine, tokens, slots, themacatalogus (zie hieronder).
 - `:core-map`: MapLibre-wrapper, kaartstijlen per thema, lagen voor route, meldingen, voertuig en decoraties.
 - `:core-navigation`: Ferrostar-integratie, routestatus, instructies, rijstroken, stem.
-- `:data-routing`, `:data-search`, `:data-traffic`, `:data-reports`, `:data-speed`: repositories per bron.
+- Repositories per bron (routing, zoeken, verkeer, meldingen, snelheden) staan in `:core-data`, elk in een eigen package. (De lege modules `:data-*` uit de eerste opzet zijn op 2026-12-18 verwijderd.)
 - `:backend`: aparte repository of map met server, importjobs en deployscripts.
 
 ### Thema-engine: ontworpen voor vergaande aanpassingen
@@ -444,7 +444,7 @@ Als de app met de klassieke thema's stabiel in Google Play staat, komen de overi
 
 1. *Alleen tokens, kaartstijl en iconen:* E-ink, Film noir, Golden hour, Denim, Bauhaus, Brutalisme, Art deco, Art nouveau, Kalligrafie, Solarpunk, Winterwonderland, Lente, Zomer, Herfst.
 2. *Textuur en eigen vormen:* Krijtbord, Stoepkrijt, Potloodschets, Borduurgaren, Origami, Klei, Scrapbook, Tattoo, Graffiti, Memphis, Snoep, Schatkaart, Marsrover.
-3. *Eigen slots (andere tooltips, panelen, borden):* Cyberpunk (schuine hoeken, tooltips in de kleur van de melding), Stripboek, Neonbuizen, Steampunk, Pinball, Modelspoorbaan, Bouwsteentjes, Bordspel.
+3. *Eigen slots (andere tooltips, panelen, borden):* Cyberpunk (schuine hoeken, tooltips in de kleur van de melding), Stripboek, Steampunk, Pinball, Modelspoorbaan, Bouwsteentjes, Bordspel.
 4. *Eigen voertuig, decoraties en animaties:* Retro arcade, Pixel-RPG, Kerst (arreslee, decoraties), Oud en nieuw (vuurpijl, vuurwerk), Halloween (pompoen, spookjes en vleermuizen).
 
 **Werkwijze per thema**
@@ -858,3 +858,52 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Leesbaarheid: in alle thema's minstens 4,5:1 voor instructietekst, de "daarna"-regel, de stopknop en grijze tekst (de test eist dat nu). Waar de route op de weg wegviel krijgt hij een eigen rand (`routeCasing`). Afstanden en snelheden in een leesbaar cijferlettertype bij art nouveau, kalligrafie, halloween, zomer en tattoo.
 - Werkzaamheden en afsluitingen op de vrije kaart zijn aan te tikken: een blad met weg, gevolg, lengte, sinds, tot en afstand. De server geeft daarvoor `start` en `lengthMeters` mee (nog uit te rollen).
 - Meldingsgeluiden opnieuw opgebouwd, met lagen, ruimte en echo en gelijke luidheid. Elk thema heeft een eigen klankkleur (`sound`): chiptune voor pixel-RPG, arcade voor retro arcade, kerstballen en sleebelletjes voor kerst, theremin voor halloween, stoomfluit voor steampunk, synthwave voor de neonthema's, vuurwerk voor oud en nieuw, scheepsbel voor schatkaart, enzovoort (22 klankkleuren).
+
+### 2026-12-18 — Bevindingen van de testronde opgelost
+
+- Heel Duitsland hoort bij de regio (tot de Alpen, 47,2° NB): in München, Stuttgart en Freiburg werd eerst vanuit Utrecht gepland.
+- Android Auto: na aankomst stapelden de aankomstschermen zich op bij elke verkeersupdate; nu één. Het instrumentenpaneel toont de weg waarop je rijdt in plaats van de weg na de afslag. Auto's zonder meldingen (Car API onder 5) krijgen omleidingsadvies en vragen als scherm met twee knoppen.
+- Route plannen: een oudere berekening kan een nieuwere niet meer overschrijven (snel stops wijzigen); flitsers en vertraging horen altijd bij de juiste route. Bochtig toont bij een fout "Geen bochtige route gevonden" in plaats van eeuwig te laden. Andere routes zijn op de kaart aan te tikken.
+- Startpunt: een systeempositie ouder dan 10 minuten geldt als oud; komt de eerste echte positie meer dan 300 m verderop binnen, dan worden de routes opnieuw gepland.
+- Zonder netwerk: één melding dat een nieuwe route nu niet lukt, daarna stil opnieuw proberen na 20, 40 en 60 s. Naast de route worden de afslagen van de oude route niet meer uitgesproken.
+- Een rit die Android op de achtergrond afsluit, is na het openen te hervatten (alleen de bestemming, alleen op het toestel).
+- Een tussenstop waar je langs reed: "Tussenstop … overslaan?" met Overslaan of Erheen.
+- Omleidingsadvies rekent met de tijd per stuk route (zoals de aankomsttijd) en staat op de plek van de aankomstkaart, zodat snelheid en huidige weg op hun plek blijven. Pixel-RPG: daar vervangt het de ritkaart; retro arcade: midden in beeld.
+- Geen vraag over laden of tanken vlak voor een afslag. Twee recente bestemmingen op het startscherm. Pixel-RPG: het commandomenu is ingeklapt ("► Acties"). De knoppen van het omleidingskaartje breken niet meer midden in een woord (onder elkaar in een smalle kaart).
+- Server uitgerold: afsluitingen en werkzaamheden met `start` en `lengthMeters`.
+
+### 2026-12-18 — Zoekdienst, spraakzoeken en rotondes
+
+- Zoeken gaf een 502: na de data-update van 16 december kwam Photon niet terug (`docker compose start` deed niets). Weer gestart; `update-data.sh` gebruikt nu `up -d` en brengt zoeken en bochtige routes aan het eind altijd omhoog. Op de server gezet.
+- Spraakzoeken: vindt het zoeken na het inspreken precies één plaats (Mijn plaatsen meegeteld), dan wordt die meteen gekozen.
+- Rotonde: de instructie "neem de 2e afslag" bleef alleen staan tot de ingang van de rotonde. Nu blijft hij staan tot de afslag genomen is (Valhalla: het punt van "verlaat de rotonde"; GraphHopper: het eind van het rotonde-interval), met de afstand tot de afslag.
+- Gesproken afstanden in vijftigtallen onder 500 m en honderdtallen daarboven ("over 150 meter"), en de melding begint net vóór die afstand (1,5 s rijden), zodat de genoemde afstand klopt. Eerder kwam "over 200 meter" pas bij 160 m.
+- Aankomst bij normaal en uitgebreid: "Je bent gearriveerd bij <naam of adres>. Je bestemming bevindt zich aan de linkerkant." Kort houdt de korte zin.
+- Straatnaam onder de kaart: na een rotonde of een oprit staat de weg waar je op uitkomt er, niet de (naamloze) rotonde of oprit.
+
+### 2026-12-18 — Coderonde: stabiliteit, lekken en grootte
+
+- **Grootte:** de release-APK gaat van 56,5 naar 28,3 MB. De release bevat alleen nog ARM-code (de x86-bibliotheken van MapLibre zijn alleen voor emulators; de debugbuild houdt ze). Het ongebruikte lettertype Inter (876 kB) is weg en de overige lettertypen zijn ingekort (7,8 → 5,4 MB).
+- **Lettertypen:** elk lettertype in `core-theme/src/main/res/font` is ingekort tot Latijnse letters (ook Duits, Frans), leestekens, pijlen en symbolen, zonder hinting, met `python tools/subset-fonts.py <bronmap> <doelmap>` (fontTools). Een nieuw lettertype eerst zo inkorten.
+- **Netwerk:** verzoeken zijn echt af te breken: een zoekopdracht die door de volgende letter wordt vervangen, of een scherm dat sluit, laat het oude verzoek niet meer doorlopen.
+- **Vangnet:** de rit, de auto-koppeling, de melding en het ophalen van de instellingen bij de start vangen een onverwachte fout op en loggen die, in plaats van de app tijdens het rijden te laten crashen.
+- **Instellingen:** een beschadigd of onleesbaar instellingenbestand geeft de standaardinstellingen in plaats van een crash bij elke start; dezelfde instellingen worden niet dubbel verwerkt.
+- **Lekken en geheugen:** de updatedownload sluit altijd zijn verbinding en ruimt een mislukte installatie op; een half aangemaakt geluidsspoor wordt vrijgegeven; alleen de geluiden van het actieve thema blijven in het geheugen (eerder tot ca. 1 MB per ooit gehoorde stijl); het ophalen van limieten en rijstroken voor een vervangen route stopt; de meldingsdienst start nooit twee keer dezelfde updates.
+- **Spraak:** start de tekst-naar-spraak niet, dan probeert de app het bij de volgende zin opnieuw in plaats van voorgoed stil te blijven.
+- **Kaart:** de lijnen van trajecten worden alleen opnieuw naar de kaart gestuurd als ze echt veranderen, niet bij elke positie.
+- **Privacy:** de ritgeschiedenis op het toestel houdt hooguit de laatste 200 bestemmingen (zoveel als het geschiedenisscherm toont).
+
+### 2026-12-18 — Release 0.2.5: thema's overal compleet, testbevindingen, coderonde (APK 56 → 14 MB), Retro-pc
+
+- **Menu:** terug uit een subpagina (bijvoorbeeld "Over") staat het menu meteen op de plek waar je was, zonder eerst bovenaan te beginnen en te verspringen. Elke menupagina houdt zijn eigen scrollpositie; een pagina die je opnieuw opent begint bovenaan.
+- **Opgeruimd:** de lege modules `data-routing`, `data-search`, `data-traffic`, `data-reports` en `data-speed` zijn weg.
+- **Material 3 eruit:** de app gebruikte er alleen nog tekst, een voortgangsbalk en de drukrimpeling van; die staan nu in `core-theme` (`components/Basics.kt`). Kleiner en geen tweede themasysteem naast `ThemeSpec`.
+- **ProGuard:** de regel die alle companion-objecten van de app bewaarde is weg; alleen wat kotlinx.serialization nodig heeft blijft.
+- **Grote bestanden gesplitst:** het menu in pagina's (`MenuDisplay`, `MenuVehicles`, `MenuPlaces`, `MenuWarnings`, `MenuOtherPages`, `MenuParts`), de standaardonderdelen in `DefaultHud`, `DefaultMapParts` en `DefaultNotices`, de ritlogica uit `LiveNavigation.kt` naar `NavigationRun.kt` en de routeplanning naar `RoutePreviewViewModel.kt`.
+- **Gedeelde hulpjes in `core-model`:** `GeoPoint.offset`, `GeoPoint.fractionAlong` en `GeoPoint.METERS_PER_DEGREE` vervangen vijf eigen berekeningen met twee verschillende constanten; `String.capitalized()` vervangt vijftien kopieën.
+- **Instellingen** worden één keer gelezen en gedeeld met alle schermen en diensten in plaats van per luisteraar opnieuw.
+- **Eén HTTP-client** voor de hele app (ook het openen van gedeelde links), met één verbindingspool.
+- **Auto:** de routekeuze wordt teruggevonden op de route zelf in plaats van door twee routes punt voor punt te vergelijken.
+- **Native bibliotheken gecomprimeerd** in de APK: de download is kleiner, de geïnstalleerde app iets groter (Android pakt ze bij installeren uit).
+- **Screenshottests:** bij opnemen wordt een referentie pas bewaard als twee tekeningen met verse lettertypen gelijk zijn, zodat een verdwaald lettertype van Robolectric geen referentie meer wordt.
+- **Thema Retro-pc** vervangt Neon-glasbuizen (dat slecht leesbaar was: donkere tekst op fel roze met scanlijnen). Dag: grijze vensters, zwarte randen met harde schaduw, marineblauwe titelbalken en petrol bureaublad. Nacht: DOS-scherm, zwart met groene tekst en amber voor wat actief is. Pixelify voor koppen, DotGothic voor tekst, VT323 voor cijfers, pixel-iconen. Wie Neon-glasbuizen gekozen had, krijgt Retro-pc. `tools/gen_themes.py` slaat Neonbuizen over.
