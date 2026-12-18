@@ -46,15 +46,48 @@ class VoiceGuideTest {
         assertEquals(
             listOf(
                 "Volg de route. Over 1,5 kilometer, sla rechtsaf naar Domstraat.",
-                "Over 200 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
+                "Over 150 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu linksaf naar Oudegracht.",
-                "Over 200 meter, bereik je je bestemming.",
+                "Over 150 meter, bereik je je bestemming.",
                 "Je nadert je bestemming.",
-                "Je hebt je bestemming bereikt.",
+                "Je bent gearriveerd bij Werk.",
             ),
             prompts,
         )
+    }
+
+    @Test
+    fun `a distance is said in fifties or hundreds, and where it is that far`() {
+        val engine = NavigationEngine(route)
+        val guide = VoiceGuide(route)
+        val fixes = runBlocking { RouteSimulator(route, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+        val said =
+            fixes.mapNotNull { fix ->
+                val u = engine.update(fix)
+                guide.next(u)?.let { it to u.distanceToManeuverMeters }
+            }
+        val distances = Regex("""Over (\d+) meter""")
+        said.forEach { (text, left) ->
+            val meters =
+                distances
+                    .find(text)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toInt() ?: return@forEach
+            assertEquals(text, 0, meters % 50)
+            // Started at most the lead time before the mark, never after it.
+            assertTrue("$text at $left m", left >= meters * VoiceGuide.MARK_SHARE)
+            assertTrue("$text at $left m", left <= meters + 14.0 * VoiceGuide.LEAD_SECONDS)
+        }
+    }
+
+    @Test
+    fun `the short level keeps the short arrival`() {
+        val engine = NavigationEngine(route)
+        val guide = VoiceGuide(route, VoiceDetail.SHORT)
+        val fixes = runBlocking { RouteSimulator(route, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+        assertEquals("Je hebt je bestemming bereikt.", fixes.mapNotNull { guide.next(engine.update(it)) }.last())
     }
 
     @Test
@@ -71,7 +104,7 @@ class VoiceGuideTest {
         assertEquals(
             listOf(
                 "Je nadert je bestemming, aan de linkerkant.",
-                "Je hebt je bestemming bereikt. Je bestemming ligt aan de linkerkant.",
+                "Je bent gearriveerd bij Werk. Je bestemming bevindt zich aan de linkerkant.",
             ),
             prompts.takeLast(2),
         )
@@ -208,7 +241,7 @@ class VoiceGuideTest {
         val engine = NavigationEngine(route)
         val guide = VoiceGuide(route, VoiceDetail.ALERTS)
         val fixes = runBlocking { RouteSimulator(route, speedUp = 1.0, tickMillis = 0).fixes().toList() }
-        assertEquals(listOf("Je hebt je bestemming bereikt."), fixes.mapNotNull { guide.next(engine.update(it)) })
+        assertEquals(listOf("Je bent gearriveerd bij Werk."), fixes.mapNotNull { guide.next(engine.update(it)) })
     }
 
     @Test

@@ -360,12 +360,15 @@ class ValhallaRouter(
                     if (staysOnRoad && last != null) {
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
+                                streetNames = last.streetNames.ifEmpty { m.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )
                     } else if (type in MERGE_TYPES && last?.entersMotorway == true) {
+                        // The road you are on after the on-ramp is the motorway, not the (nameless) ramp.
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
+                                streetNames = m.streetNames.ifEmpty { last.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )
@@ -377,6 +380,8 @@ class ValhallaRouter(
                                 road = last.road.ifBlank { m.road },
                                 towards = last.towards ?: m.towards,
                                 exitShapeIndex = m.shapeIndex,
+                                // After the roundabout you are on the road it leads to, not on the roundabout.
+                                streetNames = m.streetNames.ifEmpty { last.streetNames },
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )

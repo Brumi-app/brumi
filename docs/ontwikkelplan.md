@@ -877,3 +877,6 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Zoeken gaf een 502: na de data-update van 16 december kwam Photon niet terug (`docker compose start` deed niets). Weer gestart; `update-data.sh` gebruikt nu `up -d` en brengt zoeken en bochtige routes aan het eind altijd omhoog. Op de server gezet.
 - Spraakzoeken: vindt het zoeken na het inspreken precies één plaats (Mijn plaatsen meegeteld), dan wordt die meteen gekozen.
 - Rotonde: de instructie "neem de 2e afslag" bleef alleen staan tot de ingang van de rotonde. Nu blijft hij staan tot de afslag genomen is (Valhalla: het punt van "verlaat de rotonde"; GraphHopper: het eind van het rotonde-interval), met de afstand tot de afslag.
+- Gesproken afstanden in vijftigtallen onder 500 m en honderdtallen daarboven ("over 150 meter"), en de melding begint net vóór die afstand (1,5 s rijden), zodat de genoemde afstand klopt. Eerder kwam "over 200 meter" pas bij 160 m.
+- Aankomst bij normaal en uitgebreid: "Je bent gearriveerd bij <naam of adres>. Je bestemming bevindt zich aan de linkerkant." Kort houdt de korte zin.
+- Straatnaam onder de kaart: na een rotonde of een oprit staat de weg waar je op uitkomt er, niet de (naamloze) rotonde of oprit.

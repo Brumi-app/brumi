@@ -13,11 +13,13 @@ import kotlin.math.max
 
 /**
  * Decides when to speak and what to say, in Dutch. Off the motorway the moments follow the speed, so a prompt
- * comes when it helps: "now" a few seconds before the turn, a prompt about 12 seconds before it (170 m at 50 km/h,
- * 270 m at 80 km/h) and, only at 65 km/h or more, an early one about 30 seconds before (670 m at 80 km/h). In town
+ * comes when it helps: "now" a few seconds before the turn, a prompt about 12 seconds before it (150 m at 50 km/h,
+ * 250 m at 80 km/h) and, only at 65 km/h or more, an early one about 30 seconds before (700 m at 80 km/h). In town
  * there is no "over 900 meter" for a turn that is a minute away. On the motorway: at 5 km (only after a long
  * stretch without any), 2 km, 1 km and 300 m, which is the last. Prompts that were overtaken are skipped; a maneuver that
  * follows soon after the previous one is first announced at its real distance.
+ * Every distance is said in fifties or hundreds, and a prompt starts just before its mark, so the distance heard is
+ * the distance left.
  * Pure Kotlin: the app hands the text to the platform text-to-speech.
  */
 class VoiceGuide(
@@ -46,12 +48,16 @@ class VoiceGuide(
         if (update.arrived) {
             if (arrived) return null
             arrived = true
-            val side =
-                route.maneuvers
-                    .lastOrNull()
-                    ?.side
-                    ?.let { " Je bestemming ligt ${sideWord(it)}." } ?: ""
-            return "Je hebt je bestemming bereikt.$side"
+            val side = route.maneuvers.lastOrNull()?.side
+            if (detail == VoiceDetail.SHORT) {
+                return "Je hebt je bestemming bereikt." + (side?.let { " Je bestemming ligt ${sideWord(it)}." } ?: "")
+            }
+            // "Je bent gearriveerd bij Domplein 4. Je bestemming bevindt zich aan de linkerkant."
+            val where =
+                listOf(route.destination.name, route.destination.detail)
+                    .firstOrNull { it.isNotBlank() }
+                    ?.let { " bij $it" } ?: ""
+            return "Je bent gearriveerd$where." + (side?.let { " Je bestemming bevindt zich ${sideWord(it)}." } ?: "")
         }
         val index = update.maneuverIndex
         val m = route.maneuvers.getOrNull(index) ?: return null
@@ -74,11 +80,12 @@ class VoiceGuide(
                 } else {
                     Stage.EARLY
                 }
-            return "Volg de route. " + say(m, index, d, stage, update.state.lanes)
+            return "Volg de route. " +
+                say(m, index, d, stage, update.state.lanes, mark(m, index, stage, update.speedMps))
         }
         if (wanted <= stage) return null
         stage = wanted
-        return say(m, index, d, wanted, update.state.lanes)
+        return say(m, index, d, wanted, update.state.lanes, mark(m, index, wanted, update.speedMps))
     }
 
     private fun stageFor(
@@ -87,27 +94,57 @@ class VoiceGuide(
         d: Double,
         speedMps: Double,
     ): Stage {
+        // A prompt starts a little before its mark, so "300 meter" is heard where it is 300 metres.
+        val lead = max(speedMps, 0.0) * LEAD_SECONDS
         if (motorway(m, index)) {
             return when {
-                d <= NEAR_MOTORWAY -> Stage.NEAR
-                d <= MID_MOTORWAY && d > NEAR_MOTORWAY * GAP -> Stage.MID
-                d <= EARLY_MOTORWAY && d > MID_MOTORWAY * GAP -> Stage.EARLY
-                d <= FAR_MOTORWAY && d > EARLY_MOTORWAY * GAP -> Stage.FAR
+                d <= NEAR_MOTORWAY + lead -> Stage.NEAR
+                d <= MID_MOTORWAY + lead && d > NEAR_MOTORWAY * GAP -> Stage.MID
+                d <= EARLY_MOTORWAY + lead && d > MID_MOTORWAY * GAP -> Stage.EARLY
+                d <= FAR_MOTORWAY + lead && d > EARLY_MOTORWAY * GAP -> Stage.FAR
                 else -> Stage.NONE
             }
         }
         val now = max(NOW_MIN_METERS, speedMps * NOW_SECONDS)
-        // Standing at a light or just setting off still counts as town speed.
-        val v = max(speedMps, TOWN_MPS)
-        val near = (v * NEAR_SECONDS).coerceIn(NEAR_MIN_METERS, NEAR_MAX_METERS)
-        val early = earlyMeters(speedMps)
+        val near = roundDistance(nearMeters(speedMps))
+        val early = earlyMeters(speedMps).takeIf { it > 0 }?.let(::roundDistance) ?: 0.0
         return when {
             d <= now -> Stage.NOW
-            d <= near -> Stage.NEAR
-            d <= early && d > near * 2 -> Stage.EARLY
+            d <= near + lead -> Stage.NEAR
+            d <= early + lead && d > near * 2 -> Stage.EARLY
             else -> Stage.NONE
         }
     }
+
+    /** Distance of the prompt before the turn off the motorway, from the speed. */
+    private fun nearMeters(speedMps: Double): Double {
+        // Standing at a light or just setting off still counts as town speed.
+        val v = max(speedMps, TOWN_MPS)
+        return (v * NEAR_SECONDS).coerceIn(NEAR_MIN_METERS, NEAR_MAX_METERS)
+    }
+
+    /** The round distance a prompt at [stage] is given at, as [stageFor] times it; null for "now". */
+    private fun mark(
+        m: RouteManeuver,
+        index: Int,
+        stage: Stage,
+        speedMps: Double,
+    ): Double? =
+        if (motorway(m, index)) {
+            when (stage) {
+                Stage.FAR -> FAR_MOTORWAY
+                Stage.EARLY -> EARLY_MOTORWAY
+                Stage.MID -> MID_MOTORWAY
+                Stage.NEAR -> NEAR_MOTORWAY
+                else -> null
+            }
+        } else {
+            when (stage) {
+                Stage.NEAR -> roundDistance(nearMeters(speedMps))
+                Stage.EARLY -> earlyMeters(speedMps).takeIf { it > 0 }?.let(::roundDistance)
+                else -> null
+            }
+        }
 
     /** Distance of the early prompt off the motorway; 0 in town, where there is none. */
     private fun earlyMeters(speedMps: Double): Double {
@@ -130,19 +167,11 @@ class VoiceGuide(
         d: Double,
         stage: Stage,
         lanes: List<Lane> = emptyList(),
+        mark: Double? = null,
     ): String {
-        // A motorway prompt at its own mark says the round distance ("over 1 kilometer", not "990 meter").
-        val mark =
-            when (stage) {
-                Stage.FAR -> FAR_MOTORWAY
-                Stage.EARLY -> EARLY_MOTORWAY
-                Stage.MID -> MID_MOTORWAY
-                Stage.NEAR -> NEAR_MOTORWAY
-                else -> null
-            }?.takeIf { motorway(m, index) && d >= it * MARK_SHARE }
-        val town = !motorway(m, index)
-        // Off the motorway a distance is said in hundreds of metres: "over 200 meter", not "over 170 meter".
-        val spoken = mark ?: if (town && d < 1_000) max(100.0, Math.round(d / 100) * 100.0) else d
+        // A prompt at its mark says that round distance ("over 1 kilometer", not "990 meter"); one that comes
+        // late, after a turn close before it, says the real distance in fifties or hundreds.
+        val spoken = mark?.takeIf { d >= it * MARK_SHARE } ?: roundDistance(d)
         val withDistance = stage != Stage.NOW
         val main = phrase(m, spoken, withDistance)
         val after = route.maneuvers.getOrNull(index + 1)
@@ -254,6 +283,19 @@ class VoiceGuide(
                 guide.say(roundabout, 1, 200.0, Stage.NEAR),
             )
         }
+
+        /**
+         * A spoken distance: fifties below 500 m ("over 150 meter"), hundreds below 1 km, then as [distance] says it.
+         */
+        internal fun roundDistance(d: Double): Double =
+            when {
+                d < 500 -> max(50.0, Math.round(d / 50) * 50.0)
+                d < 1_000 -> Math.round(d / 100) * 100.0
+                else -> d
+            }
+
+        /** How long before its mark a prompt starts: the words before the distance take about this long. */
+        const val LEAD_SECONDS = 1.5
 
         const val NOW_SECONDS = 6.0
         const val NOW_MIN_METERS = 40.0
