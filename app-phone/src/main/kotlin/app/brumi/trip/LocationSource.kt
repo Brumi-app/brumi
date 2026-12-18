@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
@@ -48,24 +49,31 @@ class LocationSource
                 ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
             }
 
+        fun lastKnown(): GeoPoint? = known()?.first
+
+        /** The newest known position and whether it is recent: a fix of this session, or a system one of minutes ago. */
         @SuppressLint("MissingPermission")
-        fun lastKnown(): GeoPoint? {
-            if (!hasPermission()) return last
-            val fromSystem =
+        private fun known(): Pair<GeoPoint, Boolean>? {
+            last?.let { return it to true }
+            if (!hasPermission()) return null
+            val newest =
                 manager.allProviders
                     .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
-                    .maxByOrNull { it.time }
-                    ?.let { GeoPoint(it.latitude, it.longitude) }
-            return fromSystem ?: last
+                    .maxByOrNull { it.elapsedRealtimeNanos }
+                    ?: return null
+            val ageMillis = (SystemClock.elapsedRealtimeNanos() - newest.elapsedRealtimeNanos) / 1_000_000
+            return GeoPoint(newest.latitude, newest.longitude) to (ageMillis <= FRESH_MILLIS)
         }
 
-        /** Start point for routes and the home map: the own position inside the v1 region, otherwise a demo point. */
+        /**
+         * Start point for routes and the home map: the own position inside the v1 region, otherwise a demo point.
+         * [StartPoint.fresh] is false for a position from long ago (after a train ride, a cold start): a route from
+         * there is planned again when the first real fix comes in.
+         */
         fun startPoint(): StartPoint {
-            val own = lastKnown()
-            return if (own != null &&
-                inRegion(own)
-            ) {
-                StartPoint(own, isDemo = false)
+            val own = known()
+            return if (own != null && inRegion(own.first)) {
+                StartPoint(own.first, isDemo = false, fresh = own.second)
             } else {
                 StartPoint(DEMO_START, isDemo = true)
             }
@@ -133,12 +141,16 @@ class LocationSource
             return precise.ifEmpty { listOf(LocationManager.NETWORK_PROVIDER).filter { it in enabled } }
         }
 
-        data class StartPoint(val point: GeoPoint, val isDemo: Boolean)
+        data class StartPoint(val point: GeoPoint, val isDemo: Boolean, val fresh: Boolean = true)
 
         companion object {
             /** Utrecht Centraal: used when the own position is unknown or outside the region. */
             val DEMO_START = GeoPoint(52.0894, 5.1101)
 
-            fun inRegion(p: GeoPoint) = p.lat in 49.4..55.1 && p.lon in 2.5..15.1
+            /** The Netherlands, Belgium, Luxembourg and Germany, down to the Alps (Oberstdorf, 47.27°). */
+            fun inRegion(p: GeoPoint) = p.lat in 47.2..55.1 && p.lon in 2.5..15.1
+
+            /** A system position older than this is from another place, perhaps: the route is checked again. */
+            private const val FRESH_MILLIS = 10 * 60_000L
         }
     }

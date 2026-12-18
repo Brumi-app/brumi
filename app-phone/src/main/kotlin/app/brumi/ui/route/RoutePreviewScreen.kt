@@ -80,6 +80,8 @@ import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.isLandscape
 import app.brumi.ui.components.stopsSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -87,6 +89,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -165,6 +168,9 @@ class RoutePreviewViewModel
         /** Counts the plannings, so a curvy route for an earlier trip (other stops, other load) is dropped. */
         private var generation = 0
 
+        /** The planning running now: a newer one (a stop added, moved) cancels it, so an old answer never wins. */
+        private var computing: Job? = null
+
         init {
             compute()
             viewModelScope.launch { trip.stops.collect { s -> _state.update { it.copy(stops = s) } } }
@@ -177,6 +183,17 @@ class RoutePreviewViewModel
             // A stop added or taken off here: the routes are planned again through the stops. (Planned charging
             // and fuel stops plan again themselves.)
             viewModelScope.launch { trip.stopsEdited.collect { if (it.place != null) compute() } }
+        }
+
+        /**
+         * The start was an old position: once the phone knows where it is now (within half a minute) and that is
+         * somewhere else, the routes are planned again from there.
+         */
+        private fun replanFromFix(old: GeoPoint) {
+            viewModelScope.launch {
+                val now = withTimeoutOrNull(30_000) { location.fixes().first() } ?: return@launch
+                if (LocationSource.inRegion(now.point) && now.point.distanceTo(old) > REPLAN_METERS) compute()
+            }
         }
 
         fun removeStop(place: Place) = trip.removeStop(place)
@@ -196,7 +213,10 @@ class RoutePreviewViewModel
             val start = location.startPoint()
             // Curvy routes still on their way were planned for the trip as it was.
             generation++
+            val asked = generation
             planning.clear()
+            computing?.cancel()
+            if (!start.fresh) replanFromFix(start.point)
             _state.value =
                 RoutePreviewState(
                     step = _state.value.step,
@@ -210,44 +230,46 @@ class RoutePreviewViewModel
                     vehicles = _state.value.vehicles,
                     activeVehicleId = _state.value.activeVehicleId,
                 )
-            viewModelScope.launch {
-                _state.value =
-                    try {
-                        val options =
-                            settings.settings
-                                .first()
-                                .routeOptions
-                                .copy(via = trip.stops.value)
-                        val choices = planner.choices(start.point, destination, options)
-                        // The driver's standard kind of route is chosen first; never a curvy one (its own tab).
-                        val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
-                        trip.route = choices[first].route
-                        countOnRoute(choices)
-                        val advice =
-                            energyStore.now()?.let {
-                                EnergyAdvice(
-                                    it,
-                                    choices[first].route.lengthMeters,
-                                    trip.energyStops.value,
-                                )
-                            }
-                        trip.preference = choices[first].preferences.firstOrNull()
-                        planCurvy(start.point, destination, options, choices.first().route)
-                        _state.value.copy(
-                            choices = choices,
-                            selected = first,
-                            loading = false,
-                            energy = advice,
-                            vehicleNote = options.vehicle?.let(::vehicleNote),
-                            tripLoad =
-                                options.vehicle
-                                    ?.takeIf { it.type == VehicleType.TRUCK }
-                                    ?.let { TripLoad(it.routeWeightT, it.routeHeightM) },
-                        )
-                    } catch (e: ServiceException) {
-                        _state.value.copy(loading = false, error = e.message)
-                    }
-            }
+            computing =
+                viewModelScope.launch {
+                    _state.value =
+                        try {
+                            val options =
+                                settings.settings
+                                    .first()
+                                    .routeOptions
+                                    .copy(via = trip.stops.value)
+                            val choices = planner.choices(start.point, destination, options)
+                            if (asked != generation) return@launch
+                            // The driver's standard kind of route is chosen first; never a curvy one (its own tab).
+                            val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
+                            trip.route = choices[first].route
+                            countOnRoute(choices, asked)
+                            val advice =
+                                energyStore.now()?.let {
+                                    EnergyAdvice(
+                                        it,
+                                        choices[first].route.lengthMeters,
+                                        trip.energyStops.value,
+                                    )
+                                }
+                            trip.preference = choices[first].preferences.firstOrNull()
+                            planCurvy(start.point, destination, options, choices.first().route)
+                            _state.value.copy(
+                                choices = choices,
+                                selected = first,
+                                loading = false,
+                                energy = advice,
+                                vehicleNote = options.vehicle?.let(::vehicleNote),
+                                tripLoad =
+                                    options.vehicle
+                                        ?.takeIf { it.type == VehicleType.TRUCK }
+                                        ?.let { TripLoad(it.routeWeightT, it.routeHeightM) },
+                            )
+                        } catch (e: ServiceException) {
+                            _state.value.copy(loading = false, error = e.message)
+                        }
+                }
         }
 
         /**
@@ -321,7 +343,15 @@ class RoutePreviewViewModel
                             .first()
                             .routeOptions
                             .copy(via = trip.stops.value)
-                    val route = planner.curvy(s.start, destination, options, level)
+                    // Any failure is "none found", never a row that keeps on calculating.
+                    val route =
+                        try {
+                            planner.curvy(s.start, destination, options, level)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            null
+                        }
                     if (asked != generation) return@launch
                     _state.update { it.copy(curvyRoutes = it.curvyRoutes + (level to route)) }
                     if (_state.value.curvyTab && _state.value.curvyLevel == level) useCurvy(route)
@@ -347,7 +377,10 @@ class RoutePreviewViewModel
         }
 
         /** Cameras (not where they may not be shown) and roadworks along each choice; without a server: nothing. */
-        private fun countOnRoute(choices: List<RouteChoice>) {
+        private fun countOnRoute(
+            choices: List<RouteChoice>,
+            asked: Int,
+        ) {
             if (!reports.available && !traffic.available) return
             choices.forEachIndexed { i, c ->
                 viewModelScope.launch {
@@ -364,6 +397,8 @@ class RoutePreviewViewModel
                             enforcementMarks(c.route, enforcement, warnings)
                     // Queues in the route's own time (live traffic of the routing server) are not added again.
                     val delay = (along?.delayAhead(0.0, skipRouted = c.route.liveTraffic) ?: 0) / 60
+                    // Counted for an earlier list of choices: its places would land on the wrong routes.
+                    if (asked != generation) return@launch
                     _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works, delay, marks))) }
                 }
             }
@@ -546,11 +581,27 @@ fun RoutePreviewScreen(
                 .takeIf { it.isNotEmpty() }
                 ?.let { points -> overviewCamera(points).let { c -> c.copy(zoom = c.zoom - 0.4) } }
                 ?: MapCamera(state.destination?.point ?: state.start, zoom = 13.0)
+        val others = shown.filter { it !== route }
         ThemedMap(
             Modifier.fillMaxSize(),
             camera = camera,
             route = route?.points.orEmpty(),
-            alternatives = shown.filter { it !== route }.map { it.points },
+            alternatives = others.map { it.points },
+            // A tap on another route chooses it, as its row in the list does.
+            onAlternativeClick =
+                { i: Int ->
+                    val picked = others.getOrNull(i)
+                    if (picked != null) {
+                        if (choosing && state.curvyTab) {
+                            CurvyLevel.entries.firstOrNull { state.curvyRoutes[it] === picked }?.let(onCurvyLevel)
+                        } else {
+                            state.choices
+                                .indexOfFirst { it.route === picked }
+                                .takeIf { it >= 0 }
+                                ?.let(onSelect)
+                        }
+                    }
+                }.takeIf { choosing },
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
@@ -867,6 +918,9 @@ private val DELAY_TYPES =
     setOf(ReportType.ROAD_CLOSED, ReportType.ROADWORK, ReportType.ACCIDENT, ReportType.TRAFFIC_JAM)
 
 private const val MIN_SHOWN_DELAY_S = 60
+
+/** A start this far from where the phone turns out to be gets its routes planned again. */
+private const val REPLAN_METERS = 300.0
 
 /** The point [meters] along [points]. */
 private fun pointAlong(points: List<GeoPoint>, meters: Double): GeoPoint {

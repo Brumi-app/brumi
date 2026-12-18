@@ -91,14 +91,15 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
                     Modifier.widthIn(max = 360.dp),
                 )
             }
-            p.reroute?.let {
-                t.slots.rerouteAdvice(
-                    RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
-                    Modifier.widthIn(max = 360.dp),
-                )
-            }
             if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
             p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
+        }
+        // A faster route on offer: in the middle of the screen, so road name and lanes keep their place.
+        p.reroute?.let {
+            t.slots.rerouteAdvice(
+                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                Modifier.align(Alignment.Center).padding(horizontal = 16.dp).widthIn(max = 360.dp),
+            )
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             MiniMap(Modifier.size(112.dp))

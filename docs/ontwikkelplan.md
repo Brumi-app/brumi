@@ -858,3 +858,16 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Leesbaarheid: in alle thema's minstens 4,5:1 voor instructietekst, de "daarna"-regel, de stopknop en grijze tekst (de test eist dat nu). Waar de route op de weg wegviel krijgt hij een eigen rand (`routeCasing`). Afstanden en snelheden in een leesbaar cijferlettertype bij art nouveau, kalligrafie, halloween, zomer en tattoo.
 - Werkzaamheden en afsluitingen op de vrije kaart zijn aan te tikken: een blad met weg, gevolg, lengte, sinds, tot en afstand. De server geeft daarvoor `start` en `lengthMeters` mee (nog uit te rollen).
 - Meldingsgeluiden opnieuw opgebouwd, met lagen, ruimte en echo en gelijke luidheid. Elk thema heeft een eigen klankkleur (`sound`): chiptune voor pixel-RPG, arcade voor retro arcade, kerstballen en sleebelletjes voor kerst, theremin voor halloween, stoomfluit voor steampunk, synthwave voor de neonthema's, vuurwerk voor oud en nieuw, scheepsbel voor schatkaart, enzovoort (22 klankkleuren).
+
+### 2026-12-18 — Bevindingen van de testronde opgelost
+
+- Heel Duitsland hoort bij de regio (tot de Alpen, 47,2° NB): in München, Stuttgart en Freiburg werd eerst vanuit Utrecht gepland.
+- Android Auto: na aankomst stapelden de aankomstschermen zich op bij elke verkeersupdate; nu één. Het instrumentenpaneel toont de weg waarop je rijdt in plaats van de weg na de afslag. Auto's zonder meldingen (Car API onder 5) krijgen omleidingsadvies en vragen als scherm met twee knoppen.
+- Route plannen: een oudere berekening kan een nieuwere niet meer overschrijven (snel stops wijzigen); flitsers en vertraging horen altijd bij de juiste route. Bochtig toont bij een fout "Geen bochtige route gevonden" in plaats van eeuwig te laden. Andere routes zijn op de kaart aan te tikken.
+- Startpunt: een systeempositie ouder dan 10 minuten geldt als oud; komt de eerste echte positie meer dan 300 m verderop binnen, dan worden de routes opnieuw gepland.
+- Zonder netwerk: één melding dat een nieuwe route nu niet lukt, daarna stil opnieuw proberen na 20, 40 en 60 s. Naast de route worden de afslagen van de oude route niet meer uitgesproken.
+- Een rit die Android op de achtergrond afsluit, is na het openen te hervatten (alleen de bestemming, alleen op het toestel).
+- Een tussenstop waar je langs reed: "Tussenstop … overslaan?" met Overslaan of Erheen.
+- Omleidingsadvies rekent met de tijd per stuk route (zoals de aankomsttijd) en staat op de plek van de aankomstkaart, zodat snelheid en huidige weg op hun plek blijven. Pixel-RPG: daar vervangt het de ritkaart; retro arcade: midden in beeld.
+- Geen vraag over laden of tanken vlak voor een afslag. Twee recente bestemmingen op het startscherm. Pixel-RPG: het commandomenu is ingeklapt ("► Acties"). De knoppen van het omleidingskaartje breken niet meer midden in een woord (onder elkaar in een smalle kaart).
+- Server uitgerold: afsluitingen en werkzaamheden met `start` en `lengthMeters`.

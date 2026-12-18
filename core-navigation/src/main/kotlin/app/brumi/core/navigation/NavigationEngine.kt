@@ -247,7 +247,7 @@ class NavigationEngine(
      * at the average speed of the whole route (which put "0 min" on the screen for the last minutes in town).
      * Without times per stretch, the share of the route's time.
      */
-    private fun plannedSecondsFrom(along: Double): Double {
+    fun plannedSecondsFrom(along: Double): Double {
         val legs = route.maneuvers
         if (legs.none { it.durationSeconds > 0 }) {
             return if (total >

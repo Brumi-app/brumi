@@ -254,13 +254,23 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
                 p,
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 compact = p.instructionCollapsed,
+                reroute = false,
             )
             p.currentRoad?.let { road ->
                 Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), Alignment.Center) {
                     t.slots.roadName(RoadNameParams(road), Modifier)
                 }
             }
-            t.slots.tripPanel(p.tripParams(docked = true), Modifier.fillMaxWidth())
+            // A faster route offered takes the place of the arrival card: speed and road stay where they are.
+            val offer = p.reroute
+            if (offer != null) {
+                t.slots.rerouteAdvice(
+                    RerouteAdviceParams(offer, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).navigationBarsPadding(),
+                )
+            } else {
+                t.slots.tripPanel(p.tripParams(docked = true), Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -313,10 +323,20 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
                     { top(false) },
                     { Box { SpeedRow(p, compact = p.instructionCollapsed && p.lanes.isEmpty(), lanes = false) } },
                     { t.slots.tripPanel(p.tripParams(docked = false), Modifier.width(LANDSCAPE_SIDE).themedSurface()) },
-                    { Box { HudBottomItems(p, Modifier, speed = false) } },
+                    { Box { HudBottomItems(p, Modifier, speed = false, reroute = false) } },
+                    {
+                        p.reroute?.let {
+                            t.slots.rerouteAdvice(
+                                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                                Modifier.width(LANDSCAPE_SIDE),
+                            )
+                        }
+                    },
                 ),
             modifier = Modifier.fillMaxSize(),
-        ) { (full, short, speed, trip, rest), c ->
+        ) { parts, c ->
+            val (full, short, speed, tripCard, rest) = parts
+            val offer = parts[5]
             val loose = c.copy(minWidth = 0, minHeight = 0)
             val gap = 12.dp.roundToPx()
             val side = LANDSCAPE_SIDE.roundToPx()
@@ -328,7 +348,8 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
             val fullP = full.measured()
             val shortP = short.measured()
             val speedP = speed.measured()
-            val tripP = trip.measured()
+            // A faster route offered takes the place of the arrival card: the speed above it stays put.
+            val tripP = offer.measured().ifEmpty { tripCard.measured() }
             val h = c.maxHeight
             val bottom = speedP.height() + gap + tripP.height()
             // Everything keeps its place. Without room for all of it, first the next step goes from the
@@ -379,6 +400,8 @@ internal fun HudBottomItems(
     compact: Boolean = false,
     /** False where the layout shows speed on its own (landscape): then only messages and lanes. */
     speed: Boolean = true,
+    /** False where the layout shows the reroute advice in place of the arrival card. */
+    reroute: Boolean = true,
 ) {
     val t = BrumiTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -388,7 +411,7 @@ internal fun HudBottomItems(
                 Modifier.widthIn(max = 420.dp),
             )
         }
-        SlideIn(p.reroute, Edge.BOTTOM) {
+        SlideIn(p.reroute?.takeIf { reroute }, Edge.BOTTOM) {
             t.slots.rerouteAdvice(
                 RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
                 Modifier.widthIn(max = 420.dp),
@@ -1124,12 +1147,26 @@ private fun DefaultRerouteAdvice(p: RerouteAdviceParams, modifier: Modifier) {
             color = t.colors.onPanel,
         )
         Text(t.typography.transform(p.offer.reason), style = t.typography.caption, color = t.colors.onPanelMuted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            t.slots.actionButton(ActionButtonParams("Blijven", null, p.onDismiss), Modifier.weight(1f))
-            t.slots.actionButton(
-                ActionButtonParams("Kies route", null, p.onAccept, ButtonEmphasis.Primary),
-                Modifier.weight(1f),
-            )
+        // Side by side when both fit; in a narrow card (wide pixel fonts, large system text) one above the other,
+        // so "Blijven" never breaks into "Blijve / n".
+        BoxWithConstraints {
+            if (maxWidth >= REROUTE_SIDE_BY_SIDE * LocalDensity.current.fontScale) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    t.slots.actionButton(ActionButtonParams("Blijven", null, p.onDismiss), Modifier.weight(1f))
+                    t.slots.actionButton(
+                        ActionButtonParams("Kies route", null, p.onAccept, ButtonEmphasis.Primary),
+                        Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    t.slots.actionButton(
+                        ActionButtonParams("Kies route", null, p.onAccept, ButtonEmphasis.Primary),
+                        Modifier.fillMaxWidth(),
+                    )
+                    t.slots.actionButton(ActionButtonParams("Blijven", null, p.onDismiss), Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }
@@ -1336,3 +1373,6 @@ private fun DefaultMapMarker(p: MapMarkerParams, modifier: Modifier) {
         ThemedIcon(p.hazard.type.key, ink, size = 16.dp)
     }
 }
+
+/** The reroute card puts its two buttons side by side from this width (at normal text size). */
+private val REROUTE_SIDE_BY_SIDE = 280.dp

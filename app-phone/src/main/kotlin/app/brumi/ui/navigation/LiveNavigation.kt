@@ -91,6 +91,8 @@ import kotlin.math.roundToInt
 
 data class LiveNavigationState(
     val route: Route? = null,
+    /** The trip was lost (the app was ended in the background): the screen goes back to the start. */
+    val lost: Boolean = false,
     val update: NavigationUpdate? = null,
     val toast: ToastMessage? = null,
     val arrived: Boolean = false,
@@ -148,6 +150,9 @@ class NavigationRun(
     /** A change to the stops that came in while a route was being planned: planned right after it. */
     private var pendingEdit: StopEdit? = null
     private var lastReroute = 0L
+
+    /** Reroutes that failed in a row (no network): they are tried less often, and only the first says so. */
+    private var rerouteFailures = 0
     private var wasOverLimit = false
 
     // Reports, incidents and matrix signs along the route.
@@ -156,6 +161,13 @@ class NavigationRun(
     private val alerts = HazardAlerts()
     private val matrixAlerts = MatrixAlerts()
     private var pendingQuestion: RoadReport? = null
+
+    /** The next stop, offered to skip: the driver went past it without stopping and the route turns back to it. */
+    private var skipOffer: Place? = null
+
+    /** The nearest the driver came to the next stop, in metres; reset when that stop changes. */
+    private var closestToStop = Double.MAX_VALUE
+    private var closestStop: Place? = null
     private var lastReportId: String? = null
     private var alternative: Route? = null
     private var lastAdviceCheck = 0L
@@ -174,7 +186,8 @@ class NavigationRun(
 
     init {
         trip.reportsMade = 0
-        trip.markUnfinished(null)
+        // A lost trip keeps its offer to resume on the start screen.
+        if (trip.route != null) trip.markUnfinished(null)
         scope.launch {
             settings.settings.collect { if (!it.spokenInstructions) speaker.stop() }
         }
@@ -190,8 +203,10 @@ class NavigationRun(
         }
         val route = trip.route
         if (route == null) {
-            _state.value = LiveNavigationState(error = "Geen route")
+            // Android ended the app during a trip and opened it again here: back to the start, where it resumes.
+            _state.value = LiveNavigationState(error = "Geen route", lost = true)
         } else {
+            trip.markActive(trip.destination)
             follow(route)
             // GPS and a recorded track keep running across reroutes; the simulator drives the route itself.
             if (mode != TripMode.SIMULATE) collect(if (mode == TripMode.REPLAY) replay() else location.fixes())
@@ -312,10 +327,13 @@ class NavigationRun(
         val destination = trip.destination ?: return
         lastAdviceCheck = now
         lastAdviceDelay = delay
-        val remaining = route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
+        val engine = this.engine
+        // Planned time per stretch still ahead (slow streets at the end count as slow), as the arrival time.
+        val remaining =
+            engine?.plannedSecondsFrom(along)
+                ?: route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
         val options = tripOptions()
         // Around the jams still well ahead: a point in each, never right where the car is.
-        val engine = this.engine
         val avoid =
             ahead.traffic.jams
                 .filter { it.delaySeconds >= MIN_JAM_DELAY_S && it.startAlongMeters - along > AVOID_FROM_M }
@@ -393,6 +411,13 @@ class NavigationRun(
         trip.lastPosition = fix.point
         lastBearing = fix.bearing
         val raw = e.update(fix)
+        trip.stops.value.firstOrNull().let { next ->
+            if (next != closestStop) {
+                closestStop = next
+                closestToStop = Double.MAX_VALUE
+            }
+            if (next != null) closestToStop = minOf(closestToStop, fix.point.distanceTo(next.point))
+        }
         // A stop on the way that is now behind us is done.
         val behind = route.maneuvers.take(raw.maneuverIndex).count { it.maneuver == Maneuver.WAYPOINT }
         while (passedStops < behind) {
@@ -456,7 +481,8 @@ class NavigationRun(
             )
         }
         voice?.detail = s.voiceDetail
-        voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
+        // Off the route: its turns no longer apply, so they are not spoken until a new route is there.
+        voice?.next(u)?.let { if (s.spokenInstructions && !u.offRoute) speaker.speak(it) }
         val over = u.state.speed.isOverLimit
         if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()
         wasOverLimit = over
@@ -486,6 +512,7 @@ class NavigationRun(
                 drivingMinutes = ((System.currentTimeMillis() - startedAt) / 60_000).toInt(),
                 reportsMade = trip.reportsMade,
             )
+        trip.markActive(null)
         _state.update { it.copy(arrived = true) }
     }
 
@@ -505,7 +532,7 @@ class NavigationRun(
             if (edit != null) pendingEdit = edit
             return
         }
-        if (!force && now - lastReroute < 10_000) return
+        if (!force && now - lastReroute < rerouteWait(rerouteFailures)) return
         rerouting = true
         lastReroute = now
         val minutesBefore =
@@ -518,10 +545,38 @@ class NavigationRun(
                 val options = tripOptions()
                 val route = router.route(from, destination, options, heading)
                 trip.route = route
-                _state.update { it.copy(toast = ToastMessage(rerouteText(edit, minutesBefore, route))) }
+                rerouteFailures = 0
+                val missed = missedStop(from)
+                if (missed != null && edit == null) {
+                    // Driven past the stop: the new route turns back to it. Perhaps the driver no longer wants it.
+                    skipOffer = missed
+                    _state.update {
+                        it.copy(
+                            toast =
+                                ToastMessage(
+                                    "Tussenstop ${missed.name} overslaan?",
+                                    undoLabel = "Overslaan",
+                                    secondaryLabel = "Erheen",
+                                ),
+                        )
+                    }
+                } else {
+                    _state.update { it.copy(toast = ToastMessage(rerouteText(edit, minutesBefore, route))) }
+                }
                 follow(route)
             } catch (e: ServiceException) {
-                _state.update { it.copy(toast = ToastMessage("Nieuwe route lukt niet: ${e.message}")) }
+                // Said once; after that the app keeps trying quietly, less and less often.
+                if (rerouteFailures == 0) {
+                    _state.update {
+                        it.copy(
+                            toast =
+                                ToastMessage(
+                                    "Nieuwe route lukt nu niet (${e.message}). Brumi blijft het proberen.",
+                                ),
+                        )
+                    }
+                }
+                rerouteFailures++
             } finally {
                 rerouting = false
                 pendingEdit?.let { next ->
@@ -613,7 +668,14 @@ class NavigationRun(
     private suspend fun checkEnergy() {
         val e = energyStore.now() ?: return
         val route = _state.value.route ?: return
-        val here = _state.value.update?.distanceAlongMeters ?: return
+        val update = _state.value.update ?: return
+        val here = update.distanceAlongMeters
+        // As with report questions: nothing to read just before a turn; the next check asks.
+        if (update.state.instruction.maneuver != Maneuver.STRAIGHT &&
+            update.distanceToManeuverMeters < QUIET_BEFORE_TURN_M
+        ) {
+            return
+        }
         val remaining = route.lengthMeters - here
         val planned = trip.energyStops.value
         val word = e.stopWord
@@ -691,8 +753,22 @@ class NavigationRun(
         )
     }
 
+    /** The next stop when the driver came close to it and drives away now: a reroute would turn back to it. */
+    private fun missedStop(here: GeoPoint): Place? {
+        val next = trip.stops.value.firstOrNull() ?: return null
+        val came = closestToStop.takeIf { closestStop == next } ?: return null
+        return next.takeIf { came < MISSED_STOP_NEAR_M && here.distanceTo(next.point) > came + MISSED_STOP_AWAY_M }
+    }
+
     /** The main button of the message: answer the question ("Staat er nog") or take a report back. */
     fun toastPrimary() {
+        skipOffer?.let { stop ->
+            skipOffer = null
+            toast(null)
+            // Taken off the trip: the stops-edited flow plans the route again without it.
+            trip.removeStop(stop)
+            return
+        }
         energyQuestion?.let { e ->
             energyQuestion = null
             val route = _state.value.route ?: return
@@ -722,6 +798,11 @@ class NavigationRun(
     }
 
     fun toastSecondary() {
+        if (skipOffer != null) {
+            skipOffer = null
+            toast(null)
+            return
+        }
         if (energyQuestion != null) {
             energyQuestion = null
             toast(null)
@@ -747,6 +828,7 @@ class NavigationRun(
         if (message == null) {
             pendingQuestion = null
             energyQuestion = null
+            skipOffer = null
         }
         _state.update { it.copy(toast = message) }
     }
@@ -757,7 +839,8 @@ class NavigationRun(
         if (!_state.value.arrived) speaker.stop()
         foreground.stop()
         // Stopped before arriving: offer to resume from the start screen.
-        if (!_state.value.arrived) trip.markUnfinished(trip.destination)
+        if (!_state.value.arrived && trip.destination != null) trip.markUnfinished(trip.destination)
+        trip.markActive(null)
         trip.clearStops(notify = false)
     }
 
@@ -962,6 +1045,7 @@ fun LiveNavigationRoute(
         }
     }
     LaunchedEffect(live.arrived) { if (live.arrived) onArrived() }
+    LaunchedEffect(live.lost) { if (live.lost) onStop() }
     val active by viewModel.active.collectAsStateWithLifecycle()
     val stop = {
         viewModel.stop()
@@ -1105,3 +1189,12 @@ internal fun rerouteText(edit: StopEdit?, minutesBefore: Int?, route: Route): St
         }
     return listOfNotNull(head, change).joinToString(" · ")
 }
+
+/** Time between reroutes: 10 s, and after failures 20, 40 and then 60 s. */
+internal fun rerouteWait(failures: Int): Long = (10_000L shl failures.coerceAtMost(3)).coerceAtMost(60_000L)
+
+/** A stop the driver came this close to without stopping counts as passed by... */
+private const val MISSED_STOP_NEAR_M = 400.0
+
+/** ...once the driver is this much further from it again. */
+private const val MISSED_STOP_AWAY_M = 300.0
