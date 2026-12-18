@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 

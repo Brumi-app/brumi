@@ -111,7 +111,7 @@ class PhoneCarBridge
             val from = location.startPoint().point
             val choices = planner.choices(from, to, options)
             planned = Planned(from, to, choices.firstOrNull()?.route)
-            preferences = choices.associate { it.route to it.preferences.firstOrNull() }
+            preferences = choices.map { it.route to it.preferences.firstOrNull() }
             return choices.map { CarRouteChoice(it.label, it.route) }
         }
 
@@ -120,8 +120,11 @@ class PhoneCarBridge
 
         private var planned: Planned? = null
 
-        /** The kind of each planned route, so a reroute on the way keeps to it. */
-        private var preferences: Map<Route, RoutePreference?> = emptyMap()
+        /**
+         * The kind of each planned route, so a reroute on the way keeps to it. Found by the route object itself: the
+         * car hands back the very route it was given, and comparing two routes point by point is costly.
+         */
+        private var preferences: List<Pair<Route, RoutePreference?>> = emptyList()
 
         override val curvyLevels: List<CarCurvyLevel>
             get() = if (planner.curvyAvailable) CurvyLevel.entries.map { it.forCar() } else emptyList()
@@ -149,7 +152,7 @@ class PhoneCarBridge
 
         override fun choose(route: Route) {
             tripRepository.route = route
-            tripRepository.preference = preferences[route]
+            tripRepository.preference = preferences.firstOrNull { it.first === route }?.second
         }
 
         override fun start(simulate: Boolean) {

@@ -19,11 +19,16 @@ import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
@@ -103,6 +108,8 @@ enum class SavedPlace(val label: String) { HOME("Thuis"), WORK("Werk") }
 class SettingsRepository
     @Inject
     constructor(private val store: DataStore<Preferences>) {
+        private val shared = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
         val settings: Flow<AppSettings> =
             store.data
                 // A file that cannot be read now (storage trouble) gives the defaults instead of ending the app.
@@ -157,6 +164,13 @@ class SettingsRepository
                             ),
                     )
                 }.distinctUntilChanged()
+                // Read and decoded once for the whole app, however many screens and services listen.
+                // Once nobody listens the cache is dropped too, so a later read never gets an old value first.
+                .shareIn(
+                    shared,
+                    SharingStarted.WhileSubscribed(STOP_SHARING_MS, replayExpirationMillis = 0),
+                    replay = 1,
+                )
 
         /**
          * A random id for this installation, only sent to the Brumi server with reports and votes (for rate limits
@@ -386,6 +400,9 @@ class SettingsRepository
         }
 
         private companion object {
+            /** A moment without listeners (a screen turning) keeps the decoded settings at hand. */
+            const val STOP_SHARING_MS = 5_000L
+
             val VEHICLES = stringPreferencesKey("vehicles")
             val ACTIVE_VEHICLE = stringPreferencesKey("active_vehicle")
             val DEVICE_ID = stringPreferencesKey("device_id")

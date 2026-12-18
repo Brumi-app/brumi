@@ -1,0 +1,40 @@
+{
+  "id": "retro-pc",
+  "name": "Retro-pc",
+  "group": "Games en speels",
+  "day": "retro-pc-dag",
+  "night": "retro-pc-nacht",
+  "fonts": {
+    "display": "pixelify",
+    "body": "dotgothic",
+    "number": "vt323",
+    "displayWeight": 700
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FF000000",
+    "dx": 3.0,
+    "dy": 3.0
+  },
+  "icons": [
+    "pixel"
+  ],
+  "mapDecor": "classic",
+  "sound": "digital",
+  "iconStyle": {"weight": 1.2, "cap": "square", "join": "miter"}
+}

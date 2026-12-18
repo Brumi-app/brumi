@@ -84,7 +84,7 @@ De telefoon en Android Auto praten met dezelfde kern; alleen de schermlaag versc
 - `:core-theme`: thema-engine, tokens, slots, themacatalogus (zie hieronder).
 - `:core-map`: MapLibre-wrapper, kaartstijlen per thema, lagen voor route, meldingen, voertuig en decoraties.
 - `:core-navigation`: Ferrostar-integratie, routestatus, instructies, rijstroken, stem.
-- `:data-routing`, `:data-search`, `:data-traffic`, `:data-reports`, `:data-speed`: repositories per bron.
+- Repositories per bron (routing, zoeken, verkeer, meldingen, snelheden) staan in `:core-data`, elk in een eigen package. (De lege modules `:data-*` uit de eerste opzet zijn op 2026-12-18 verwijderd.)
 - `:backend`: aparte repository of map met server, importjobs en deployscripts.
 
 ### Thema-engine: ontworpen voor vergaande aanpassingen
@@ -444,7 +444,7 @@ Als de app met de klassieke thema's stabiel in Google Play staat, komen de overi
 
 1. *Alleen tokens, kaartstijl en iconen:* E-ink, Film noir, Golden hour, Denim, Bauhaus, Brutalisme, Art deco, Art nouveau, Kalligrafie, Solarpunk, Winterwonderland, Lente, Zomer, Herfst.
 2. *Textuur en eigen vormen:* Krijtbord, Stoepkrijt, Potloodschets, Borduurgaren, Origami, Klei, Scrapbook, Tattoo, Graffiti, Memphis, Snoep, Schatkaart, Marsrover.
-3. *Eigen slots (andere tooltips, panelen, borden):* Cyberpunk (schuine hoeken, tooltips in de kleur van de melding), Stripboek, Neonbuizen, Steampunk, Pinball, Modelspoorbaan, Bouwsteentjes, Bordspel.
+3. *Eigen slots (andere tooltips, panelen, borden):* Cyberpunk (schuine hoeken, tooltips in de kleur van de melding), Stripboek, Steampunk, Pinball, Modelspoorbaan, Bouwsteentjes, Bordspel.
 4. *Eigen voertuig, decoraties en animaties:* Retro arcade, Pixel-RPG, Kerst (arreslee, decoraties), Oud en nieuw (vuurpijl, vuurwerk), Halloween (pompoen, spookjes en vleermuizen).
 
 **Werkwijze per thema**
@@ -892,3 +892,18 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Spraak:** start de tekst-naar-spraak niet, dan probeert de app het bij de volgende zin opnieuw in plaats van voorgoed stil te blijven.
 - **Kaart:** de lijnen van trajecten worden alleen opnieuw naar de kaart gestuurd als ze echt veranderen, niet bij elke positie.
 - **Privacy:** de ritgeschiedenis op het toestel houdt hooguit de laatste 200 bestemmingen (zoveel als het geschiedenisscherm toont).
+
+### 2026-12-18 — Coderonde: de tien voorstellen, menu en Retro-pc
+
+- **Menu:** terug uit een subpagina (bijvoorbeeld "Over") staat het menu meteen op de plek waar je was, zonder eerst bovenaan te beginnen en te verspringen. Elke menupagina houdt zijn eigen scrollpositie; een pagina die je opnieuw opent begint bovenaan.
+- **Opgeruimd:** de lege modules `data-routing`, `data-search`, `data-traffic`, `data-reports` en `data-speed` zijn weg.
+- **Material 3 eruit:** de app gebruikte er alleen nog tekst, een voortgangsbalk en de drukrimpeling van; die staan nu in `core-theme` (`components/Basics.kt`). Kleiner en geen tweede themasysteem naast `ThemeSpec`.
+- **ProGuard:** de regel die alle companion-objecten van de app bewaarde is weg; alleen wat kotlinx.serialization nodig heeft blijft.
+- **Grote bestanden gesplitst:** het menu in pagina's (`MenuDisplay`, `MenuVehicles`, `MenuPlaces`, `MenuWarnings`, `MenuOtherPages`, `MenuParts`), de standaardonderdelen in `DefaultHud`, `DefaultMapParts` en `DefaultNotices`, de ritlogica uit `LiveNavigation.kt` naar `NavigationRun.kt` en de routeplanning naar `RoutePreviewViewModel.kt`.
+- **Gedeelde hulpjes in `core-model`:** `GeoPoint.offset`, `GeoPoint.fractionAlong` en `GeoPoint.METERS_PER_DEGREE` vervangen vijf eigen berekeningen met twee verschillende constanten; `String.capitalized()` vervangt vijftien kopieën.
+- **Instellingen** worden één keer gelezen en gedeeld met alle schermen en diensten in plaats van per luisteraar opnieuw.
+- **Eén HTTP-client** voor de hele app (ook het openen van gedeelde links), met één verbindingspool.
+- **Auto:** de routekeuze wordt teruggevonden op de route zelf in plaats van door twee routes punt voor punt te vergelijken.
+- **Native bibliotheken gecomprimeerd** in de APK: de download is kleiner, de geïnstalleerde app iets groter (Android pakt ze bij installeren uit).
+- **Screenshottests:** bij opnemen wordt een referentie pas bewaard als twee tekeningen met verse lettertypen gelijk zijn, zodat een verdwaald lettertype van Robolectric geen referentie meer wordt.
+- **Thema Retro-pc** vervangt Neon-glasbuizen (dat slecht leesbaar was: donkere tekst op fel roze met scanlijnen). Dag: grijze vensters, zwarte randen met harde schaduw, marineblauwe titelbalken en petrol bureaublad. Nacht: DOS-scherm, zwart met groene tekst en amber voor wat actief is. Pixelify voor koppen, DotGothic voor tekst, VT323 voor cijfers, pixel-iconen. Wie Neon-glasbuizen gekozen had, krijgt Retro-pc. `tools/gen_themes.py` slaat Neonbuizen over.

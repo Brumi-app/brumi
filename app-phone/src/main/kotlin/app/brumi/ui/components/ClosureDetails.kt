@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import app.brumi.core.model.ReportType
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ReportBadge
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import java.time.Instant

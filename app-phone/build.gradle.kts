@@ -82,6 +82,12 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    // The APK is downloaded from GitHub: the native libraries (MapLibre) go in compressed, which makes the download
+    // some 8 MB smaller. Android unpacks them once when installing.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
 }
 
 dependencies {

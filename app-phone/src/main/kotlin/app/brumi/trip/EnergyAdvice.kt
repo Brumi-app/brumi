@@ -2,6 +2,7 @@ package app.brumi.trip
 
 import app.brumi.core.model.Format
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.capitalized
 import app.brumi.core.navigation.EnergyPlanner
 import kotlin.math.roundToInt
 
@@ -31,5 +32,5 @@ data class EnergyAdvice(
         }
 
     /** "Laadstop inplannen" or "Tankstop inplannen". */
-    val action: String get() = energy.stopWord.replaceFirstChar { it.uppercase() } + " inplannen"
+    val action: String get() = energy.stopWord.capitalized() + " inplannen"
 }

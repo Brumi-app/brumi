@@ -764,7 +764,7 @@ fun overviewCamera(points: List<GeoPoint>): MapCamera {
             300.0,
         )
     // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
-    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val metersPerDpAt15 = metersPerDpAt15(center.lat)
     val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }
@@ -785,9 +785,12 @@ fun overviewCamera(
     val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
     val northSouth = GeoPoint(minLat, center.lon).distanceTo(GeoPoint(maxLat, center.lon))
     val eastWest = GeoPoint(center.lat, minLon).distanceTo(GeoPoint(center.lat, maxLon))
-    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val metersPerDpAt15 = metersPerDpAt15(center.lat)
     // 80 % of the area, so the route does not touch the cards.
     val needed = maxOf(northSouth / (heightDp * 0.8), eastWest / (widthDp * 0.8), 300.0 / widthDp) / metersPerDpAt15
     val zoom = 15 - ln(needed) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }
+
+/** Metres per dp at zoom 15 (512 px tiles) at latitude [lat]: about 1.5 m at our latitudes. */
+private fun metersPerDpAt15(lat: Double): Double = 78_271.5 * cos(Math.toRadians(lat)) / 32_768.0

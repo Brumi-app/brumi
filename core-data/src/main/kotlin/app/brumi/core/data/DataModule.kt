@@ -38,6 +38,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 import javax.inject.Singleton
 
 @Module
@@ -61,9 +62,14 @@ object DataModule {
     ): BrumiDatabase =
         Room.databaseBuilder(context, BrumiDatabase::class.java, "brumi.db").build()
 
+    /** One client for every request: one pool of connections and threads for the whole app. */
     @Provides
     @Singleton
-    fun jsonHttp(): JsonHttp = JsonHttp()
+    fun httpClient(): OkHttpClient = JsonHttp.defaultClient()
+
+    @Provides
+    @Singleton
+    fun jsonHttp(client: OkHttpClient): JsonHttp = JsonHttp(client)
 
     @Provides
     @Singleton
@@ -108,7 +114,12 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun linkResolver(search: PlaceSearch): LinkResolver = LinkResolver(search)
+    fun linkResolver(
+        search: PlaceSearch,
+        client: OkHttpClient,
+    ): LinkResolver =
+        // Follows a short link one step at a time, on the shared connections.
+        LinkResolver(search, client.newBuilder().followRedirects(false).build())
 
     @Provides
     fun recentDestinationDao(db: BrumiDatabase): RecentDestinationDao = db.recentDestinations()

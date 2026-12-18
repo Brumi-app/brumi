@@ -33,8 +33,34 @@ data class GeoPoint(val lat: Double, val lon: Double) {
             lon + (other.lon - lon) * fraction,
         )
 
+    /** The point [northMeters] north and [eastMeters] east of this one (flat approximation; fine for short moves). */
+    fun offset(
+        northMeters: Double,
+        eastMeters: Double,
+    ) = GeoPoint(lat + northMeters / METERS_PER_DEGREE, lon + eastMeters / (METERS_PER_DEGREE * cos(lat.toRad())))
+
+    /**
+     * Where the foot of this point lies on the segment [a]–[b]: 0 at [a], 1 at [b], clamped to the segment. A local
+     * flat approximation, accurate enough for road segments.
+     */
+    fun fractionAlong(
+        a: GeoPoint,
+        b: GeoPoint,
+    ): Double {
+        val k = cos(a.lat.toRad())
+        val bx = (b.lon - a.lon) * k
+        val by = b.lat - a.lat
+        val px = (lon - a.lon) * k
+        val py = lat - a.lat
+        val len2 = bx * bx + by * by
+        return if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+    }
+
     companion object {
         const val EARTH_RADIUS = 6_371_000.0
+
+        /** Metres in one degree of latitude (and of longitude at the equator). */
+        const val METERS_PER_DEGREE = EARTH_RADIUS * PI / 180
     }
 }
 
