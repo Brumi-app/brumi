@@ -53,7 +53,8 @@ if $COMPOSE run --rm --no-deps -e PHOTON_HOME=/photon/next -e BUILD_ONLY=1 photo
   [ -d photon/next/photon_data ]; then
   $COMPOSE stop photon
   rm -rf photon/old_data && mv photon/photon_data photon/old_data && mv photon/next/photon_data photon/photon_data
-  $COMPOSE start photon
+  # "start" left the stopped container down on 2026-12-16 (search gave 502 for two days): use "up".
+  $COMPOSE up -d --no-deps photon
   rm -rf photon/old_data
   echo "$(date -Is) search: swapped"
 else
@@ -61,5 +62,6 @@ else
 fi
 rm -rf photon/next
 
-$COMPOSE up -d --no-deps graphhopper
+# Whatever happened above, search and curvy routes must be running when the update ends.
+$COMPOSE up -d --no-deps photon graphhopper
 echo "$(date -Is) done"
