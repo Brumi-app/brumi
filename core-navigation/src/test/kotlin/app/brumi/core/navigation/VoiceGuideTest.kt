@@ -83,6 +83,28 @@ class VoiceGuideTest {
     }
 
     @Test
+    fun `a trip to a shop ends at the car park and says how far the shop is`() {
+        val parked =
+            route.copy(
+                destination = Place("Jumbo", "", d.offset(100.0, 0.0)),
+                parking = Place("Markt Zuid", "", d),
+            )
+        val engine = NavigationEngine(parked)
+        val guide = VoiceGuide(parked)
+        val fixes = runBlocking { RouteSimulator(parked, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+        val prompts = fixes.mapNotNull { guide.next(engine.update(it)) }
+        assertEquals(
+            listOf(
+                "Je nadert de parkeerplaats.",
+                "Je bent bij parkeerplaats Markt Zuid. Jumbo ligt op 100 meter lopen.",
+            ),
+            prompts.takeLast(2),
+        )
+        val nearEnd = NavigationEngine(parked).let { e -> fixes.dropLast(3).map { e.update(it) }.last() }
+        assertEquals("Parkeren: Markt Zuid", nearEnd.state.instruction.road)
+    }
+
+    @Test
     fun `the short level keeps the short arrival`() {
         val engine = NavigationEngine(route)
         val guide = VoiceGuide(route, VoiceDetail.SHORT)

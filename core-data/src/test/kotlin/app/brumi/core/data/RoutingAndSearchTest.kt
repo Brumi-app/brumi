@@ -332,7 +332,8 @@ class RoutingAndSearchTest {
     @Test
     fun `photon results are parsed and limited to the region`() =
         runTest {
-            server.enqueue(MockResponse.Builder().body(PHOTON).build())
+            // One search nationwide, one close by: the same Domplein twice is one result.
+            repeat(2) { server.enqueue(MockResponse.Builder().body(PHOTON).build()) }
             val search = PhotonPlaceSearch(server.url("/").toString(), http)
             val places = search.search("Domplein", near = GeoPoint(52.09, 5.12))
 

@@ -193,7 +193,12 @@ class NavigationEngine(
                     Instruction(
                         maneuver = next.maneuver,
                         distanceMeters = roundDistance(toNext),
-                        road = if (next.maneuver == Maneuver.ARRIVE) route.destination.name else next.road,
+                        road =
+                            if (next.maneuver == Maneuver.ARRIVE) {
+                                route.parking?.let { "Parkeren: ${it.name}" } ?: route.destination.name
+                            } else {
+                                next.road
+                            },
                         towards = next.towards,
                         thenManeuver = if (showThen) after.maneuver else null,
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
