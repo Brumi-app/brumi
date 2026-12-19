@@ -907,3 +907,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Native bibliotheken gecomprimeerd** in de APK: de download is kleiner, de geïnstalleerde app iets groter (Android pakt ze bij installeren uit).
 - **Screenshottests:** bij opnemen wordt een referentie pas bewaard als twee tekeningen met verse lettertypen gelijk zijn, zodat een verdwaald lettertype van Robolectric geen referentie meer wordt.
 - **Thema Retro-pc** vervangt Neon-glasbuizen (dat slecht leesbaar was: donkere tekst op fel roze met scanlijnen). Dag: grijze vensters, zwarte randen met harde schaduw, marineblauwe titelbalken en petrol bureaublad. Nacht: DOS-scherm, zwart met groene tekst en amber voor wat actief is. Pixelify voor koppen, DotGothic voor tekst, VT323 voor cijfers, pixel-iconen. Wie Neon-glasbuizen gekozen had, krijgt Retro-pc. `tools/gen_themes.py` slaat Neonbuizen over.
+
+### 2026-12-19 — Retro-pc: geluiden van de pc-speaker
+
+- Nieuwe klankkleur `pcspeaker` ("Pc-speaker") voor het thema Retro-pc: een harde blokgolf zonder galm of echo, korte stiltes tussen de tonen (de speaker kon maar één toon tegelijk), een snelle triller een kwint hoger bij de helderste meldingen (flitser, ongeluk, te hard in een traject) en de dunne klank van het kleine luidsprekertje (geen bas). Elke melding houdt haar eigen motief. Alleen de allereerste toon zwelt in een paar milliseconden aan, zodat de autoluidsprekers niet tikken.

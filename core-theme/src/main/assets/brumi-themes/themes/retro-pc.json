@@ -35,6 +35,6 @@
     "pixel"
   ],
   "mapDecor": "classic",
-  "sound": "digital",
+  "sound": "pcspeaker",
   "iconStyle": {"weight": 1.2, "cap": "square", "join": "miter"}
 }

@@ -231,6 +231,8 @@ object AlertTones {
                 ),
             SoundStyle.SHIPBELL to
                 Voice(bell(decayScale = 0.75, clack = false), octave = 0.5, reverb = 0.3, room = 0.86, tailMs = 520),
+            // Straight from the speaker: no room, no echo, nothing to soften the buzz.
+            SoundStyle.PC_SPEAKER to Voice(Instrument(::pcSpeaker), reverb = 0.0, tailMs = 120),
             SoundStyle.PINBALL to
                 Voice(
                     bell(decayScale = 0.35, clack = true),
@@ -370,6 +372,29 @@ object AlertTones {
                 env * v
             }
         }
+
+    /**
+     * The buzzer of an old PC: a hard square wave switched on and off without a fade, short gaps between the
+     * notes (the speaker could only beep one tone at a time), a fast trill up a fifth on the brightest warnings
+     * to fake a chord, and the thin, nasal sound of the tiny speaker (no bass).
+     */
+    private fun pcSpeaker(mix: DoubleArray, start: Int, n: NoteCtx) {
+        val hold = min(n.gate * 0.82, SR * 0.3)
+        val trill = n.bright >= 0.95
+        // The very first beep swells in over a few ms, so the car speakers do not click; the rest start hard.
+        val onset = if (n.index == 0) 8.0 else 3.0
+        val step = ms(PC_TRILL_MS)
+        val thin = 1 - exp(-2 * PI * PC_SPEAKER_LOW_HZ / SR)
+        var phase = 0.0
+        var low = 0.0
+        render(mix, start, hold / SR + 0.005) { i, _ ->
+            val pitch = if (trill && (i / step) % 2 == 1) 1.5 else 1.0
+            phase += 2 * PI * n.hz * pitch / SR
+            val v = pulse(phase, n.hz * pitch, 0.5)
+            low += thin * (v - low)
+            attack(i, onset) * release(i, hold, 3.0) * (v - low)
+        }
+    }
 
     /**
      * Glass baubles and sleigh bells: an inharmonic glass ring with long, high partials, and a handful of small
@@ -864,6 +889,12 @@ object AlertTones {
     }
 
     private const val END_FADE_MS = 140.0
+
+    /** How fast the PC speaker flips between the two tones of its trill. */
+    private const val PC_TRILL_MS = 28.0
+
+    /** Below this the PC's tiny speaker gives hardly anything. */
+    private const val PC_SPEAKER_LOW_HZ = 500.0
     private const val MAX_MS = 1_150
     private const val LOUDNESS = 0.75
     private const val TARGET_RMS = 0.26

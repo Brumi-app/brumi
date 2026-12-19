@@ -29,6 +29,7 @@ enum class SoundStyle(val key: String, val label: String) {
     SCIFI("scifi", "Ruimtestation"),
     SHIPBELL("shipbell", "Scheepsbel"),
     PINBALL("pinball", "Flipperkast"),
+    PC_SPEAKER("pcspeaker", "Pc-speaker"),
     ;
 
     companion object {
