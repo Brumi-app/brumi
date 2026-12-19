@@ -29,6 +29,24 @@ internal data class ThemeDto(
     val mapDecor: String = "classic",
     /** Display words, for example "left": "bakboord". */
     val words: Map<String, String> = emptyMap(),
+    /** The instrument of the warning sounds, a [app.brumi.core.model.SoundStyle] key. */
+    val sound: String = "studio",
+    /** How the line icons and arrows are drawn in this theme. */
+    val iconStyle: IconStyleDto = IconStyleDto(),
+)
+
+/**
+ * The theme's hand in the line icons and arrows: [weight] times the line width, [cap] (round, square, butt) and
+ * [join] (round, miter, bevel) for line ends and corners, [sketch] for a doubled pencil line and [dash] for
+ * stitches (dash and gap in viewport units). Filled parts and pixel icons stay as they are.
+ */
+@Serializable
+internal data class IconStyleDto(
+    val weight: Float = 1f,
+    val cap: String? = null,
+    val join: String? = null,
+    val sketch: Boolean = false,
+    val dash: List<Float>? = null,
 )
 
 @Serializable
@@ -142,6 +160,8 @@ internal data class MapDto(
     val hazard: String? = null,
     val blockOutline: String? = null,
     val roadEdge: String? = null,
+    /** Outline of the route; when absent the road edge colour. */
+    val routeCasing: String? = null,
     val decor: String? = null,
     val decorAlt: String? = null,
     val shield: String? = null,

@@ -35,5 +35,7 @@
     "type": "dots",
     "color": "#2EA5A59E",
     "size": 14
-  }
+  },
+  "sound": "digital",
+  "iconStyle": {"weight": 1.45, "cap": "square", "join": "miter"}
 }

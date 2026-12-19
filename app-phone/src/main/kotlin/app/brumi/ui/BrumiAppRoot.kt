@@ -85,6 +85,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             .let { if (settings.satellite) it.withImagery() else it }
             .let { if (settings.map3d) it.with3d() else it }
     val isNight = rememberIsNight(settings.dayNightMode)
+    // The warnings sound in the theme's instrument, also while the screen is off.
+    LaunchedEffect(spec.sound) { appViewModel.useSoundStyle(spec.sound) }
 
     SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)
     BrumiTheme(spec, isNight) {
@@ -156,6 +158,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
                 val places by appViewModel.places.collectAsStateWithLifecycle()
                 val closures by appViewModel.closures.collectAsStateWithLifecycle()
+                val closure by appViewModel.selectedClosure.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
@@ -180,6 +183,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     places = places,
                     closures = closures,
                     onMapArea = appViewModel::mapArea,
+                    selectedClosure = closure,
+                    onClosure = appViewModel::selectClosure,
                 )
             }
             composable<SearchDest> {

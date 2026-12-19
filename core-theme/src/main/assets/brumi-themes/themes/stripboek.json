@@ -34,5 +34,7 @@
     "dx": 6.0,
     "dy": 6.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "xylophone",
+  "iconStyle": {"weight": 1.4}
 }

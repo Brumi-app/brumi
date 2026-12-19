@@ -32,5 +32,6 @@
     "color": "#402F3E2A",
     "size": 8.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "flute"
 }

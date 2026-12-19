@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,12 +53,15 @@ import app.brumi.core.model.toMark
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.SlideIn
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.ToastParams
 import app.brumi.ui.ChosenLocation
+import app.brumi.ui.components.ClosureDetailsPage
+import app.brumi.ui.components.ClosureInfo
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.SectionTitle
@@ -93,6 +95,8 @@ data class HomeUiState(
     val closures: List<MapMark> = emptyList(),
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
+    /** A closure or roadworks tapped on the map. */
+    val selectedClosure: ClosureInfo? = null,
     /** Own position, for the distance to [selectedPlace]. */
     val position: GeoPoint? = null,
     /** The driver moved the map away from the own position: the recent list makes room. */
@@ -123,6 +127,7 @@ data class HomeActions(
     val onDismissResume: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
     val onPlaceClick: (MapPlace?) -> Unit = {},
+    val onClosureClick: (RoadClosure?) -> Unit = {},
     val onMapRotated: (Boolean) -> Unit = {},
     val onNorthUp: () -> Unit = {},
 )
@@ -149,6 +154,8 @@ fun HomeRoute(
     places: List<MapPlace> = emptyList(),
     closures: List<RoadClosure> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
+    selectedClosure: ClosureInfo? = null,
+    onClosure: (RoadClosure?) -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -186,6 +193,7 @@ fun HomeRoute(
                 places = places,
                 closures = remember(closures) { closures.map { it.toMark() } },
                 selectedPlace = selectedPlace,
+                selectedClosure = selectedClosure,
                 position = position,
                 mapMoved = !follow,
                 mapRotated = rotated,
@@ -211,7 +219,14 @@ fun HomeRoute(
                 },
                 onMapMoved = { follow = false },
                 onMapArea = onMapArea,
-                onPlaceClick = { selectedPlace = it },
+                onPlaceClick = {
+                    onClosure(null)
+                    selectedPlace = it
+                },
+                onClosureClick = {
+                    selectedPlace = null
+                    onClosure(it)
+                },
                 onMapRotated = { rotated = it },
                 onNorthUp = { northUp++ },
                 onQuickPick = { pick ->
@@ -275,6 +290,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             marks = state.places.map { MapMark.Place(it.point, it) } + state.closures,
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
+            onClosureClick = actions.onClosureClick,
             onRotated = actions.onMapRotated,
             northUp = state.northUp,
         )
@@ -354,7 +370,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         null,
                         "traffic",
                         actions.onToggleTraffic,
-                        contentDescription = "Verkeer tonen",
+                        contentDescription =
+                            if (state.showTraffic) "Verkeer aan, tik om te verbergen" else "Verkeer tonen",
                         selected = state.showTraffic,
                     ),
                     Modifier,
@@ -364,7 +381,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         null,
                         "satellite",
                         actions.onToggleSatellite,
-                        contentDescription = "Satellietweergave",
+                        contentDescription =
+                            if (state.satellite) "Satellietweergave: aan" else "Satellietweergave: uit",
                         selected = state.satellite,
                     ),
                     Modifier,
@@ -393,6 +411,9 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     },
                     onClose = { actions.onPlaceClick(null) },
                 )
+            }
+            SlideIn(state.selectedClosure, Edge.BOTTOM) { info ->
+                ClosureDetailsPage(info, state.position, onClose = { actions.onClosureClick(null) })
             }
         }
     }
@@ -506,7 +527,7 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
         )
         return
     }
-    // Compact: only the last destination, with a button to the rest. The map keeps as much room as possible.
+    // Compact: the last two destinations, one tap to drive, and a button to the rest. The map keeps its room.
     Column(
         Modifier.fillMaxWidth().themedSurface().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -532,6 +553,15 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
                     contentDescription = "Alle recente bestemmingen",
                 ),
                 Modifier.fillMaxHeight(),
+            )
+        }
+        recent.getOrNull(1)?.let { second ->
+            ListRow(
+                title = second.name,
+                subtitle = "${second.address} · ${visitedLabel(second.visitedAtEpochMillis)}",
+                trailing = Format.distance(second.distanceMeters),
+                iconKey = "clock",
+                onClick = { actions.onRecent(second) },
             )
         }
     }

@@ -171,12 +171,13 @@ class ThemePackageTest {
             listOf(
                 Triple("onPanel/panel", contrast(c.onPanel, c.panel), TEXT),
                 Triple("onPanel/panelAlt", contrast(c.onPanel, c.panelAlt), TEXT),
-                Triple("onPanelMuted/panel", contrast(c.onPanelMuted, c.panel), LARGE),
+                // Read at a glance while driving: the small lines too.
+                Triple("onPanelMuted/panel", contrast(c.onPanelMuted, c.panel), TEXT),
                 Triple("onPanel/control", contrast(c.onPanel, c.control), TEXT),
                 Triple("speedNumber/control", contrast(c.speedNumber, c.control), LARGE),
-                Triple("onAccentMuted/accentDeep", contrast(c.onAccentMuted, c.accentDeep), LARGE),
-                Triple("onAccent/accent", contrast(c.onAccent, c.accent), LARGE),
-                Triple("onDanger/danger", contrast(c.onDanger, c.danger), LARGE),
+                Triple("onAccentMuted/accentDeep", contrast(c.onAccentMuted, c.accentDeep), TEXT),
+                Triple("onAccent/accent", contrast(c.onAccent, c.accent), TEXT),
+                Triple("onDanger/danger", contrast(c.onDanger, c.danger), TEXT),
                 Triple("positiveText/panel", contrast(c.positiveText, c.panel), LARGE),
                 Triple("onWarning/warning", contrast(c.onWarning, c.warning), TEXT),
                 Triple("map route/land", contrast(m.route, m.land), GRAPHIC),
@@ -185,11 +186,25 @@ class ThemePackageTest {
                 Triple("map hazard/land", contrast(m.hazard, m.land), GRAPHIC),
                 Triple("map label/land", contrast(m.label, m.land), GRAPHIC),
                 Triple("speed sign text/fill", contrast(v.speedSign.text, v.speedSign.fill), TEXT),
+                // The route stands out from the road it runs on: by itself, or by its outline.
+                Triple("route on the road", routeOnRoad(m), 1.0),
             )
         return checks
             .filter {
                 it.second < it.third
             }.map { "$themeId/${v.id}: ${it.first} = ${"%.2f".format(it.second)} (needs ${it.third})" }
+    }
+
+    /** 1 or more when the route is clear on its road: itself against the road, or its outline. */
+    private fun routeOnRoad(m: app.brumi.core.theme.tokens.MapPalette): Double {
+        val itself = minOf(contrast(m.route, m.majorRoad), contrast(m.route, m.minorRoad)) / 2.0
+        val outline =
+            minOf(
+                contrast(m.routeCasing, m.majorRoad) / 2.0,
+                contrast(m.routeCasing, m.minorRoad) / 1.8,
+                contrast(m.routeCasing, m.route) / 1.5,
+            )
+        return maxOf(itself, outline)
     }
 
     private fun contrast(a: Color, b: Color): Double {

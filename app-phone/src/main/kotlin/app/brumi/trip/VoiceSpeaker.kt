@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import app.brumi.core.model.SoundStyle
 import app.brumi.core.navigation.Alert
 import app.brumi.core.navigation.AlertSound
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -68,6 +69,18 @@ class VoiceSpeaker
 
         private val main = Handler(Looper.getMainLooper())
 
+        /**
+         * The theme's instrument for the warning sounds. Setting another one makes its sounds in the background,
+         * so the first warning after a theme change plays at once.
+         */
+        @Volatile
+        var soundStyle: SoundStyle = SoundStyle.STUDIO
+            set(value) {
+                if (field == value) return
+                field = value
+                Thread({ AlertTones.prepare(value) }, "brumi-tones").apply { priority = Thread.MIN_PRIORITY }.start()
+            }
+
         /** The warning sound playing now, and the spoken line still waiting for it to end. */
         private var playing: AudioTrack? = null
         private var pendingLine: Runnable? = null
@@ -92,8 +105,10 @@ class VoiceSpeaker
          * behind an instruction that is being spoken, so neither cuts the other off.
          */
         fun alert(alert: Alert) {
-            val samples = AlertTones.samples(alert.sound)
-            val ms = AlertTones.millis(alert.sound)
+            val style = soundStyle
+            val samples = AlertTones.samples(alert.sound, style)
+            val ms = AlertTones.millis(alert.sound, style)
+            var built: AudioTrack? = null
             try {
                 val track =
                     AudioTrack
@@ -109,6 +124,7 @@ class VoiceSpeaker
                         ).setBufferSizeInBytes(samples.size * 2)
                         .setTransferMode(AudioTrack.MODE_STATIC)
                         .build()
+                built = track
                 track.write(samples, 0, samples.size)
                 audio.requestAudioFocus(focus)
                 track.play()
@@ -119,7 +135,8 @@ class VoiceSpeaker
                     if (alert.speech == null && tts?.isSpeaking != true) audio.abandonAudioFocusRequest(focus)
                 }, ms + 150)
             } catch (_: RuntimeException) {
-                // No audio output available: the spoken line still follows.
+                // No audio output available: the spoken line still follows. A half-made track is let go.
+                if (built != null && playing !== built) built.release()
             }
             alert.speech?.let { line ->
                 val speak =
@@ -143,7 +160,12 @@ class VoiceSpeaker
         private fun create(): TextToSpeech =
             TextToSpeech(context) { status ->
                 val engine = tts ?: return@TextToSpeech
-                if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+                if (status != TextToSpeech.SUCCESS) {
+                    // No speech engine (yet): let it go, so the next prompt tries again instead of waiting forever.
+                    tts = null
+                    engine.shutdown()
+                    return@TextToSpeech
+                }
                 engine.setLanguage(DUTCH)
                 engine.setAudioAttributes(attributes)
                 engine.setOnUtteranceProgressListener(

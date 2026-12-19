@@ -38,5 +38,7 @@
     "type": "dots",
     "color": "#2ED6CAB2",
     "size": 8
-  }
+  },
+  "sound": "musicbox",
+  "iconStyle": {"weight": 1.2, "dash": [2.2, 1.3]}
 }

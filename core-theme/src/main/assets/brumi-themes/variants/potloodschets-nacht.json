@@ -9,7 +9,7 @@
     "border": "#3A3A40",
     "accent": "#DC4E3D",
     "onAccent": "#111111",
-    "danger": "#D9412E",
+    "danger": "#D5402D",
     "onDanger": "#FFFFFF",
     "positive": "#5381C6",
     "positiveText": "#668FCC",
@@ -18,7 +18,7 @@
     "scrim": "#99000000",
     "onPanelMuted": "#B8B8B8",
     "accentDeep": "#A53B2E",
-    "onAccentMuted": "#D5B1AE",
+    "onAccentMuted": "#E9D6D5",
     "control": "#212121",
     "controlBorder": "#4C4C4C",
     "warningBorder": "#958A4F",
@@ -47,7 +47,8 @@
     "label": "#C7C7C7",
     "tree": "#25401C",
     "gantry": "#999999",
-    "hazard": "#D9412E"
+    "hazard": "#D9412E",
+    "routeCasing": "#EB9C92"
   },
   "reportColors": {
     "flitser": "#D7261E",

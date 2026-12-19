@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.unit.dp
 import app.brumi.core.model.ReportType
+import app.brumi.core.model.SoundStyle
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.icons.Glyph
 import app.brumi.core.theme.icons.GlyphPart
@@ -92,11 +93,14 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             borderWidth = dto.borderWidth.dp,
             effect = effect(dto.effect),
             texture = dto.texture?.let { texture(it) },
-            icons = ThemeIcons(iconIds.map { iconSet(it) }),
+            icons = ThemeIcons(iconIds.map { styled(iconSet(it), dto.iconStyle, id) }),
             mapDecor = decor,
             words = dto.words,
             slots = slots,
             overriddenSlots = dto.slots.keys,
+            sound =
+                SoundStyle.fromKey(dto.sound)
+                    ?: throw ThemePackageException("Theme '$id': unknown sound '${dto.sound}'"),
         )
     }
 
@@ -177,6 +181,7 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         hazard = m.hazard?.let { color(it) } ?: jam,
                         blockOutline = m.blockOutline?.let { color(it) } ?: color(m.block),
                         roadEdge = m.roadEdge?.let { color(it) } ?: color(m.minorRoad),
+                        routeCasing = (m.routeCasing ?: m.roadEdge)?.let { color(it) } ?: color(m.minorRoad),
                         decor = m.decor?.let { color(it) } ?: color(m.tree),
                         decorAlt = m.decorAlt?.let { color(it) } ?: color(m.label),
                         shield = m.shield?.let { color(it) } ?: jam,
@@ -232,6 +237,62 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                 mapStyleAsset = v.mapStyle,
                 extras = v.extras.mapValues { color(it.value) },
             )
+        }
+
+    /** [set] drawn in the theme's [style]: line width, ends, corners, a sketchy double line or stitches. */
+    private fun styled(set: IconSet, style: IconStyleDto, themeId: String): IconSet {
+        if (style == IconStyleDto()) return set
+        if (style.weight !in
+            0.5f..2f
+        ) {
+            throw ThemePackageException("Theme '$themeId': icon weight ${style.weight} out of 0.5..2")
+        }
+        val cap = style.cap?.let { capOf(it) }
+        val join = style.join?.let { joinOf(it) }
+        val dash = style.dash?.toFloatArray()
+        return IconSet(
+            set.id + "+" + themeId,
+            set.glyphs.mapValues { (_, glyph) ->
+                when (glyph) {
+                    is Glyph.Pixels -> glyph
+                    is Glyph.Vector ->
+                        Glyph.Vector(
+                            glyph.viewport,
+                            glyph.parts.map { part ->
+                                if (!part.stroke) {
+                                    part
+                                } else {
+                                    GlyphPart(
+                                        part.pathData,
+                                        stroke = true,
+                                        strokeWidth = part.strokeWidth * style.weight,
+                                        cap = cap ?: part.cap,
+                                        join = join ?: part.join,
+                                        dash = dash,
+                                    )
+                                }
+                            },
+                            sketch = style.sketch,
+                        )
+                }
+            },
+        )
+    }
+
+    private fun capOf(name: String): StrokeCap =
+        when (name) {
+            "butt" -> StrokeCap.Butt
+            "square" -> StrokeCap.Square
+            "round" -> StrokeCap.Round
+            else -> throw ThemePackageException("Unknown icon cap '$name'")
+        }
+
+    private fun joinOf(name: String): StrokeJoin =
+        when (name) {
+            "miter" -> StrokeJoin.Miter
+            "bevel" -> StrokeJoin.Bevel
+            "round" -> StrokeJoin.Round
+            else -> throw ThemePackageException("Unknown icon join '$name'")
         }
 
     private fun iconSet(id: String): IconSet =

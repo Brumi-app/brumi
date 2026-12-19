@@ -39,5 +39,7 @@
     "type": "dots",
     "color": "#2E1A1A1A",
     "size": 20
-  }
+  },
+  "sound": "xylophone",
+  "iconStyle": {"weight": 1.35}
 }

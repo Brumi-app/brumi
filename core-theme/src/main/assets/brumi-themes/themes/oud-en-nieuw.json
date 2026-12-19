@@ -39,5 +39,6 @@
     "vehicle": "oudnieuw",
     "mapMarker": "neon",
     "mapDecoration": "oudnieuw"
-  }
+  },
+  "sound": "firework"
 }

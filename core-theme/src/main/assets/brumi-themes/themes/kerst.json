@@ -36,5 +36,6 @@
   "slots": {
     "vehicle": "kerst",
     "mapDecoration": "kerst"
-  }
+  },
+  "sound": "ornament"
 }

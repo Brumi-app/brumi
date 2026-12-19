@@ -55,6 +55,7 @@ class GraphHopperRouterTest {
             route.maneuvers.map { it.maneuver },
         )
         assertEquals(2, route.maneuvers[1].roundaboutExit)
+        assertEquals(2, route.maneuvers[1].exitShapeIndex)
         assertEquals("A61", route.maneuvers[2].road)
         assertTrue(route.maneuvers[2].onMotorway)
         assertTrue(route.maneuvers[2].entersMotorway)

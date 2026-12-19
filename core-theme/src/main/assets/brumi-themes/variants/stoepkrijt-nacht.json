@@ -18,7 +18,7 @@
     "scrim": "#99000000",
     "onPanelMuted": "#B6B6B9",
     "accentDeep": "#BF4D87",
-    "onAccentMuted": "#351E29",
+    "onAccentMuted": "#000000",
     "control": "#202022",
     "controlBorder": "#6F612A",
     "warningBorder": "#87685F",

@@ -49,6 +49,9 @@ data class RoadClosureDto(
     val lat: Double,
     val lon: Double,
     val end: Long? = null,
+    val start: Long? = null,
+    /** Length of the stretch along the road; null for a single point. */
+    val lengthMeters: Int? = null,
 )
 
 @Serializable
@@ -206,7 +209,18 @@ class TrafficService(
     fun closures(box: BBox, jams: Boolean = false): List<RoadClosureDto> =
         snapshot.situations
             .filter { (it.type in CLOSURE_TYPES || (jams && it.type in JAM_TYPES)) && it.line.first() in box }
-            .map { RoadClosureDto(it.id, it.type, it.description, it.line.first().lat, it.line.first().lon, it.end) }
+            .map {
+                RoadClosureDto(
+                    it.id,
+                    it.type,
+                    it.description,
+                    it.line.first().lat,
+                    it.line.first().lon,
+                    it.end,
+                    it.start,
+                    it.line.zipWithNext { a, b -> a.distanceTo(b) }.sum().toInt().takeIf { m -> m > 0 },
+                )
+            }
 
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
     /** [withFlow]: the client draws slow road as lines ("flow=1"); older apps get dots only. */

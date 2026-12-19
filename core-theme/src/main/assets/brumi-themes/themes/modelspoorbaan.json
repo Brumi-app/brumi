@@ -36,5 +36,7 @@
     "type": "dots",
     "color": "#2E82A955",
     "size": 6
-  }
+  },
+  "sound": "whistle",
+  "iconStyle": {"weight": 1.15}
 }

@@ -14,6 +14,8 @@ class GlyphPart(
     val strokeWidth: Float,
     val cap: StrokeCap,
     val join: StrokeJoin,
+    /** Dash and gap lengths in viewport units (stitches); null draws a solid line. */
+    val dash: FloatArray? = null,
 ) {
     val path: Path by lazy { PathParser().parsePathString(pathData).toPath() }
 }
@@ -21,7 +23,8 @@ class GlyphPart(
 /** A monochrome icon. Either vector parts on a square viewport, or a pixel bitmap (rows of '0' and '1'). */
 @Immutable
 sealed interface Glyph {
-    data class Vector(val viewport: Float, val parts: List<GlyphPart>) : Glyph
+    /** [sketch]: every line drawn twice, a little apart, like a pencil going over it again. */
+    data class Vector(val viewport: Float, val parts: List<GlyphPart>, val sketch: Boolean = false) : Glyph
 
     data class Pixels(val rows: List<String>) : Glyph {
         val width: Int = rows.maxOfOrNull { it.length } ?: 0

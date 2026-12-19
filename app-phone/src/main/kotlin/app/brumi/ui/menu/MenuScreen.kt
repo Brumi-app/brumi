@@ -5,40 +5,28 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.brumi.BuildConfig
@@ -47,61 +35,32 @@ import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
-import app.brumi.core.data.settings.PLACE_ICONS
 import app.brumi.core.data.settings.SavedPlace
-import app.brumi.core.map.IMAGERY_CREDITS
-import app.brumi.core.map.MapSample
-import app.brumi.core.map.PlaceholderMap
-import app.brumi.core.map.PlaceholderScene
-import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
-import app.brumi.core.model.Drive
-import app.brumi.core.model.GeoPoint
-import app.brumi.core.model.Hazard
-import app.brumi.core.model.Instruction
-import app.brumi.core.model.Lane
-import app.brumi.core.model.LaneDirection
-import app.brumi.core.model.Maneuver
-import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
-import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
-import app.brumi.core.model.VehicleType
 import app.brumi.core.model.VoiceDetail
-import app.brumi.core.model.WarningPref
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.WarningSound
-import app.brumi.core.model.formatSize
-import app.brumi.core.model.parseSize
-import app.brumi.core.navigation.RoadAhead
-import app.brumi.core.navigation.VoiceGuide
+import app.brumi.core.model.capitalized
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.components.Motion
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
-import app.brumi.core.theme.slots.InstructionParams
-import app.brumi.core.theme.slots.LaneGuidanceParams
-import app.brumi.core.theme.slots.MapPlaceParams
-import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.AppViewModel
 import app.brumi.ui.components.BACK_BUTTON
 import app.brumi.ui.components.Explanation
 import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
-import app.brumi.ui.components.ReorderableRows
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.StepperRow
 import app.brumi.ui.components.StopsEditor
-import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
 import app.brumi.ui.components.stopsSummary
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
 
 data class MenuUiState(
     val themes: List<ThemeSpec>,
@@ -327,13 +286,10 @@ enum class MenuPage(val title: String) {
     val depth: Int get() = if (this == MAIN) 0 else parent.depth + 1
 }
 
-private const val AVOID_ENFORCEMENT_TEXT =
+internal const val AVOID_ENFORCEMENT_TEXT =
     "Brumi rijdt om flitsers, politiecontroles en trajectcontroles heen, hoe ver dat ook omrijden is. " +
         "Alleen als er geen weg omheen is, blijft de route zoals hij is. " +
         "In Duitsland niet: daar gebruikt Brumi geen flitsers en controles."
-
-/** How long returning to a page waits for it to be laid out before scrolling back. */
-private const val RESTORE_WAIT_MS = 1_000L
 
 @Composable
 fun MenuScreen(
@@ -355,27 +311,13 @@ fun MenuScreen(
     var placeId by rememberSaveable { mutableStateOf(newPlace?.id) }
     var draft by remember { mutableStateOf(newPlace) }
     var warningType by rememberSaveable { mutableStateOf(initialWarning) }
-    // Each page keeps where it was scrolled to: back returns there, a page opened anew starts at the top.
-    val scroll = rememberScrollState()
-    val positions = remember { mutableMapOf<MenuPage, Int>() }
-    var returning by remember { mutableStateOf(false) }
+    // Each page has its own scroll position, so back shows the page at once where it was (one shared position
+    // first fitted the short page that was left and then jumped). A page opened anew starts at the top.
+    val scrolls = remember { mutableMapOf<MenuPage, ScrollState>() }
 
     fun open(to: MenuPage) {
-        positions[page] = scroll.value
-        returning = to.depth < page.depth
-        if (!returning) positions.remove(to)
+        if (to.depth >= page.depth) scrolls.remove(to)
         page = to
-    }
-    LaunchedEffect(page) {
-        val target = if (returning) positions[page] ?: 0 else 0
-        if (target == 0) {
-            scroll.scrollTo(0)
-            return@LaunchedEffect
-        }
-        // The page grows to its full height while it slides in: wait until it is long enough to scroll back to
-        // where it was (or give up after the animation), else the position is cut short.
-        withTimeoutOrNull(RESTORE_WAIT_MS) { snapshotFlow { scroll.maxValue }.first { it >= target } }
-        scroll.scrollTo(target)
     }
     BackHandler(enabled = page != MenuPage.MAIN) { open(page.parent) }
     ThemedBackground(Modifier.fillMaxSize()) {
@@ -400,7 +342,7 @@ fun MenuScreen(
                 SectionTitle(page.title, Modifier.weight(1f), large = true)
             }
             AnimatedContent(
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
+                modifier = Modifier.weight(1f, fill = false),
                 targetState = page,
                 transitionSpec = {
                     val forward = targetState.depth > initialState.depth
@@ -408,7 +350,8 @@ fun MenuScreen(
                 },
                 label = "menu",
             ) { target ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val scroll = scrolls.getOrPut(target) { ScrollState(0) }
+                Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (target) {
                         MenuPage.MAIN -> MainPage(state, actions) { open(it) }
                         MenuPage.DISPLAY -> DisplayPage(state, actions)
@@ -529,7 +472,7 @@ fun MenuScreen(
 }
 
 @Composable
-private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) -> Unit) {
+internal fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) -> Unit) {
     val t = BrumiTheme.current
     if (state.navigating) {
         GroupTitle("Rit")
@@ -618,452 +561,29 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
     PageRow(MenuPage.ABOUT, listOf("Versie ${state.appVersion}", "bronnen", "privacy").joinToString(" · "), open)
 }
 
-@Composable
-private fun DisplayPage(state: MenuUiState, actions: MenuActions) {
-    val t = BrumiTheme.current
-    GroupTitle("Dag en nacht")
-    DayNightMode.entries.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { mode ->
-                t.slots.actionButton(
-                    ActionButtonParams(
-                        mode.short,
-                        null,
-                        { actions.onDayNight(mode) },
-                        contentDescription = mode.label,
-                        selected = mode == state.dayNightMode,
-                    ),
-                    Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    GroupTitle("Thema")
-    state.themes.groupBy { it.group }.forEach { (group, themes) ->
-        Text(t.typography.transform(group), style = t.typography.caption, color = t.colors.onPanel)
-        themes.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { spec ->
-                    ThemeTile(
-                        spec = spec,
-                        selected = spec.id == state.selectedThemeId,
-                        isNight = t.isNight,
-                        onClick = { actions.onTheme(spec.id) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeveloperPage(state: MenuUiState, actions: MenuActions) {
-    val speed = state.simulationSpeed ?: return
-    StepperRow(
-        "Snelheid simulatie",
-        "${speed.formatFactor()}×",
-        onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
-        onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
-    )
-    // A pretend electric car, to try charging stops without Android Auto.
-    StepperRow(
-        "Test-actieradius",
-        if (state.testRangeKm == 0) "uit" else "${state.testRangeKm} km",
-        onMinus = { actions.onTestRange(state.testRangeKm - 25) },
-        onPlus = { actions.onTestRange(state.testRangeKm + 25) },
-    )
-    ListRow(
-        title = "GPS-spoor (GPX) laden",
-        subtitle =
-            if (state.trackPoints > 0) {
-                "${state.trackPoints} punten geladen: kies Spoor bij de route"
-            } else {
-                "Speelt een opgenomen rit af in plaats van GPS"
-            },
-        iconKey = "route",
-        onClick = actions.onLoadTrack,
-    )
-}
-
-@Composable
-private fun AboutPage(state: MenuUiState) {
-    val t = BrumiTheme.current
-    Text(
-        "Brumi is een navigatie-app voor Nederland, België, Luxemburg en Duitsland, voor telefoon en Android Auto, " +
-            "met live verkeer, snelheidslimieten, matrixborden en meldingen.",
-        style = t.typography.body,
-        color = t.colors.onPanel,
-    )
-    ListRow(title = "Versie", trailing = state.appVersion)
-
-    GroupTitle("Privacy")
-    Text(
-        "Je ritten blijven op je telefoon. De server krijgt alleen wat nodig is voor verkeer, limieten en meldingen, " +
-            "en bewaart geen ritgeschiedenis die naar jou te herleiden is.",
-        style = t.typography.body,
-        color = t.colors.onPanel,
-    )
-
-    GroupTitle("Bronnen")
-    ABOUT_SOURCES.forEach { (title, what) ->
-        Column {
-            Text(title, style = t.typography.label, color = t.colors.onPanel)
-            Text(what, style = t.typography.caption, color = t.colors.onPanel)
-        }
-    }
-}
-
-@Composable
-private fun VehiclesPage(state: MenuUiState, actions: MenuActions, onEdit: (Vehicle) -> Unit) {
-    val t = BrumiTheme.current
-    Text(
-        "Tik op een voertuig om ermee te rijden. De kaart toont dan alleen laadpunten met een passende stekker en " +
-            "tankstations met de juiste brandstof.",
-        style = t.typography.body,
-        color = t.colors.onPanel,
-    )
-    state.vehicles.forEach { v ->
-        ListRow(
-            title = v.title.ifEmpty { "Voertuig" },
-            subtitle = v.summary.ifEmpty { "Geen gegevens" },
-            selected = v.id == state.activeVehicleId,
-            onClick = { actions.onSelectVehicle(v.id) },
-            actionIcon = "edit",
-            actionLabel = "${v.title} wijzigen",
-            onAction = { onEdit(v) },
-        )
-    }
-    ListRow(
-        title = "Geen voertuig",
-        subtitle = "Alle laad- en tankstations zichtbaar",
-        selected = state.activeVehicleId == null || state.vehicles.none { it.id == state.activeVehicleId },
-        onClick = { actions.onSelectVehicle(null) },
-    )
-    t.slots.actionButton(
-        ActionButtonParams(
-            "Voertuig toevoegen",
-            "pin_add",
-            { onEdit(Vehicle(id = UUID.randomUUID().toString(), description = "")) },
-        ),
-        Modifier.fillMaxWidth(),
-    )
-}
-
-/**
- * Description, licence plate, type, drive and, for a vehicle that charges, its plugs; then its size and weight,
- * which the routes keep to.
- */
-@Composable
-private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) -> Unit, onDelete: () -> Unit) {
-    val t = BrumiTheme.current
-    val description = rememberTextFieldState(vehicle.description)
-    val plate = rememberTextFieldState(vehicle.plate)
-    var type by remember(vehicle.id) { mutableStateOf(vehicle.type) }
-    var drive by remember(vehicle.id) { mutableStateOf(vehicle.drive) }
-    var plugs by remember(vehicle.id) { mutableStateOf(vehicle.plugs) }
-    val height = rememberTextFieldState(vehicle.heightM?.formatSize().orEmpty())
-    val width = rememberTextFieldState(vehicle.widthM?.formatSize().orEmpty())
-    val length = rememberTextFieldState(vehicle.lengthM?.formatSize().orEmpty())
-    val weight = rememberTextFieldState(vehicle.weightT?.formatSize().orEmpty())
-    val axleLoad = rememberTextFieldState(vehicle.axleLoadT?.formatSize().orEmpty())
-    var trailer by remember(vehicle.id) { mutableStateOf(vehicle.trailer) }
-    var hazmat by remember(vehicle.id) { mutableStateOf(vehicle.hazmat) }
-    var tempo100 by remember(vehicle.id) { mutableStateOf(vehicle.tempo100) }
-    TextInputRow("Omschrijving", description, placeholder = "Bijvoorbeeld: Tesla Model 3")
-    TextInputRow("Kenteken", plate, placeholder = "AB-123-C", capitals = true)
-
-    GroupTitle("Soort voertuig")
-    TileGrid(VehicleType.entries, { it == type }, { it.label }, { it.icon }) { type = if (it == type) null else it }
-
-    GroupTitle("Brandstof")
-    Choices(Drive.entries, drive, { it.label }, { null }) { drive = it }
-
-    if (drive?.charges == true) {
-        GroupTitle("Stekkers")
-        Explanation(
-            "Kies alle stekkers die passen. Zonder keuze toont de kaart alle laadpunten.",
-        )
-        TileGrid(PLUG_ORDER, { it in plugs }, { it.longLabel }, { it.icon }) { c ->
-            plugs = if (c in plugs) plugs - c else plugs + c
-        }
-    }
-
-    val heavy = type == VehicleType.TRUCK || type == VehicleType.BUS
-    if (type != VehicleType.MOTORCYCLE) {
-        GroupTitle("Afmetingen en gewicht")
-        Explanation(
-            "De route mijdt bruggen, tunnels en wegen waar je voertuig te hoog, te breed, te lang of te zwaar " +
-                "voor is, en onderweg zie je de snelheid die voor je voertuig geldt. Gewicht is het toegestane " +
-                "totaalgewicht van het kentekenbewijs. Vul in wat je weet; leeg laten mag." +
-                if (type == VehicleType.TRUCK) " Onbekende maten rekenen als de grootste vrachtwagen." else "",
-        )
-        if (!heavy) ToggleRow("Met aanhanger of caravan", trailer, { trailer = it })
-        val combined = if (trailer) " (met aanhanger)" else ""
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextInputRow("Hoogte in m$combined", height, Modifier.weight(1f), placeholder = "2,1", decimal = true)
-            TextInputRow("Breedte in m$combined", width, Modifier.weight(1f), placeholder = "2,3", decimal = true)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextInputRow("Lengte in m$combined", length, Modifier.weight(1f), placeholder = "12", decimal = true)
-            TextInputRow(
-                "Max. gewicht in ton$combined",
-                weight,
-                Modifier.weight(1f),
-                placeholder = "3,5",
-                decimal = true,
-            )
-        }
-        if (heavy) {
-            TextInputRow("Asdruk in ton (zwaarste as)", axleLoad, placeholder = "11,5", decimal = true)
-        }
-        if (type == VehicleType.TRUCK) ToggleRow("Gevaarlijke stoffen (ADR)", hazmat, { hazmat = it })
-        if (type == VehicleType.BUS || trailer) {
-            ToggleRow(
-                if (type == VehicleType.BUS) "Tempo 100 (100 km/u-keuring)" else "Tempo 100-plaat op de aanhanger",
-                tempo100,
-                { tempo100 = it },
-            )
-        }
-    }
-
-    t.slots.actionButton(
-        ActionButtonParams(
-            "Opslaan",
-            "check",
-            {
-                onSave(
-                    vehicle.copy(
-                        description = description.text.toString().trim(),
-                        plate =
-                            plate.text
-                                .toString()
-                                .trim()
-                                .uppercase(),
-                        type = type,
-                        drive = drive,
-                        plugs = if (drive?.charges == true) plugs else emptySet(),
-                        heightM = parseSize(height.text, 1.0..5.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        widthM = parseSize(width.text, 1.0..3.5).takeIf { type != VehicleType.MOTORCYCLE },
-                        lengthM = parseSize(length.text, 2.0..30.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        weightT = parseSize(weight.text, 0.3..60.0).takeIf { type != VehicleType.MOTORCYCLE },
-                        axleLoadT = parseSize(axleLoad.text, 1.0..20.0).takeIf { heavy },
-                        trailer = trailer && !heavy && type != VehicleType.MOTORCYCLE,
-                        hazmat = hazmat && type == VehicleType.TRUCK,
-                        tempo100 = tempo100 && (type == VehicleType.BUS || (trailer && !heavy)),
-                    ),
-                )
-            },
-            ButtonEmphasis.Primary,
-        ),
-        Modifier.fillMaxWidth(),
-    )
-    if (!isNew) {
-        t.slots.actionButton(
-            ActionButtonParams("Verwijderen", "trash", onDelete, ButtonEmphasis.Danger),
-            Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/** My places in their order: tap to change, drag the handle to move, a button to add one (up to [MAX_MY_PLACES]). */
-@Composable
-private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlace) -> Unit) {
-    val t = BrumiTheme.current
-    Text(
-        "Thuis, Werk en je eigen plaatsen. Ze staan bovenaan als je gaat zoeken, de meest gebruikte eerst. " +
-            "Alleen op deze telefoon bewaard.",
-        style = t.typography.body,
-        color = t.colors.onPanel,
-    )
-    // Drag a row by its handle to move it; the others make room while it moves.
-    ReorderableRows(
-        items = state.myPlaces,
-        key = { it.id },
-        label = { it.name },
-        onMove = { p, by -> actions.onMoveMyPlace(p.id, by) },
-    ) { p, _, dragging ->
-        ListRow(
-            title = p.name.ifEmpty { "Plaats" },
-            subtitle = p.place?.let { addressOf(it) } ?: "Nog geen adres",
-            iconKey = p.icon,
-            selected = dragging,
-            onClick = { onEdit(p) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-    if (state.myPlaces.size < MAX_MY_PLACES) {
-        t.slots.actionButton(
-            ActionButtonParams(
-                "Plaats toevoegen",
-                "pin_add",
-                { onEdit(newMyPlace()) },
-            ),
-            Modifier.fillMaxWidth(),
-        )
-    } else {
-        Text("Je hebt het maximum van $MAX_MY_PLACES plaatsen.", style = t.typography.caption, color = t.colors.onPanel)
-    }
-}
-
-/** Name and icon (Thuis and Werk keep theirs), and the address, chosen in the search. */
-@Composable
-private fun PlaceEditor(
-    place: MyPlace,
-    isNew: Boolean,
-    onAddress: (MyPlace) -> Unit,
-    onSave: (MyPlace) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val t = BrumiTheme.current
-    val name = rememberTextFieldState(place.name)
-    var icon by remember(place.id) { mutableStateOf(place.icon) }
-
-    fun current() =
-        place.copy(
-            name =
-                name.text
-                    .toString()
-                    .trim()
-                    .ifEmpty { "Plaats" },
-            icon = icon,
-        )
-    if (!place.fixed) {
-        TextInputRow("Naam", name, placeholder = "Bijvoorbeeld: Sportschool")
-        GroupTitle("Icoon")
-        PLACE_ICONS.chunked(ICONS_PER_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { key ->
-                    t.slots.actionButton(
-                        ActionButtonParams(null, key, { icon = key }, contentDescription = key, selected = key == icon),
-                        Modifier.weight(1f),
-                    )
-                }
-                repeat(ICONS_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-    GroupTitle("Adres")
-    ListRow(
-        title = place.place?.name ?: "Nog geen adres",
-        subtitle = place.place?.detail?.ifBlank { null },
-        iconKey = "pin",
-        trailing = if (place.place == null) "Kiezen ›" else "Wijzigen ›",
-        onClick = { onAddress(current()) },
-    )
-    t.slots.actionButton(
-        ActionButtonParams("Opslaan", "check", { onSave(current()) }, ButtonEmphasis.Primary),
-        Modifier.fillMaxWidth(),
-    )
-    if (!isNew && (!place.fixed || place.place != null)) {
-        t.slots.actionButton(
-            ActionButtonParams(
-                if (place.fixed) "Adres wissen" else "Verwijderen",
-                "trash",
-                onDelete,
-                ButtonEmphasis.Danger,
-            ),
-            Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-private const val ICONS_PER_ROW = 5
-
-private fun addressOf(p: Place): String = listOf(p.name, p.detail).filter { it.isNotBlank() }.joinToString(", ")
-
-/** Buttons to pick one of [options]; tapping the chosen one again leaves it open. */
-@Composable
-private fun <T> Choices(
-    options: List<T>,
-    chosen: T?,
-    label: (T) -> String,
-    icon: (T) -> String?,
-    onChoose: (T?) -> Unit,
-) {
-    val t = BrumiTheme.current
-    options.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { o ->
-                t.slots.actionButton(
-                    ActionButtonParams(
-                        label(o),
-                        icon(o),
-                        { onChoose(if (o == chosen) null else o) },
-                        selected = o == chosen,
-                    ),
-                    Modifier.weight(1f),
-                )
-            }
-            repeat(2 - row.size) { Box(Modifier.weight(1f)) }
-        }
-    }
-}
-
-/** Square tiles, three to a row, with the icon above the name; [selected] tells which are on. */
-@Composable
-private fun <T> TileGrid(
-    options: List<T>,
-    selected: (T) -> Boolean,
-    label: (T) -> String,
-    icon: (T) -> String?,
-    onTap: (T) -> Unit,
-) {
-    val t = BrumiTheme.current
-    options.chunked(TILES_PER_ROW).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { o ->
-                t.slots.actionButton(
-                    ActionButtonParams(label(o), icon(o), { onTap(o) }, selected = selected(o), stacked = true),
-                    Modifier.weight(1f).aspectRatio(1f),
-                )
-            }
-            repeat(TILES_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
-        }
-    }
-}
-
-private const val TILES_PER_ROW = 3
-
-private val PLUG_ORDER =
-    listOf(Connector.CCS2, Connector.TYPE2, Connector.CHADEMO, Connector.TESLA, Connector.TYPE1, Connector.CCS1)
-
-private val Connector.longLabel: String
-    get() =
-        when (this) {
-            Connector.CCS2 -> "CCS snelladen"
-            Connector.TYPE2 -> "Type 2 laadpaal"
-            Connector.CHADEMO -> "CHAdeMO snelladen"
-            Connector.TESLA -> "Tesla"
-            Connector.TYPE1 -> "Type 1"
-            Connector.CCS1 -> "CCS1"
-        }
-
 /** A row that opens a page, with its current settings below the name. */
 @Composable
-private fun PageRow(page: MenuPage, summary: String, open: (MenuPage) -> Unit) {
+internal fun PageRow(page: MenuPage, summary: String, open: (MenuPage) -> Unit) {
     ListRow(title = page.title, subtitle = summary, trailing = "›", onClick = { open(page) })
 }
 
-private fun MenuUiState.routeSummary(): String =
+internal fun MenuUiState.routeSummary(): String =
     listOfNotNull(
         "${routePreference.label} route",
         "geen snelwegen".takeIf { avoidMotorways },
         "geen tol".takeIf { avoidTolls },
         "geen veerboten".takeIf { avoidFerries },
         "geen controles".takeIf { avoidEnforcement },
-    ).joinToString(", ").replaceFirstChar { it.uppercase() }
+    ).joinToString(", ").capitalized()
 
-private fun MenuUiState.mapSummary(): String =
+internal fun MenuUiState.mapSummary(): String =
     listOfNotNull("3D".takeIf { map3d }, "laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })
         .joinToString(", ")
         .ifEmpty { "Geen extra's" }
-        .replaceFirstChar { it.uppercase() }
+        .capitalized()
 
 /** Short name for the day and night buttons, so it fits on one line in wide fonts too. */
-private val DayNightMode.short: String
+internal val DayNightMode.short: String
     get() =
         when (this) {
             DayNightMode.SUN -> "Automatisch"
@@ -1071,297 +591,3 @@ private val DayNightMode.short: String
             DayNightMode.DAY -> "Dag"
             DayNightMode.NIGHT -> "Nacht"
         }
-
-private val ABOUT_SOURCES =
-    listOf(
-        "OpenStreetMap" to "Kaartgegevens, tankstations en snelheidslimieten · © OpenStreetMap-bijdragers (ODbL)",
-        "OpenFreeMap" to "Kaarttegels",
-        "Valhalla (FOSSGIS)" to "Routes",
-        "Photon (Komoot)" to "Zoeken naar adressen en plaatsen",
-        "NDW" to "Verkeer, files, matrixborden en laadpalen in Nederland",
-        "Luchtfoto's" to IMAGERY_CREDITS.removePrefix("Luchtfoto's: "),
-        "MapLibre" to "Kaartweergave",
-    )
-
-private val SIM_SPEEDS = listOf(0.5f, 1f, 2f, 4f, 8f)
-
-private fun Float.formatFactor(): String = if (this % 1f == 0f) toInt().toString() else toString().replace('.', ',')
-
-/** Small live preview of a theme: its own map colours, vehicle and a panel, drawn by that theme itself. */
-@Composable
-private fun ThemeTile(spec: ThemeSpec, selected: Boolean, isNight: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val outer = BrumiTheme.current
-    Column(
-        modifier
-            .semantics { this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        val frame = if (selected) Modifier.border(3.dp, outer.colors.accent, outer.shapes.controlShape) else Modifier
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.3f)
-                .then(frame)
-                .padding(3.dp)
-                .clip(outer.shapes.controlShape),
-        ) {
-            BrumiTheme(spec, isNight) {
-                val inner = BrumiTheme.current
-                PlaceholderMap(Modifier.fillMaxSize(), PlaceholderScene.City, showRoute = true, zoom = 1.6f)
-                inner.slots.vehicle(VehicleParams(size = 26.dp), Modifier.align(Alignment.Center))
-                Box(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(4.dp)
-                        .themedSurface(shape = inner.shapes.badgeShape, withEffect = false)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text("Aa", style = inner.typography.caption, color = inner.colors.onPanel)
-                }
-            }
-        }
-        Text(spec.name, style = outer.typography.caption, color = outer.colors.onPanel, maxLines = 2)
-    }
-}
-
-/** An empty place for My places, with a fresh id. */
-private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")
-
-/** Every kind of warning, with what the driver chose for it; tap one to change it. */
-@Composable
-private fun WarningKinds(
-    state: MenuUiState,
-    actions: MenuActions,
-    onOpen: (ReportType) -> Unit,
-) {
-    val t = BrumiTheme.current
-    GroupTitle("Per soort")
-    Explanation(
-        "Kies per soort of je hem op de kaart ziet en wat je hoort. Zo hou je alleen over wat jij belangrijk vindt.",
-    )
-    WARNING_ORDER.forEach { type ->
-        val pref = state.warnings[type]
-        ListRow(
-            title = type.fullName,
-            subtitle = warningSummary(pref),
-            trailing = "›",
-            onClick = { onOpen(type) },
-            // Hear what this kind sounds like now, without opening it.
-            actionIcon = "volume".takeIf { pref.sound != WarningSound.NONE },
-            actionLabel = "Beluister ${type.fullName.lowercase()}",
-            onAction = { actions.onPreviewWarning(type, pref.sound) }.takeIf { pref.sound != WarningSound.NONE },
-        )
-    }
-}
-
-/** On the map or not, and no sound, a tone, or a tone with a spoken line, for one kind of warning. */
-@Composable
-private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActions) {
-    val t = BrumiTheme.current
-    val pref = state.warnings[type]
-    GroupTitle(type.fullName)
-    ToggleRow(
-        "Op de kaart tonen",
-        pref.onMap,
-        { on -> actions.onWarnings(state.warnings.with(type, pref.copy(onMap = on))) },
-    )
-    MapPreview(
-        if (pref.onMap) "Zo staat het op de kaart." else "Niet op de kaart.",
-        hazard = if (pref.onMap) sampleHazard(type) else null,
-        stretch = pref.onMap && (type in RoadAhead.STRETCH_TYPES || type == ReportType.AVERAGE_SPEED_CHECK),
-        end =
-            Hazard(type, RoadAhead.SECTION_END, 0).takeIf {
-                pref.onMap && type == ReportType.AVERAGE_SPEED_CHECK
-            },
-    )
-    GroupTitle("Wat je hoort")
-    // Every choice with a sound can be heard before choosing it, with the speaker at the end of its row.
-    WarningSound.entries.forEach { sound ->
-        val audible = sound != WarningSound.NONE
-        ListRow(
-            title = sound.label,
-            subtitle = sound.description,
-            selected = sound == pref.sound,
-            onClick = { actions.onWarnings(state.warnings.with(type, pref.copy(sound = sound))) },
-            actionIcon = "volume".takeIf { audible },
-            actionLabel = "Beluister ${sound.label.lowercase()}".takeIf { audible },
-            onAction = { actions.onPreviewWarning(type, sound) }.takeIf { audible },
-        )
-    }
-    // The end of a section follows the same choice: a closing tone, the average spoken, and a summary in view.
-    if (type == ReportType.AVERAGE_SPEED_CHECK && pref.sound != WarningSound.NONE) {
-        GroupTitle("Aan het einde")
-        ListRow(
-            title = "Einde trajectcontrole",
-            subtitle =
-                if (pref.sound == WarningSound.SPOKEN) {
-                    "Een toon, je gemiddelde snelheid gesproken en in beeld"
-                } else {
-                    "Een toon en je gemiddelde snelheid in beeld"
-                },
-            actionIcon = "volume",
-            actionLabel = "Beluister het einde",
-            onAction = { actions.onPreviewSectionEnd(pref.sound) },
-        )
-    }
-    if (type.isEnforcement) {
-        Explanation(
-            "In Duitsland toont Brumi geen flitsers en controles, wat je hier ook kiest.",
-        )
-    }
-}
-
-/** The switch for the tone when driving too fast, with a speaker to hear it first. */
-@Composable
-private fun SpeedingRow(state: MenuUiState, actions: MenuActions) {
-    ToggleRow(
-        "Geluid bij te hard rijden",
-        state.speedWarningSound,
-        actions.onSpeedWarningSound,
-        actionIcon = "volume",
-        actionLabel = "Beluister de toon",
-        onAction = actions.onPreviewSpeeding,
-    )
-}
-
-/** What lane guidance adds: the instruction as the trip shows it, with the lanes below it when it is on. */
-@Composable
-private fun LanesSample(on: Boolean) {
-    val t = BrumiTheme.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        t.slots.instructionBanner(InstructionParams(SAMPLE_TURN), Modifier.fillMaxWidth())
-        if (on) t.slots.laneGuidance(LaneGuidanceParams(SAMPLE_LANES), Modifier)
-        Explanation(
-            if (on) "Zo zie je bij een afslag welke rijstroken je kunt nemen." else "Zonder rijstroken bij de afslag.",
-            muted = true,
-        )
-    }
-}
-
-private val SAMPLE_TURN = Instruction(Maneuver.SLIGHT_RIGHT, 600, "A12", towards = "Utrecht", exitNumber = "16")
-private val SAMPLE_LANES =
-    listOf(
-        Lane(listOf(LaneDirection.THROUGH), recommended = false),
-        Lane(listOf(LaneDirection.THROUGH), recommended = false),
-        Lane(listOf(LaneDirection.THROUGH, LaneDirection.SLIGHT_RIGHT), recommended = true),
-        Lane(listOf(LaneDirection.SLIGHT_RIGHT), recommended = true),
-    )
-
-/** The charging locations and fuel stations the switches put on the map, as the map draws them zoomed in. */
-@Composable
-private fun PlacesSample(state: MenuUiState) {
-    val places =
-        listOfNotNull(
-            SAMPLE_CHARGER.takeIf { state.showCharging },
-            SAMPLE_FUEL.takeIf { state.showFuel },
-        )
-    MapPreview(
-        if (places.isEmpty()) {
-            "Geen laadpalen of tankstations op de kaart."
-        } else {
-            "Zo staan ze op de kaart als je inzoomt: vrije plekken, vermogen en prijs, en dichtbij de beheerder of het merk."
-        },
-        places = places.map { MapPlaceParams(it, expanded = true, count = true) },
-    )
-}
-
-/** A small piece of map in the theme with [hazard] or [places] on it, and what it shows in words. */
-@Composable
-private fun MapPreview(
-    caption: String,
-    hazard: Hazard? = null,
-    places: List<MapPlaceParams> = emptyList(),
-    stretch: Boolean = false,
-    end: Hazard? = null,
-) {
-    val t = BrumiTheme.current
-    GroupTitle("Voorbeeld")
-    MapSample(
-        Modifier
-            .fillMaxWidth()
-            .height(150.dp)
-            .clip(t.shapes.controlShape),
-        hazard = hazard,
-        places = places,
-        stretch = stretch,
-        end = end,
-    )
-    Explanation(
-        caption,
-        muted = true,
-        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-    )
-}
-
-/**
- * A warning of [type] with the text the map gives it: a jam its delay (as RoadAhead), roadworks and closures the
- * description from NDW with how long they last, a driver's report its kind.
- */
-private fun sampleHazard(type: ReportType) =
-    when (type) {
-        ReportType.TRAFFIC_JAM -> Hazard(type, "Vertraging +8 min", 0)
-        ReportType.ROADWORK ->
-            Hazard(type, RoadAhead.eventLabel(type, "Werkzaamheden", 1_200.0), 0, until = "tot vr 18:00")
-        ReportType.AVERAGE_SPEED_CHECK -> Hazard(type, "${type.fullName} · 4,2 km", 0)
-        ReportType.ROAD_CLOSED ->
-            Hazard(type, RoadAhead.eventLabel(type, "Weg dicht", 800.0), 0, until = "tot morgen 06:00")
-        else -> Hazard(type, type.fullName, 0)
-    }
-
-private val SAMPLE_CHARGER =
-    MapPlace(
-        id = "sample-charger",
-        kind = PlaceKind.CHARGING,
-        point = GeoPoint(0.0, 0.0),
-        name = "Fastned",
-        available = 3,
-        total = 8,
-        maxKw = 300,
-        pricePerKwh = 0.59,
-    )
-
-private val SAMPLE_FUEL =
-    MapPlace(id = "sample-fuel", kind = PlaceKind.FUEL, point = GeoPoint(0.0, 0.0), name = "Shell")
-
-private fun warningSummary(pref: WarningPref): String =
-    listOf(if (pref.onMap) "Op de kaart" else "Niet op de kaart", pref.sound.label.lowercase()).joinToString(" · ")
-
-private val WARNING_ORDER =
-    listOf(
-        ReportType.SPEED_CAMERA,
-        ReportType.AVERAGE_SPEED_CHECK,
-        ReportType.POLICE,
-        ReportType.TRAFFIC_JAM,
-        ReportType.ACCIDENT,
-        ReportType.ROAD_CLOSED,
-        ReportType.ROADWORK,
-        ReportType.HAZARD,
-        ReportType.STOPPED_VEHICLE,
-        ReportType.BREAKDOWN,
-        ReportType.BAD_ROAD,
-    )
-
-/** Kort, normaal or uitgebreid, each with sample prompts made by the voice guide itself. */
-@Composable
-private fun VoicePage(state: MenuUiState, actions: MenuActions) {
-    val t = BrumiTheme.current
-    VoiceDetail.entries.forEach { d ->
-        ListRow(
-            title = d.label,
-            subtitle = d.description,
-            selected = d == state.voiceDetail,
-            onClick = { actions.onVoiceDetail(d) },
-            actionIcon = "volume",
-            actionLabel = "Beluister ${d.label.lowercase()}",
-            onAction = { actions.onPreviewVoice(d) },
-        )
-        Text(
-            VoiceGuide.examples(d).joinToString("\n") { "“$it”" },
-            style = t.typography.caption,
-            color = t.colors.onPanelMuted,
-            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-        )
-    }
-}

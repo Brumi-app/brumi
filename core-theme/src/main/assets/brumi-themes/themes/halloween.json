@@ -6,6 +6,7 @@
   "night": "halloween-dag",
   "fonts": {
     "display": "creepster",
+    "number": "righteous",
     "body": "nunito",
     "displayWeight": 800
   },
@@ -39,5 +40,7 @@
     "vehicle": "halloween",
     "mapMarker": "neon",
     "mapDecoration": "halloween"
-  }
+  },
+  "sound": "theremin",
+  "iconStyle": {"weight": 1.1}
 }

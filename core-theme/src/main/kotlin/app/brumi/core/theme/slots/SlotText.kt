@@ -5,6 +5,7 @@ import app.brumi.core.model.Hazard
 import app.brumi.core.model.Instruction
 import app.brumi.core.model.Maneuver
 import app.brumi.core.model.SectionCheck
+import app.brumi.core.model.capitalized
 import app.brumi.core.theme.ResolvedTheme
 
 /**
@@ -39,7 +40,7 @@ internal object SlotText {
             i.exitNumber != null -> Format.roadLine(i)
             i.roundaboutExit != null -> "Rotonde · ${Format.roadLine(i)}"
             i.maneuver == Maneuver.STRAIGHT -> i.towards?.let { "${i.road} richting $it" } ?: i.road
-            else -> "${maneuverWord(t, i.maneuver).replaceFirstChar { it.uppercase() }} · ${i.road}"
+            else -> "${maneuverWord(t, i.maneuver).capitalized()} · ${i.road}"
         }
 
     fun thenLine(t: ResolvedTheme, i: Instruction): String? {

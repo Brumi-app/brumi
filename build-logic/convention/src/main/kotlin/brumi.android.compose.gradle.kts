@@ -18,7 +18,7 @@ dependencies {
     "implementation"(catalog.lib("compose-ui"))
     "implementation"(catalog.lib("compose-ui-graphics"))
     "implementation"(catalog.lib("compose-foundation"))
-    "implementation"(catalog.lib("compose-material3"))
+    "implementation"(catalog.lib("compose-material-ripple"))
     "implementation"(catalog.lib("compose-ui-tooling-preview"))
     "debugImplementation"(catalog.lib("compose-ui-tooling"))
     "testImplementation"(bom)

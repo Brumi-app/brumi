@@ -33,5 +33,7 @@
     "color": "#40000000",
     "size": 6.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "musicbox",
+  "iconStyle": {"weight": 0.9, "cap": "butt", "join": "miter"}
 }

@@ -36,5 +36,7 @@
   "mapDecor": "classic",
   "slots": {
     "vehicle": "bouwsteentjes"
-  }
+  },
+  "sound": "xylophone",
+  "iconStyle": {"weight": 1.35}
 }

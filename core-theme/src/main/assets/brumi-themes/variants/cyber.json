@@ -50,7 +50,8 @@
     "decor": "#FCEE0A",
     "decorAlt": "#2A3A66",
     "shield": "#FCEE0A",
-    "onShield": "#08070F"
+    "onShield": "#08070F",
+    "routeCasing": "#585304"
   },
   "reportColors": {
     "flitser": "#D7261E",

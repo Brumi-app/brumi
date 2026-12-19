@@ -47,5 +47,7 @@
   "words": {
     "cameraLabel": "Scan-cam",
     "hazard": "▲ {LABEL} · {distance}"
-  }
+  },
+  "sound": "synthwave",
+  "iconStyle": {"weight": 1.1, "cap": "square", "join": "miter"}
 }

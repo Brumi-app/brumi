@@ -7,9 +7,9 @@
     "panelAlt": "#262626",
     "onPanel": "#EDE5DE",
     "border": "#6F5A2A",
-    "accent": "#D1495B",
+    "accent": "#CB4758",
     "onAccent": "#FFFFFF",
-    "danger": "#D1495B",
+    "danger": "#CB4758",
     "onDanger": "#FFFFFF",
     "positive": "#5DBB8C",
     "positiveText": "#6FC399",
@@ -47,7 +47,8 @@
     "label": "#D7C6B7",
     "tree": "#2C3F1D",
     "gantry": "#B6977C",
-    "hazard": "#CC3347"
+    "hazard": "#CC3347",
+    "routeCasing": "#E3909B"
   },
   "reportColors": {
     "flitser": "#D7261E",

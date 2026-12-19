@@ -31,5 +31,7 @@
   "effect": {
     "type": "none"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "xylophone",
+  "iconStyle": {"weight": 1.2, "sketch": true}
 }

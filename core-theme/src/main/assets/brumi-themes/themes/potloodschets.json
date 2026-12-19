@@ -39,5 +39,7 @@
     "type": "scanlines",
     "color": "#2EDCE6F0",
     "size": 14
-  }
+  },
+  "sound": "harp",
+  "iconStyle": {"weight": 0.9, "sketch": true}
 }

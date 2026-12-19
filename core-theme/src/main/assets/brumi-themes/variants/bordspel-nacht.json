@@ -18,7 +18,7 @@
     "scrim": "#99000000",
     "onPanelMuted": "#BDB8B3",
     "accentDeep": "#AC2B35",
-    "onAccentMuted": "#D6A9AC",
+    "onAccentMuted": "#E9D1D3",
     "control": "#212121",
     "controlBorder": "#624B37",
     "warningBorder": "#957A2C",
@@ -47,7 +47,8 @@
     "label": "#D7C6B7",
     "tree": "#253F1D",
     "gantry": "#B6977C",
-    "hazard": "#E63946"
+    "hazard": "#E63946",
+    "routeCasing": "#F18D94"
   },
   "reportColors": {
     "flitser": "#D7261E",

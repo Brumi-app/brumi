@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.brumi.BuildConfig
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.history.RecentDestinationDao
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.road.TrafficFeed
@@ -28,6 +29,7 @@ import app.brumi.core.model.ReportType
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.SoundMode
+import app.brumi.core.model.SoundStyle
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.WarningSound
@@ -39,6 +41,7 @@ import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
 import app.brumi.trip.TripRepository
 import app.brumi.trip.VoiceSpeaker
+import app.brumi.ui.components.ClosureInfo
 import app.brumi.update.ApkInstaller
 import app.brumi.update.InstallState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -221,12 +224,33 @@ class AppViewModel
 
         val allHistory: StateFlow<List<RecentDestination>> =
             historyRepository
-                .recent(limit = 200)
+                .recent(limit = RecentDestinationDao.KEEP_RECENT)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         fun clearHistory() = launch { historyRepository.clear() }
 
         fun deleteHistory(id: Long) = launch { historyRepository.delete(id) }
+
+        /** A closure or roadworks tapped on the free map, with its road once known. */
+        private val closureInfo = MutableStateFlow<ClosureInfo?>(null)
+        val selectedClosure: StateFlow<ClosureInfo?> = closureInfo
+
+        fun selectClosure(closure: RoadClosure?) {
+            closureInfo.value = closure?.let { ClosureInfo(it) }
+            closure ?: return
+            viewModelScope.launch {
+                val place =
+                    try {
+                        search.reverse(closure.point)
+                    } catch (_: ServiceException) {
+                        null
+                    }
+                if (closureInfo.value?.closure == closure) {
+                    val road = place?.let { listOf(it.name, it.detail).filter(String::isNotBlank).joinToString(", ") }
+                    closureInfo.value = ClosureInfo(closure, road?.ifBlank { null }, lookingUp = false)
+                }
+            }
+        }
 
         /** The point chosen with a long press, with its address once known. */
         private val chosen = MutableStateFlow<ChosenLocation?>(null)
@@ -305,6 +329,11 @@ class AppViewModel
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
 
         fun setMap3d(on: Boolean) = launch { settingsRepository.setMap3d(on) }
+
+        /** The chosen theme's instrument for the warning sounds. */
+        fun useSoundStyle(style: SoundStyle) {
+            speaker.soundStyle = style
+        }
 
         fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
 

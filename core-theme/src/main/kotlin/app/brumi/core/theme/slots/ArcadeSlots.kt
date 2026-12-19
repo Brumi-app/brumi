@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +32,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.ReportType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.Text
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 
@@ -64,7 +66,15 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
             .padding(12.dp),
     ) {
         Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            PaperNote(p, Modifier.width(214.dp))
+            // Far from the next turn the note folds into a small one; a tap on either switches.
+            if (p.instructionCollapsed) {
+                t.slots.compactInstruction(
+                    CompactInstructionParams(p.instruction, p.actions.onToggleInstruction),
+                    Modifier,
+                )
+            } else {
+                PaperNote(p, Modifier.width(230.dp))
+            }
             p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.width(320.dp)) }
             p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
             p.debugContent?.invoke()
@@ -81,13 +91,15 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
                     Modifier.widthIn(max = 360.dp),
                 )
             }
-            p.reroute?.let {
-                t.slots.rerouteAdvice(
-                    RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
-                    Modifier.widthIn(max = 360.dp),
-                )
-            }
             if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+            p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
+        }
+        // A faster route on offer: in the middle of the screen, so road name and lanes keep their place.
+        p.reroute?.let {
+            t.slots.rerouteAdvice(
+                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                Modifier.align(Alignment.Center).padding(horizontal = 16.dp).widthIn(max = 360.dp),
+            )
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             MiniMap(Modifier.size(112.dp))
@@ -120,6 +132,7 @@ private fun PaperNote(p: NavigationHudParams, modifier: Modifier) {
             .rotate(-1.5f)
             .drawBehind { drawRect(shadow, Offset(4.dp.toPx(), 5.dp.toPx()), size) }
             .background(paper)
+            .clickable(role = Role.Button, onClick = p.actions.onToggleInstruction)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -128,16 +141,31 @@ private fun PaperNote(p: NavigationHudParams, modifier: Modifier) {
             style = t.typography.label.copy(fontSize = 12.sp, letterSpacing = 1.sp),
             color = title,
         )
-        Text(
-            Format.distance(i.distanceMeters),
-            style = t.typography.display.copy(fontSize = 26.sp, lineHeight = 28.sp),
-            color = ink,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemedIcon(i.maneuver.iconKey, ink, size = 34.dp)
+            Text(
+                Format.distance(i.distanceMeters),
+                style = t.typography.display.copy(fontSize = 26.sp, lineHeight = 28.sp),
+                color = ink,
+            )
+        }
         Text(
             line,
             style = t.typography.display.copy(fontSize = 17.sp, lineHeight = 21.sp, fontWeight = null),
             color = ink,
         )
+        i.thenManeuver?.let { then ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ThemedIcon(then.iconKey, title, size = 18.dp)
+                Text(
+                    listOfNotNull("daarna ${SlotText.maneuverWord(t, then)}", i.thenRoad).joinToString(" · "),
+                    style = t.typography.label.copy(fontSize = 13.sp),
+                    color = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         p.hazard?.let {
             Text(
                 SlotText.hazard(t, it, p.speed.limitKmh, p.speed.currentKmh).uppercase(),
@@ -196,8 +224,34 @@ private fun ScoreStack(p: NavigationHudParams, modifier: Modifier) {
                     ).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckButton(p.sound.iconKey, "Geluid", p.actions.onToggleSound)
+            DeckButton(
+                p.sound.iconKey,
+                "${p.sound.label}. Tik voor ${p.sound.next().label.lowercase()}",
+                p.actions.onToggleSound,
+            )
             DeckButton(null, "Menu", p.actions.onMenu, label = "II")
+        }
+        p.soundHint?.let {
+            Text(
+                it.uppercase(),
+                style = t.typography.label.copy(fontSize = 10.sp),
+                color = c.onPanel,
+                modifier = Modifier.themedSurface(withEffect = false).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DeckButton("locate", "Kaart centreren", p.actions.onLocate)
+            p.actions.onAddStop?.let { DeckButton("pin_add", "Tussenstop toevoegen", it) }
+        }
+        val near =
+            listOfNotNull(
+                p.actions.onFindParking?.let { Triple("parking", "Parkeren bij je bestemming", it) },
+                p.actions.onFindCharging?.let { Triple("charge", "Laden bij je bestemming", it) },
+            )
+        if (near.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                near.forEach { (icon, label, action) -> DeckButton(icon, label, action) }
+            }
         }
     }
 }
@@ -339,10 +393,23 @@ private fun ArcadeCar(p: VehicleParams, modifier: Modifier) {
     }
 }
 
-/** A speed camera box with a pink frame. */
+/** A speed camera as a pixel camera box; any other report as a framed box with its pixel icon in its colour. */
 @Composable
 private fun ArcadeCamera(p: MapMarkerParams, modifier: Modifier) {
-    val m = BrumiTheme.map
+    val t = BrumiTheme.current
+    val m = t.map
+    if (p.hazard.type != ReportType.SPEED_CAMERA) {
+        val (fill, _) = markerColors(t, p.hazard.type)
+        Box(
+            modifier
+                .size(34.dp)
+                .background(m.block)
+                .border(3.dp, fill)
+                .semantics { contentDescription = p.hazard.label },
+            contentAlignment = Alignment.Center,
+        ) { ThemedIcon(p.hazard.type.key, fill, size = 20.dp) }
+        return
+    }
     Canvas(modifier.size(width = 54.dp, height = 34.dp).semantics { contentDescription = p.hazard.label }) {
         drawPixels(
             listOf(

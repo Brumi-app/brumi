@@ -55,7 +55,7 @@ class NavigationSession
         /** Starts a trip along [TripRepository.route] unless one is already running. */
         fun start(mode: TripMode) {
             if (_run.value != null) return
-            val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            val s = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + keepGoing("de rit"))
             scope = s
             _run.value =
                 NavigationRun(

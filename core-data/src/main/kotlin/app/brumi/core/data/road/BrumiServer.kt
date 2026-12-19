@@ -190,6 +190,8 @@ object BrumiServer {
                 description = x.string("description").orEmpty(),
                 point = GeoPoint(x.double("lat") ?: return@mapNotNull null, x.double("lon") ?: return@mapNotNull null),
                 until = x["end"]?.jsonPrimitive?.longOrNull,
+                since = x["start"]?.jsonPrimitive?.longOrNull,
+                lengthMeters = x["lengthMeters"]?.jsonPrimitive?.intOrNull,
             )
         }
 

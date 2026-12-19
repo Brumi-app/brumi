@@ -1,8 +1,12 @@
 package app.brumi.trip
 
+import android.content.Context
+import app.brumi.core.model.Country
+import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.navigation.TrackPoint
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,11 +29,21 @@ data class TripSummary(
 /** A change to the stops: [place] was [added] or taken off; null for other changes (planned stops, destination). */
 data class StopEdit(val place: Place?, val added: Boolean = false, val moved: Boolean = false)
 
-/** The trip being planned or driven. Kept in memory only: no trip history leaves the device. */
+/**
+ * The trip being planned or driven. Kept in memory; only the destination of a running trip is also written on this
+ * device, so a trip Android ended in the background can be resumed. No trip history leaves the device.
+ */
 @Singleton
 class TripRepository
     @Inject
-    constructor() {
+    constructor(
+        @ApplicationContext context: Context?,
+    ) {
+        /** Without a context (tests): nothing is written. */
+        constructor() : this(null)
+
+        private val saved = context?.getSharedPreferences("brumi-trip", Context.MODE_PRIVATE)
+
         var destination: Place? = null
         var route: Route? = null
 
@@ -121,12 +135,54 @@ class TripRepository
         /** Reports sent during the current trip. */
         var reportsMade: Int = 0
 
-        /** The last trip that was stopped before arriving, so it can be resumed from the start screen. */
-        private val stopped = MutableStateFlow<Place?>(null)
+        /**
+         * The last trip that was stopped before arriving, so it can be resumed from the start screen. After the app
+         * was ended in the background during a trip, that trip.
+         */
+        private val stopped = MutableStateFlow<Place?>(readActive())
         val unfinished: StateFlow<Place?> = stopped
 
         fun markUnfinished(place: Place?) {
             stopped.value = place
+        }
+
+        /** A trip to [place] runs now ([place] null: none runs): remembered on this device for a restart. */
+        fun markActive(place: Place?) {
+            (saved ?: return)
+                .edit()
+                .apply {
+                    if (place == null) {
+                        clear()
+                    } else {
+                        putString(KEY_NAME, place.name)
+                        putString(KEY_DETAIL, place.detail)
+                        putString(KEY_LAT, place.point.lat.toString())
+                        putString(KEY_LON, place.point.lon.toString())
+                        putString(KEY_COUNTRY, place.country.name)
+                    }
+                }.apply()
+        }
+
+        private fun readActive(): Place? {
+            val saved = saved ?: return null
+            val name = saved.getString(KEY_NAME, null) ?: return null
+            val lat = saved.getString(KEY_LAT, null)?.toDoubleOrNull() ?: return null
+            val lon = saved.getString(KEY_LON, null)?.toDoubleOrNull() ?: return null
+            val country =
+                runCatching {
+                    Country.valueOf(
+                        saved.getString(KEY_COUNTRY, null)!!,
+                    )
+                }.getOrDefault(Country.OTHER)
+            return Place(name, saved.getString(KEY_DETAIL, null).orEmpty(), GeoPoint(lat, lon), country)
+        }
+
+        private companion object {
+            const val KEY_NAME = "name"
+            const val KEY_DETAIL = "detail"
+            const val KEY_LAT = "lat"
+            const val KEY_LON = "lon"
+            const val KEY_COUNTRY = "country"
         }
 
         /** The summary of the trip that just ended, shown once on the arrival screen. */

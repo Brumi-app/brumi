@@ -36,7 +36,6 @@ object FontLibrary {
 
     private val families: Map<String, FontFamily> by lazy {
         mapOf(
-            "inter" to variable(R.font.inter),
             // Brumi's own type, as on the website: Unbounded for headings and distances, Figtree for the rest.
             "figtree" to variable(R.font.figtree, min = 300),
             "unbounded" to variable(R.font.unbounded, min = 200),
@@ -60,7 +59,8 @@ object FontLibrary {
                     Font(R.font.rajdhani_medium, FontWeight.Medium),
                     Font(R.font.rajdhani_bold, FontWeight.Bold),
                 ),
-            // Fonts of the other themes (prototype), cut down to Latin letters.
+            // Fonts of the other themes (prototype). Every font file is cut down to Latin letters, punctuation, arrows and
+            // symbols (fontTools subset, no hinting): see docs/ontwikkelplan.md, "Lettertypen".
             "bitter" to variable(R.font.bitter),
             "bungee" to single(R.font.bungee),
             "caveat" to variable(R.font.caveat, max = 700),

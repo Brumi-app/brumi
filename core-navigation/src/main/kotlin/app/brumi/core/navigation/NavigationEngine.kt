@@ -15,7 +15,6 @@ import app.brumi.core.model.SpeedProfile
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -171,11 +170,16 @@ class NavigationEngine(
         val along = snap.along
         val remaining = max(0.0, total - along)
 
-        val next = route.maneuvers.firstOrNull { it.shapeIndex > segment } ?: route.maneuvers.last()
+        val current = route.maneuvers.lastOrNull { it.shapeIndex <= segment }
+        // Driving round a roundabout: its instruction ("neem de 2e afslag") stays until the exit is taken.
+        val onRoundabout =
+            current?.takeIf { it.maneuver == Maneuver.ROUNDABOUT && (it.exitShapeIndex ?: -1) > segment }
+        val next = onRoundabout ?: route.maneuvers.firstOrNull { it.shapeIndex > segment } ?: route.maneuvers.last()
         val nextIndex = route.maneuvers.indexOf(next)
         val after = route.maneuvers.getOrNull(nextIndex + 1)
-        val current = route.maneuvers.lastOrNull { it.shapeIndex <= segment }
-        val maneuverAlong = cumulative[next.shapeIndex.coerceIn(0, cumulative.lastIndex)]
+        // On the roundabout the distance counts down to its exit.
+        val maneuverPoint = onRoundabout?.exitShapeIndex ?: next.shapeIndex
+        val maneuverAlong = cumulative[maneuverPoint.coerceIn(0, cumulative.lastIndex)]
         val toNext = max(0.0, maneuverAlong - along)
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
@@ -197,7 +201,12 @@ class NavigationEngine(
                         exitNumber = next.exitNumber,
                         roundaboutExit = next.roundaboutExit,
                     ),
-                lanes = lanesFor(next, toNext, maneuverAlong, along, current?.onMotorway ?: false),
+                lanes =
+                    if (onRoundabout != null) {
+                        emptyList()
+                    } else {
+                        lanesFor(next, toNext, maneuverAlong, along, current?.onMotorway ?: false)
+                    },
                 speed =
                     SpeedInfo(
                         limitKmh = speedProfile?.limitAt(along),
@@ -247,7 +256,7 @@ class NavigationEngine(
      * at the average speed of the whole route (which put "0 min" on the screen for the last minutes in town).
      * Without times per stretch, the share of the route's time.
      */
-    private fun plannedSecondsFrom(along: Double): Double {
+    fun plannedSecondsFrom(along: Double): Double {
         val legs = route.maneuvers
         if (legs.none { it.durationSeconds > 0 }) {
             return if (total >
@@ -322,13 +331,7 @@ class NavigationEngine(
     private fun project(p: GeoPoint, i: Int): Snap {
         val a = route.points[i]
         val b = route.points[i + 1]
-        val k = cos(Math.toRadians(a.lat))
-        val bx = (b.lon - a.lon) * k
-        val by = b.lat - a.lat
-        val px = (p.lon - a.lon) * k
-        val py = p.lat - a.lat
-        val len2 = bx * bx + by * by
-        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val t = p.fractionAlong(a, b)
         val point = a.lerp(b, t)
         return Snap(i, point, cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t, p.distanceTo(point))
     }

@@ -32,5 +32,6 @@
     "type": "checker",
     "color": "#2EB5B5B0",
     "size": 2
-  }
+  },
+  "iconStyle": {"weight": 1.05, "cap": "square", "join": "miter"}
 }

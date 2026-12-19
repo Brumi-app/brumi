@@ -1,15 +1,15 @@
 package app.brumi.core.theme
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.brumi.core.theme.components.PressRipple
 import app.brumi.core.theme.icons.ThemeIcons
 import app.brumi.core.theme.slots.ThemeSlots
 import app.brumi.core.theme.tokens.MapPalette
@@ -36,17 +36,26 @@ val LocalBrumiTheme =
     }
 
 /**
- * Provides the theme to everything inside [content]. Material components underneath get a colour scheme
- * derived from the theme tokens, so they follow the theme too.
+ * Provides the theme to everything inside [content], with the ink of a tap and the colour of selected text in the
+ * theme's accent.
  */
 @Composable
 fun BrumiTheme(spec: ThemeSpec, isNight: Boolean, content: @Composable () -> Unit) {
     val resolved = remember(spec, isNight) { ResolvedTheme(spec, isNight) }
-    val scheme = remember(resolved) { resolved.colors.toMaterialScheme() }
-    CompositionLocalProvider(LocalBrumiTheme provides resolved) {
-        MaterialTheme(colorScheme = scheme, content = content)
-    }
+    val selection =
+        remember(resolved) {
+            val accent = resolved.colors.accent
+            TextSelectionColors(handleColor = accent, backgroundColor = accent.copy(alpha = SELECTION_ALPHA))
+        }
+    CompositionLocalProvider(
+        LocalBrumiTheme provides resolved,
+        LocalIndication provides PressRipple,
+        LocalTextSelectionColors provides selection,
+        content = content,
+    )
 }
+
+private const val SELECTION_ALPHA = 0.4f
 
 /** Shorthand accessors: `BrumiTheme.colors.accent`, `BrumiTheme.slots.toast(...)`. */
 object BrumiTheme {
@@ -68,32 +77,4 @@ object BrumiTheme {
     val slots: ThemeSlots
         @Composable @ReadOnlyComposable
         get() = LocalBrumiTheme.current.slots
-}
-
-private fun ThemeColors.toMaterialScheme(): ColorScheme {
-    val base = if (isDark) darkColorScheme() else lightColorScheme()
-    return base.copy(
-        primary = accent,
-        onPrimary = onAccent,
-        primaryContainer = accent,
-        onPrimaryContainer = onAccent,
-        secondary = positive,
-        onSecondary = onAccent,
-        background = background,
-        onBackground = onPanel,
-        surface = panel,
-        onSurface = onPanel,
-        surfaceVariant = panelAlt,
-        onSurfaceVariant = onPanel,
-        surfaceContainer = panel,
-        surfaceContainerHigh = panelAlt,
-        surfaceContainerHighest = panelAlt,
-        surfaceContainerLow = panel,
-        surfaceContainerLowest = panel,
-        outline = border,
-        outlineVariant = border,
-        error = danger,
-        onError = onDanger,
-        scrim = scrim,
-    )
 }

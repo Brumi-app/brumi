@@ -7,7 +7,7 @@
     "panelAlt": "#372D15",
     "onPanel": "#E6E6E6",
     "border": "#3A3A40",
-    "accent": "#D84046",
+    "accent": "#D43F45",
     "onAccent": "#FFFFFF",
     "danger": "#C1272D",
     "onDanger": "#FFFFFF",
@@ -47,7 +47,8 @@
     "label": "#C7C7C7",
     "tree": "#19431B",
     "gantry": "#999999",
-    "hazard": "#D42B31"
+    "hazard": "#D42B31",
+    "routeCasing": "#E88B8F"
   },
   "reportColors": {
     "flitser": "#D7261E",

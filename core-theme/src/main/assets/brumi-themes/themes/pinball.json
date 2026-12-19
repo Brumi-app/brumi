@@ -37,5 +37,6 @@
     "hazardNotice": "neon",
     "vehicle": "neon",
     "mapMarker": "neon"
-  }
+  },
+  "sound": "pinball"
 }

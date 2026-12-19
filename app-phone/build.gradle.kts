@@ -71,6 +71,9 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            // Phones and car head units run ARM; the x86 builds of MapLibre (some 27 MB) are only for emulators,
+            // which use the debug build.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             // Empty until our own server runs: reports and live traffic are then switched off.
             buildConfigField("String", "BRUMI_URL", "\"${secret("BRUMI_SERVER_URL") ?: ""}\"")
         }
@@ -78,6 +81,12 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // The APK is downloaded from GitHub: the native libraries (MapLibre) go in compressed, which makes the download
+    // some 8 MB smaller. Android unpacks them once when installing.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
 }
 

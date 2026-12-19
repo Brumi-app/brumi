@@ -27,5 +27,7 @@
   "effect": {
     "type": "none"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "sound": "vibes",
+  "iconStyle": {"weight": 0.85, "cap": "butt", "join": "miter"}
 }

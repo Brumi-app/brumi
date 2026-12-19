@@ -13,6 +13,7 @@ import app.brumi.core.model.RoadReport
 import app.brumi.core.model.RouteReport
 import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.capitalized
 import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
 import kotlin.math.roundToInt
@@ -346,7 +347,7 @@ class RoadAhead(
                     if (side ==
                         null
                     ) {
-                        it.replaceFirstChar(Char::uppercase)
+                        it.capitalized()
                     } else {
                         it
                     }

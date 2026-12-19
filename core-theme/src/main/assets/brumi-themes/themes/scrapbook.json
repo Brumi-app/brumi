@@ -38,5 +38,7 @@
     "type": "dots",
     "color": "#2EB8915F",
     "size": 10
-  }
+  },
+  "sound": "musicbox",
+  "iconStyle": {"weight": 1.0, "sketch": true}
 }
