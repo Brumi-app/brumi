@@ -118,20 +118,29 @@ class LiveNavigationViewModel
 /**
  * Zoom by speed: close in at walking and town speeds (17), wider the faster the car goes (14.6 at 130 km/h), so the
  * road ahead covers a similar number of seconds; on the motorway a little wider still (14.2 at 130 km/h). Shortly
- * before a turn (250 m, on the motorway 600 m) it comes in a bit, so the exit is easy to see. Not for lane
- * guidance: the map does not draw lanes, so coming in closer for them only hid the road ahead.
+ * before a turn (250 m, on the motorway 600 m) it comes in a bit, so the exit is easy to see. When the junction with
+ * lane guidance is near ([laneAhead] metres; 150 m in town, 350 m on the motorway, coming in from twice that), close
+ * enough to see its lanes,
+ * which the map then draws on the road: not earlier, when coming in close only hid the road ahead.
  */
 internal fun followZoom(
     onMotorway: Boolean,
     toManeuver: Double,
     maneuver: Maneuver,
     speedKmh: Int,
+    laneAhead: Double? = null,
 ): Double {
     val fast = ((speedKmh - SLOW_KMH) / (FAST_KMH - SLOW_KMH)).coerceIn(0.0, 1.0)
     val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM) - if (onMotorway) MOTORWAY_ZOOM_OUT else 0.0
     val turnAhead = maneuver != Maneuver.STRAIGHT && maneuver != Maneuver.ARRIVE
     val near = if (onMotorway) 600.0 else 250.0
-    return if (turnAhead && toManeuver < near) (base + TURN_ZOOM_IN).coerceAtMost(CLOSE_ZOOM) else base
+    val usual = if (turnAhead && toManeuver < near) (base + TURN_ZOOM_IN).coerceAtMost(CLOSE_ZOOM) else base
+    if (laneAhead == null) return usual
+    // Coming in gradually over the stretch before (twice the distance), not in one jump.
+    val reach = if (onMotorway) LANE_ZOOM_MOTORWAY_M else LANE_ZOOM_TOWN_M
+    val close = ((2 * reach - laneAhead) / reach).coerceIn(0.0, 1.0)
+    val lanes = if (onMotorway) LANE_ZOOM_MOTORWAY else LANE_ZOOM
+    return usual + close * (lanes - usual).coerceAtLeast(0.0)
 }
 
 internal const val SLOW_KMH = 30.0
@@ -145,6 +154,15 @@ internal const val WIDE_ZOOM = 14.6
 internal const val MOTORWAY_ZOOM_OUT = 0.4
 
 internal const val TURN_ZOOM_IN = 0.8
+
+/** Close enough for lanes of 3.5 m to be about 18 pixels wide in town, 12 on the motorway (more road ahead). */
+internal const val LANE_ZOOM = 18.0
+
+internal const val LANE_ZOOM_MOTORWAY = 17.4
+
+internal const val LANE_ZOOM_TOWN_M = 150.0
+
+internal const val LANE_ZOOM_MOTORWAY_M = 350.0
 
 /**
  * Whether the instruction may fold small: only while the next real action is still far away
@@ -243,12 +261,14 @@ fun LiveNavigationRoute(
                                     update.distanceToManeuverMeters,
                                     nav.instruction.maneuver,
                                     nav.speed.currentKmh,
+                                    laneAhead = update.laneGuide?.distanceMeters,
                                 ),
                             bearing = update.bearing,
                             tilt = navigationTilt(BrumiTheme.current.map),
                             follow = follow,
                         ),
                 routePoints = live.route?.points.orEmpty(),
+                laneGuide = update.laneGuide,
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,

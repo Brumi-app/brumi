@@ -222,6 +222,11 @@ class NavigationEngineTest {
             engine.update(LocationFix(GeoPoint(corner.lat - meters / 111_195.0, 5.0), 13.9)).state.lanes
         assertEquals(exitFirst, before(350))
         assertEquals(turn, before(150))
+        // The map draws the lanes of the same junction, on the road up to just past it.
+        val guide = engine.update(LocationFix(GeoPoint(corner.lat - 100 / 111_195.0, 5.0), 13.9)).laneGuide!!
+        assertEquals(turn, guide.lanes)
+        assertEquals(1, guide.follow)
+        assertEquals(70.0, guide.distanceMeters, 1.0)
     }
 
     @Test

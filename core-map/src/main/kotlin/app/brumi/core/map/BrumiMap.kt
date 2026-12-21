@@ -33,6 +33,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
+import app.brumi.core.model.LaneGuide
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
@@ -123,6 +124,8 @@ fun ThemedMap(
     onRotated: ((Boolean) -> Unit)? = null,
     /** Raise to turn the map back to north. */
     northUp: Int = 0,
+    /** The lanes of the junction ahead, drawn on the road with the route line in its lane; null: none. */
+    lanes: LaneGuide? = null,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -160,6 +163,7 @@ fun ThemedMap(
             onAlternativeClick,
             onRotated,
             northUp,
+            lanes,
         )
     }
 }
@@ -205,6 +209,7 @@ private fun BrumiMap(
     onAlternativeClick: ((Int) -> Unit)?,
     onRotated: ((Boolean) -> Unit)?,
     northUp: Int,
+    lanes: LaneGuide?,
 ) {
     val theme = BrumiTheme.current
     val context = LocalContext.current
@@ -345,6 +350,10 @@ private fun BrumiMap(
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(
             if (route.size >= 2) MapStyle.routeGeoJson(route) else """{"type":"FeatureCollection","features":[]}""",
         )
+    }
+
+    LaunchedEffect(style, lanes) {
+        style?.getSourceAs<GeoJsonSource>(LaneLayers.SOURCE)?.setGeoJson(LaneLayers.geoJson(lanes))
     }
 
     LaunchedEffect(style, traffic) {

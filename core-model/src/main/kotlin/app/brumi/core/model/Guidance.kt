@@ -221,3 +221,38 @@ data class ToastMessage(val text: String, val undoLabel: String? = null, val sec
 /** A closure or roadworks in the area as a callout on the map. */
 fun RoadClosure.toMark(now: Long = System.currentTimeMillis()): MapMark.Report =
     MapMark.Report(point, Hazard(type, description, 0, until = untilLabel(until, now)), ambient = true, closure = this)
+
+/**
+ * The lanes of the junction ahead, for the map: the stretch of road to draw them on (along the route, ending just
+ * past the junction), the lanes from left to right, the lane the route line follows, and how far away the
+ * junction still is.
+ */
+data class LaneGuide(
+    val points: List<GeoPoint>,
+    val lanes: List<Lane>,
+    /** Index in [lanes] of the lane the route line runs in: one of the recommended ones. */
+    val follow: Int,
+    val distanceMeters: Double,
+    val onMotorway: Boolean,
+) {
+    companion object {
+        /** A lane as wide as a Dutch or German motorway lane, in metres. */
+        const val LANE_WIDTH_M = 3.5
+
+        /**
+         * Which recommended lane the route line follows: for a turn or exit to the right the rightmost, to the left
+         * the leftmost, otherwise the middle one.
+         */
+        fun followLane(lanes: List<Lane>, maneuver: Maneuver): Int {
+            val picks = lanes.indices.filter { lanes[it].recommended }
+            if (picks.isEmpty()) return lanes.size / 2
+            return when (maneuver) {
+                Maneuver.RIGHT, Maneuver.SHARP_RIGHT, Maneuver.SLIGHT_RIGHT, Maneuver.EXIT_RIGHT -> picks.last()
+                Maneuver.LEFT, Maneuver.SHARP_LEFT, Maneuver.SLIGHT_LEFT, Maneuver.EXIT_LEFT, Maneuver.U_TURN ->
+                    picks
+                        .first()
+                else -> picks[picks.size / 2]
+            }
+        }
+    }
+}

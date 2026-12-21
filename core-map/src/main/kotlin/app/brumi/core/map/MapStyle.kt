@@ -77,6 +77,16 @@ object MapStyle {
                         },
                     )
                 }
+                putJsonObject(LaneLayers.SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
                 putJsonObject(ROUTE_SOURCE) {
                     put("type", "geojson")
                     put(
@@ -229,6 +239,8 @@ object MapStyle {
                     paint = mapOf("line-color" to c(m.route), "line-width" to zoomed(8 to 4.0, 18 to 16.0)),
                 ),
             )
+            // The lanes of the junction ahead, on top of the route they replace there.
+            addAll(LaneLayers.layers(m))
             // Live traffic on top of the route: jams and busy stretches in the theme's colours, closures and
             // roadworks dashed in the hazard colour.
             val level =
@@ -452,7 +464,7 @@ object MapStyle {
     private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
         layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))
 
-    private fun layer(
+    internal fun layer(
         id: String,
         type: String,
         sourceLayer: String? = null,
