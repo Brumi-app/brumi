@@ -440,7 +440,12 @@ private fun BrumiMap(
                 duration.toInt(),
                 false,
                 object : MapLibreMap.CancelableCallback {
-                    override fun onCancel() = Unit
+                    // The next fix comes before a move ends and takes over from where the camera is: catching up
+                    // is over then too. Waiting only for a finish kept it going for good, and the vehicle jumped
+                    // from fix to fix instead of gliding with the map.
+                    override fun onCancel() {
+                        catchingUp = false
+                    }
 
                     override fun onFinish() {
                         catchingUp = false

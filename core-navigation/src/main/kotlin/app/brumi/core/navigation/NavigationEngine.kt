@@ -109,7 +109,8 @@ class NavigationEngine(
 
     /**
      * Lanes to show, only when there is a choice to make. First the next maneuver: from [LANES_TOWN_METERS]
-     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point. Otherwise,
+     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point, but only
+     * once no other junction with a lane choice lies in between (until then, that junction's lanes). Otherwise,
      * off the motorway, the next junction you cross straight on (a crossing with turn lanes at traffic lights)
      * from [LANES_THROUGH_METERS] before it. Junctions already passed never count.
      */
@@ -125,6 +126,12 @@ class NavigationEngine(
         val turning = next.maneuver != Maneuver.STRAIGHT && next.maneuver != Maneuver.ARRIVE
         val window = (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS)
         if (turning && toNext <= if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) {
+            // Another junction with lanes comes first (at a cloverleaf, the exit for the other direction just
+            // before yours): its lanes, so the driver gets past it; the maneuver's own lanes only after it. Shown
+            // early, "keep right" for the second exit sends the driver off at the first.
+            ahead
+                .firstOrNull { (at, lanes) -> at < window.start && choice(lanes) }
+                ?.let { return it.second }
             val lanes =
                 ahead
                     .filter { it.first in window }

@@ -1,12 +1,14 @@
 package app.brumi.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -114,24 +116,22 @@ class LiveNavigationViewModel
     }
 
 /**
- * Zoom by speed: close in at walking and town speeds (17), wider the faster the car goes (about 15.1 at
- * 130 km/h), so the road ahead covers a similar number of seconds. Just before a turn it zooms in on the
- * junction so the exit is easy to see, and while lane guidance shows, closer still so the lanes are visible.
+ * Zoom by speed: close in at walking and town speeds (17), wider the faster the car goes (14.6 at 130 km/h), so the
+ * road ahead covers a similar number of seconds; on the motorway a little wider still (14.2 at 130 km/h). Shortly
+ * before a turn (250 m, on the motorway 600 m) it comes in a bit, so the exit is easy to see. Not for lane
+ * guidance: the map does not draw lanes, so coming in closer for them only hid the road ahead.
  */
 internal fun followZoom(
     onMotorway: Boolean,
     toManeuver: Double,
     maneuver: Maneuver,
     speedKmh: Int,
-    lanesShown: Boolean = false,
 ): Double {
-    // With lane guidance on screen the map comes in close enough to see the lanes themselves.
-    if (lanesShown) return LANE_ZOOM
     val fast = ((speedKmh - SLOW_KMH) / (FAST_KMH - SLOW_KMH)).coerceIn(0.0, 1.0)
-    val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM)
+    val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM) - if (onMotorway) MOTORWAY_ZOOM_OUT else 0.0
     val turnAhead = maneuver != Maneuver.STRAIGHT && maneuver != Maneuver.ARRIVE
-    val near = if (onMotorway) 800.0 else 250.0
-    return if (turnAhead && toManeuver < near) (base + 0.8).coerceAtMost(CLOSE_ZOOM) else base
+    val near = if (onMotorway) 600.0 else 250.0
+    return if (turnAhead && toManeuver < near) (base + TURN_ZOOM_IN).coerceAtMost(CLOSE_ZOOM) else base
 }
 
 internal const val SLOW_KMH = 30.0
@@ -140,9 +140,11 @@ internal const val FAST_KMH = 130.0
 
 internal const val CLOSE_ZOOM = 17.0
 
-internal const val WIDE_ZOOM = 15.1
+internal const val WIDE_ZOOM = 14.6
 
-internal const val LANE_ZOOM = 18.2
+internal const val MOTORWAY_ZOOM_OUT = 0.4
+
+internal const val TURN_ZOOM_IN = 0.8
 
 /**
  * Whether the instruction may fold small: only while the next real action is still far away
@@ -170,6 +172,12 @@ fun LiveNavigationRoute(
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
+    // The phone is the navigation: the screen stays on for as long as the trip is on screen.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
     var follow by rememberSaveable { mutableStateOf(true) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var overviewOpen by rememberSaveable { mutableStateOf(false) }
@@ -235,7 +243,6 @@ fun LiveNavigationRoute(
                                     update.distanceToManeuverMeters,
                                     nav.instruction.maneuver,
                                     nav.speed.currentKmh,
-                                    lanesShown = nav.lanes.isNotEmpty(),
                                 ),
                             bearing = update.bearing,
                             tilt = navigationTilt(BrumiTheme.current.map),

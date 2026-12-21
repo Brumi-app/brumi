@@ -205,6 +205,26 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `an exit before the turn shows its own lanes first, the turn's lanes only after it`() {
+        // Like a cloverleaf (Heerenveen, from Wolvega to Joure): first the exit for the other direction, where
+        // the right lane leaves, then the exit to take, from the right lane.
+        val exitFirst =
+            listOf(Lane(listOf(LaneDirection.THROUGH), true), Lane(listOf(LaneDirection.SLIGHT_RIGHT), false))
+        val turn = listOf(Lane(listOf(LaneDirection.THROUGH), false), Lane(listOf(LaneDirection.RIGHT), true))
+        engine.setLanes(
+            listOf(
+                LanePoint(GeoPoint(corner.lat - 200 / 111_195.0, 5.0), exitFirst),
+                LanePoint(GeoPoint(corner.lat - 30 / 111_195.0, 5.0), turn),
+            ),
+        )
+
+        fun before(meters: Int) =
+            engine.update(LocationFix(GeoPoint(corner.lat - meters / 111_195.0, 5.0), 13.9)).state.lanes
+        assertEquals(exitFirst, before(350))
+        assertEquals(turn, before(150))
+    }
+
+    @Test
     fun `lanes at a crossing you go straight over, from shortly before it until you pass it`() {
         // Traffic lights halfway: a left-turn lane and a lane straight on, which is the one to take.
         val lanes = listOf(Lane(listOf(LaneDirection.LEFT), false), Lane(listOf(LaneDirection.THROUGH), true))
