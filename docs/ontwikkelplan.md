@@ -953,3 +953,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Route, eigen voertuig en vertrek, tussenstops en bestemming blijven altijd staan.
 - Het gaat alleen over de kaart: waarschuwingen in beeld en geluid blijven, en zijn per soort in te stellen bij Waarschuwingen. Wat daar "niet op de kaart" is, blijft ook van de kaart.
 - Geldt op elk scherm met een kaart, op de telefoon en in Android Auto (`MapItem` in `core-model`, `LocalMapHidden` in `core-map`). Een thema bepaalt hier niets over.
+
+### 2026-12-22 — Serverupdate geplaatst
+
+- Compressie van routes en zoekresultaten, het lichte verzoek voor matrixborden en het zuinigere verkeersverzoek staan op de server. Gemeten daarna: een route met twee alternatieven gaat van 75 kB naar 18 kB, en verkeer langs een route van ruim 100 km kost 0,1 tot 0,2 seconde (was ongeveer 2,4).
