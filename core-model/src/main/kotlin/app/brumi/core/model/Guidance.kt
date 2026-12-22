@@ -131,7 +131,25 @@ data class SectionCheck(
 
 data class MatrixBoardInfo(val aspects: List<MatrixAspect>, val advice: String?)
 
-data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: String)
+data class RerouteOffer(
+    val savedMinutes: Int,
+    val reason: String,
+    val viaRoad: String,
+    /** How much shorter the other route is, in metres; 0 when it is about as long. */
+    val savedMeters: Int = 0,
+) {
+    /** "4 min sneller via N33", "6 km korter via N33" or both, for the card and the car. */
+    val headline: String
+        get() {
+            val km = (savedMeters + 500) / 1_000
+            val gains =
+                listOfNotNull(
+                    "$savedMinutes min sneller".takeIf { savedMinutes > 0 },
+                    "$km km korter".takeIf { km > 0 },
+                ).ifEmpty { listOf("Andere route") }
+            return gains.joinToString(", ") + " via $viaRoad"
+        }
+}
 
 /** A situation ahead on the map: shown as a tooltip pointing at the road. */
 data class Hazard(
@@ -225,7 +243,7 @@ fun RoadClosure.toMark(now: Long = System.currentTimeMillis()): MapMark.Report =
 /**
  * The lanes of the junction ahead, for the map: the stretch of road to draw them on (along the route, ending just
  * past the junction), the lanes from left to right, the lane the route line follows, and how far away the
- * junction still is.
+ * junction still is (negative once passed: the lanes stay on the map until they are out of sight).
  */
 data class LaneGuide(
     val points: List<GeoPoint>,
@@ -234,8 +252,17 @@ data class LaneGuide(
     val follow: Int,
     val distanceMeters: Double,
     val onMotorway: Boolean,
+    /** How far [points] run on past the junction: there the lanes narrow back into the route line. */
+    val afterMeters: Double = 0.0,
 ) {
     companion object {
+        /**
+         * After the junction the lanes stay on the map for this far (town, motorway): by then they are behind the
+         * screen and the map has zoomed back out (the same distances as the zoom in before the junction).
+         */
+        const val KEEP_PAST_TOWN_M = 150.0
+        const val KEEP_PAST_MOTORWAY_M = 350.0
+
         /** A lane as wide as a Dutch or German motorway lane, in metres. */
         const val LANE_WIDTH_M = 3.5
 

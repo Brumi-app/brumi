@@ -226,7 +226,7 @@ object MapStyle {
                     null,
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-                    paint = mapOf("line-color" to c(m.routeCasing), "line-width" to zoomed(8 to 6.0, 18 to 22.0)),
+                    paint = mapOf("line-color" to c(m.routeCasing), "line-width" to routeCasingWidth()),
                 ),
             )
             add(
@@ -236,7 +236,7 @@ object MapStyle {
                     null,
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-                    paint = mapOf("line-color" to c(m.route), "line-width" to zoomed(8 to 4.0, 18 to 16.0)),
+                    paint = mapOf("line-color" to c(m.route), "line-width" to routeWidth()),
                 ),
             )
             // The lanes of the junction ahead, on top of the route they replace there.
@@ -491,6 +491,11 @@ object MapStyle {
             add(JsonPrimitive("class"))
             classes.forEach { add(JsonPrimitive(it)) }
         }
+
+    /** The route line's width, and its casing's, at every zoom: also for the route line over the lanes. */
+    internal fun routeWidth() = zoomed(8 to 4.0, 18 to 16.0)
+
+    internal fun routeCasingWidth() = zoomed(8 to 6.0, 18 to 22.0)
 
     private fun zoomed(vararg stops: Pair<Int, Double>) =
         buildJsonArray {

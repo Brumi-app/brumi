@@ -137,7 +137,7 @@ internal fun DefaultRerouteAdvice(p: RerouteAdviceParams, modifier: Modifier) {
     val t = BrumiTheme.current
     Column(modifier.themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            t.typography.transform("${p.offer.savedMinutes} min sneller via ${p.offer.viaRoad}"),
+            t.typography.transform(p.offer.headline),
             style = t.typography.title,
             color = t.colors.onPanel,
         )

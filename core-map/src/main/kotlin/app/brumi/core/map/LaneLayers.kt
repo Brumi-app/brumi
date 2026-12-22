@@ -9,17 +9,18 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.min
 import kotlin.math.pow
 
 /**
  * The lanes of the junction ahead, drawn on the map by Brumi itself: the map tiles have no lanes, every road is a
- * single line. Along the stretch before the junction the road becomes its lanes, side by side with their markings,
- * the lanes to take lit in the route colour, and the route line moves over into the lane it follows. Everything
- * is in metres on the ground (a lane is [LaneGuide.LANE_WIDTH_M] wide), so it grows with the zoom like the road,
- * and only from [MIN_ZOOM] on, where lanes are big enough to see. Colours come from the theme's map palette.
+ * single line. Out of the road the lanes widen smoothly, side by side with their markings, the lanes to take lit
+ * in the route colour; the route line, as wide as everywhere else, moves over into the lane it follows. Past the
+ * junction they narrow back into the route line, so everything joins up. The road and lanes are in metres on the
+ * ground (a lane is [LaneGuide.LANE_WIDTH_M] wide), so they grow with the zoom like the road, and only from
+ * [MIN_ZOOM] on, where lanes are big enough to see. Colours come from the theme's map palette.
  */
 internal object LaneLayers {
     const val SOURCE = "brumi-lanes"
@@ -29,12 +30,22 @@ internal object LaneLayers {
 
     private const val EDGE_M = 0.35
     private const val DIVIDER_M = 0.25
-    private const val PICK_SHARE = 0.8
-    private const val PATH_M = 1.3
-    private const val PATH_CASING_M = 2.1
+
+    /** The lit part of a recommended lane, from its left side, as a share of its width. */
+    private const val PICK_FROM = 0.08
+    private const val PICK_TO = 0.92
+
+    /** Where the lanes begin, the road is as wide as the map draws a road up close: they grow out of it. */
+    private const val START_WIDTH_M = 4.0
+
+    /** Over this distance the road widens into its lanes. */
+    private const val WIDEN_M = 50.0
 
     /** Over this distance the route line moves from the middle of the road into its lane. */
-    private const val SHIFT_M = 60.0
+    private const val SHIFT_M = 80.0
+
+    /** Points along the stretch this far apart at most, so widening and moving over are smooth. */
+    private const val STEP_M = 4.0
 
     fun layers(m: MapPalette): List<JsonObject> {
         fun kind(k: String) =
@@ -64,6 +75,9 @@ internal object LaneLayers {
         val flat = mapOf("line-cap" to JsonPrimitive("butt"), "line-join" to JsonPrimitive("round"))
         val round = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round"))
 
+        fun fill(id: String, k: String, paint: Map<String, JsonElement>) =
+            MapStyle.layer(id, "fill", source = SOURCE, filter = kind(k), minZoom = MIN_ZOOM, paint = paint)
+
         fun line(id: String, k: String, layout: Map<String, JsonElement>, paint: Map<String, JsonElement>) =
             MapStyle.layer(
                 id,
@@ -72,29 +86,25 @@ internal object LaneLayers {
                 filter = kind(k),
                 minZoom = MIN_ZOOM,
                 layout = layout,
-                paint = paint + ("line-width" to metres()),
+                paint = paint,
             )
         return listOf(
-            line(
+            fill(
                 "lane-surface",
                 "surface",
-                flat,
-                mapOf("line-color" to byRoad(MapStyle.c(m.motorway), MapStyle.c(m.majorRoad))),
-            ),
-            line(
-                "lane-pick",
-                "pick",
-                flat,
                 mapOf(
-                    "line-color" to MapStyle.c(m.route),
-                    "line-opacity" to JsonPrimitive(0.3),
+                    "fill-color" to byRoad(MapStyle.c(m.motorway), MapStyle.c(m.majorRoad)),
                 ),
             ),
+            fill("lane-pick", "pick", mapOf("fill-color" to MapStyle.c(m.route), "fill-opacity" to JsonPrimitive(0.3))),
             line(
                 "lane-edge",
                 "edge",
                 flat,
-                mapOf("line-color" to byRoad(MapStyle.c(m.motorwayEdge), MapStyle.c(m.roadEdge))),
+                mapOf(
+                    "line-color" to byRoad(MapStyle.c(m.motorwayEdge), MapStyle.c(m.roadEdge)),
+                    "line-width" to metres(),
+                ),
             ),
             line(
                 "lane-divider",
@@ -102,11 +112,26 @@ internal object LaneLayers {
                 flat,
                 mapOf(
                     "line-color" to MapStyle.c(m.laneMarking),
+                    "line-width" to metres(),
                     "line-dasharray" to JsonArray(listOf(JsonPrimitive(12), JsonPrimitive(18))),
                 ),
             ),
-            line("lane-path-casing", "path-casing", round, mapOf("line-color" to MapStyle.c(m.routeCasing))),
-            line("lane-path", "path", round, mapOf("line-color" to MapStyle.c(m.route))),
+            // The route line itself, as wide as on the rest of the route, so the two join up seamlessly.
+            line(
+                "lane-path-casing",
+                "path",
+                round,
+                mapOf("line-color" to MapStyle.c(m.routeCasing), "line-width" to MapStyle.routeCasingWidth()),
+            ),
+            line(
+                "lane-path",
+                "path",
+                round,
+                mapOf(
+                    "line-color" to MapStyle.c(m.route),
+                    "line-width" to MapStyle.routeWidth(),
+                ),
+            ),
         )
     }
 
@@ -148,26 +173,59 @@ internal object LaneLayers {
         val n = guide.lanes.size
         val w = LaneGuide.LANE_WIDTH_M
         val px = pixelsPerMetreAt18(guide.points.first().lat)
+        val points = densify(guide.points, STEP_M)
+        val length = points.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        val after = guide.afterMeters.coerceIn(1.0, length / 2)
+        val full = n * w / 2
 
-        // Lanes from left to right; offsets are to the right of the driving direction, from the road's middle.
-        fun centre(i: Int) = (i + 0.5 - n / 2.0) * w
+        /** 0 where the stretch begins and ends, 1 in between: smoothly over [over] metres at the start. */
+        fun ramp(along: Double, over: Double): Double {
+            val t = minOf(along / over, (length - along) / after).coerceIn(0.0, 1.0)
+            return t * t * (3 - 2 * t)
+        }
+
+        // How far the road is opened up: from the width of a road on the map to all its lanes.
+        val start = (START_WIDTH_M / 2 / full).coerceAtMost(1.0)
+
+        fun open(along: Double) = start + (1 - start) * ramp(along, WIDEN_M)
+
+        // Offsets are to the right of the driving direction, from the road's middle; lanes from left to right.
+        fun side(i: Double) = (i - n / 2.0) * w
         val features = mutableListOf<String>()
 
-        fun add(kind: String, line: List<GeoPoint>, widthM: Double) {
+        fun band(kind: String, left: Double, right: Double) {
+            val l = offset(points) { left * open(it) }
+            val r = offset(points) { right * open(it) }
+            features += polygon(kind, l + r.reversed() + l.first(), guide.onMotorway)
+        }
+
+        fun line(kind: String, line: List<GeoPoint>, widthM: Double) {
             features += feature(kind, line, widthM * px, guide.onMotorway)
         }
-        add("surface", guide.points, n * w + 2 * EDGE_M)
+        band("surface", -full - EDGE_M, full + EDGE_M)
         guide.lanes.forEachIndexed { i, lane ->
-            if (lane.recommended) add("pick", offset(guide.points) { centre(i) }, w * PICK_SHARE)
+            if (lane.recommended) band("pick", side(i + PICK_FROM), side(i + PICK_TO))
         }
-        add("edge", offset(guide.points) { -n * w / 2 }, EDGE_M)
-        add("edge", offset(guide.points) { n * w / 2 }, EDGE_M)
-        for (i in 1 until n) add("divider", offset(guide.points) { (i - n / 2.0) * w }, DIVIDER_M)
-        val target = centre(guide.follow.coerceIn(0, n - 1))
-        val path = offset(guide.points) { along -> target * min(1.0, along / SHIFT_M) }
-        add("path-casing", path, PATH_CASING_M)
-        add("path", path, PATH_M)
+        line("edge", offset(points) { -full * open(it) }, EDGE_M)
+        line("edge", offset(points) { full * open(it) }, EDGE_M)
+        for (i in 1 until n) line("divider", offset(points) { side(i.toDouble()) * open(it) }, DIVIDER_M)
+        val target = side(guide.follow.coerceIn(0, n - 1) + 0.5)
+        line("path", offset(points) { target * open(it) * ramp(it, SHIFT_M) }, 0.0)
         return features.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}")
+    }
+
+    /** [points] with extra points in between where two are more than [step] metres apart. */
+    internal fun densify(points: List<GeoPoint>, step: Double): List<GeoPoint> {
+        val out = mutableListOf(points.first())
+        for ((a, b) in points.zipWithNext()) {
+            val d = a.distanceTo(b)
+            val parts = ceil(d / step).toInt().coerceAtLeast(1)
+            for (k in 1..parts) {
+                val f = k.toDouble() / parts
+                out += GeoPoint(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+            }
+        }
+        return out
     }
 
     /** MapLibre's world is 512 pixels wide at zoom 0. */
@@ -213,6 +271,14 @@ internal object LaneLayers {
         val l = hypot(e, n)
         return if (l < 1e-12) null else (e / l) to (n / l)
     }
+
+    private fun polygon(kind: String, ring: List<GeoPoint>, motorway: Boolean): String =
+        ring.joinToString(
+            ",",
+            """{"type":"Feature","properties":{"kind":"$kind","motorway":$motorway},""" +
+                """"geometry":{"type":"Polygon","coordinates":[[""",
+            "]]}}",
+        ) { "[${it.lon},${it.lat}]" }
 
     private fun feature(kind: String, line: List<GeoPoint>, widthPx18: Double, motorway: Boolean): String =
         line.joinToString(

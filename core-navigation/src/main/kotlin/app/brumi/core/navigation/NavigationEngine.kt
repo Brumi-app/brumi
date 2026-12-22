@@ -151,22 +151,41 @@ class NavigationEngine(
             }
     }
 
+    /** The junction whose lanes are on the map: kept there after it is passed, until it is out of sight. */
+    private data class HeldLanes(val at: Double, val lanes: List<Lane>, val motorway: Boolean, val maneuver: Maneuver)
+
+    private var heldLanes: HeldLanes? = null
+
     /**
-     * The lanes at [at] metres along the route, for the map: drawn on the route from shortly before the junction
-     * (never behind the car) until just past it.
+     * The lanes for the map. A fixed stretch of road, from well before the junction to just past it: it does not
+     * shrink as the car drives over it, and after the junction it stays until it is far behind (out of sight, by
+     * then the map has zoomed back out), so nothing vanishes under the car.
      */
-    private fun laneGuide(
-        at: Double,
-        lanes: List<Lane>,
+    private fun lanesOnMap(
+        spot: Pair<Double, List<Lane>>?,
         along: Double,
         motorway: Boolean,
-        maneuver: Maneuver,
-    ): LaneGuide {
-        val from =
-            max(
-                along - LANE_GUIDE_BEHIND_METERS,
-                at - if (motorway) LANE_GUIDE_MOTORWAY_METERS else LANE_GUIDE_TOWN_METERS,
-            )
+        next: Maneuver,
+    ): LaneGuide? {
+        if (spot != null) {
+            val held = heldLanes
+            // The same junction keeps the way it was first drawn (the motorway flag can flip at an exit).
+            heldLanes =
+                if (held != null && held.at == spot.first) held else HeldLanes(spot.first, spot.second, motorway, next)
+        }
+        val held = heldLanes ?: return null
+        val keep = if (held.motorway) LaneGuide.KEEP_PAST_MOTORWAY_M else LaneGuide.KEEP_PAST_TOWN_M
+        if (spot == null && along > held.at + keep) {
+            heldLanes = null
+            return null
+        }
+        return laneGuide(held, along)
+    }
+
+    /** The lanes at [HeldLanes.at] metres along the route, drawn from before the junction until just past it. */
+    private fun laneGuide(held: HeldLanes, along: Double): LaneGuide {
+        val at = held.at
+        val from = max(0.0, at - if (held.motorway) LANE_GUIDE_MOTORWAY_METERS else LANE_GUIDE_TOWN_METERS)
         val to = (at + LANE_GUIDE_AFTER_METERS).coerceAtMost(total)
         val inside =
             route.points.indices
@@ -174,10 +193,11 @@ class NavigationEngine(
                 .map { route.points[it] }
         return LaneGuide(
             points = listOf(pointAlong(from)) + inside + pointAlong(to),
-            lanes = lanes,
-            follow = LaneGuide.followLane(lanes, maneuver),
-            distanceMeters = max(0.0, at - along),
-            onMotorway = motorway,
+            lanes = held.lanes,
+            follow = LaneGuide.followLane(held.lanes, held.maneuver),
+            distanceMeters = at - along,
+            onMotorway = held.motorway,
+            afterMeters = to - at,
         )
     }
 
@@ -287,7 +307,7 @@ class NavigationEngine(
             distanceAlongMeters = along,
             maneuverIndex = nextIndex,
             distanceToManeuverMeters = toNext,
-            laneGuide = laneSpot?.let { (at, lanes) -> laneGuide(at, lanes, along, motorway, next.maneuver) },
+            laneGuide = lanesOnMap(laneSpot, along, motorway, next.maneuver),
             speedMps = fix.speedMps,
         )
     }
@@ -400,9 +420,6 @@ class NavigationEngine(
         private const val LANE_GUIDE_TOWN_METERS = 120.0
         private const val LANE_GUIDE_MOTORWAY_METERS = 300.0
         private const val LANE_GUIDE_AFTER_METERS = 25.0
-
-        /** And a little behind the car, so they do not start right under it. */
-        private const val LANE_GUIDE_BEHIND_METERS = 20.0
         private const val SEARCH_WINDOW = 60
 
         /** Below this speed the GPS heading is too unreliable to choose between two stretches. */

@@ -23,4 +23,13 @@ class FollowZoomTest {
         assertEquals(LANE_ZOOM_MOTORWAY, near, 0.01)
         assertEquals(LANE_ZOOM, followZoom(false, 100.0, Maneuver.LEFT, 40, laneAhead = 100.0), 0.01)
     }
+
+    @Test
+    fun `past the junction the map goes back out as gradually`() {
+        val usual = followZoom(true, 3_000.0, Maneuver.STRAIGHT, 110)
+        val just = followZoom(true, 3_000.0, Maneuver.STRAIGHT, 110, laneAhead = -20.0)
+        val later = followZoom(true, 3_000.0, Maneuver.STRAIGHT, 110, laneAhead = -200.0)
+        assertTrue(just > later && later > usual)
+        assertEquals(usual, followZoom(true, 3_000.0, Maneuver.STRAIGHT, 110, laneAhead = -350.0), 0.01)
+    }
 }

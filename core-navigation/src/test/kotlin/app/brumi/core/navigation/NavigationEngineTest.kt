@@ -247,6 +247,26 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `the lanes on the map stay put while you drive over them, until they are far behind`() {
+        val lanes = listOf(Lane(listOf(LaneDirection.LEFT), false), Lane(listOf(LaneDirection.THROUGH), true))
+        engine.setLanes(listOf(LanePoint(GeoPoint(start.lat + 500 / 111_195.0, 5.0), lanes)))
+
+        fun guide(meters: Int) =
+            engine
+                .update(
+                    LocationFix(GeoPoint(start.lat + meters / 111_195.0, 5.0), 13.9),
+                ).laneGuide
+        val coming = guide(300)!!
+        val over = guide(450)!!
+        val past = guide(560)!!
+        // The same stretch of road each time: it does not shrink behind the car.
+        assertEquals(coming.points, over.points)
+        assertEquals(coming.points, past.points)
+        assertEquals(-60.0, past.distanceMeters, 1.0)
+        assertNull(guide(700))
+    }
+
+    @Test
     fun `lanes of a junction already passed are not shown`() {
         val lanes = listOf(Lane(listOf(LaneDirection.THROUGH), false), Lane(listOf(LaneDirection.RIGHT), true))
         engine.setLanes(listOf(LanePoint(corner, lanes)))

@@ -34,14 +34,22 @@ class LaneLayersTest {
     }
 
     @Test
-    fun `three lanes with the right one to take - surface, edges, two dividers, and the route moving into its lane`() {
+    fun `three lanes with the right one to take - they grow out of the road and the route moves into its lane`() {
         val lanes =
             listOf(
                 Lane(listOf(LaneDirection.THROUGH), false),
                 Lane(listOf(LaneDirection.THROUGH), false),
                 Lane(listOf(LaneDirection.SLIGHT_RIGHT), true),
             )
-        val guide = LaneGuide(road, lanes, LaneGuide.followLane(lanes, Maneuver.EXIT_RIGHT), 200.0, onMotorway = true)
+        val guide =
+            LaneGuide(
+                road,
+                lanes,
+                LaneGuide.followLane(lanes, Maneuver.EXIT_RIGHT),
+                200.0,
+                onMotorway = true,
+                afterMeters = 40.0,
+            )
         val features = Json.parseToJsonElement(LaneLayers.geoJson(guide)).jsonObject["features"]!!.jsonArray
         val kinds =
             features.map {
@@ -49,25 +57,37 @@ class LaneLayersTest {
                     .jsonObject["kind"]!!
                     .jsonPrimitive.content
             }
-        assertEquals(listOf("surface", "pick", "edge", "edge", "divider", "divider", "path-casing", "path"), kinds)
+        assertEquals(listOf("surface", "pick", "edge", "edge", "divider", "divider", "path"), kinds)
 
-        val path =
-            features
-                .last()
+        fun points(f: Int, polygon: Boolean = false) =
+            features[f]
                 .jsonObject["geometry"]!!
                 .jsonObject["coordinates"]!!
                 .jsonArray
-
-        fun point(i: Int) =
-            path[i].jsonArray.let {
-                GeoPoint(
-                    it[1].jsonPrimitive.content.toDouble(),
-                    it[0].jsonPrimitive.content.toDouble(),
-                )
-            }
-        // It starts in the middle of the road, where the route line comes from, and ends in the right lane.
-        assertEquals(0.0, point(0).distanceTo(road[0]), 0.05)
-        assertEquals(3.5, point(2).distanceTo(road[2]), 0.05)
+                .let { if (polygon) it[0].jsonArray else it }
+                .map {
+                    GeoPoint(
+                        it.jsonArray[1]
+                            .jsonPrimitive.content
+                            .toDouble(),
+                        it.jsonArray[0]
+                            .jsonPrimitive.content
+                            .toDouble(),
+                    )
+                }
+        val middle = LaneLayers.densify(road, 4.0)
+        val path = points(features.lastIndex)
+        // The route line starts and ends in the middle of the road, where it joins the route line, and in
+        // between runs in the right lane: 3.5 m off the middle.
+        assertEquals(0.0, path.first().distanceTo(middle.first()), 0.05)
+        assertEquals(0.0, path.last().distanceTo(middle.last()), 0.05)
+        assertEquals(3.5, path[30].distanceTo(middle[30]), 0.1)
+        // The road surface starts as wide as a road on the map and opens up to all three lanes.
+        val left = points(2)
+        val right = points(3)
+        assertEquals(4.0, left.first().distanceTo(right.first()), 0.1)
+        assertEquals(10.5, left[30].distanceTo(right[30]), 0.1)
+        assertTrue(points(0, polygon = true).size > 2 * middle.size)
     }
 
     @Test

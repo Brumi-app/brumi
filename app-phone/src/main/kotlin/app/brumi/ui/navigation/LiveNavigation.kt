@@ -136,9 +136,15 @@ internal fun followZoom(
     val near = if (onMotorway) 600.0 else 250.0
     val usual = if (turnAhead && toManeuver < near) (base + TURN_ZOOM_IN).coerceAtMost(CLOSE_ZOOM) else base
     if (laneAhead == null) return usual
-    // Coming in gradually over the stretch before (twice the distance), not in one jump.
+    // Coming in gradually over the stretch before (twice the distance), not in one jump; past the junction
+    // (negative) going back out as gradually.
     val reach = if (onMotorway) LANE_ZOOM_MOTORWAY_M else LANE_ZOOM_TOWN_M
-    val close = ((2 * reach - laneAhead) / reach).coerceIn(0.0, 1.0)
+    val close =
+        if (laneAhead >= 0) {
+            ((2 * reach - laneAhead) / reach).coerceIn(0.0, 1.0)
+        } else {
+            (1 + laneAhead / reach).coerceIn(0.0, 1.0)
+        }
     val lanes = if (onMotorway) LANE_ZOOM_MOTORWAY else LANE_ZOOM
     return usual + close * (lanes - usual).coerceAtLeast(0.0)
 }
@@ -155,10 +161,10 @@ internal const val MOTORWAY_ZOOM_OUT = 0.4
 
 internal const val TURN_ZOOM_IN = 0.8
 
-/** Close enough for lanes of 3.5 m to be about 18 pixels wide in town, 12 on the motorway (more road ahead). */
-internal const val LANE_ZOOM = 18.0
+/** Close enough for lanes of 3.5 m to be about 30 pixels wide in town, 20 on the motorway (more road ahead). */
+internal const val LANE_ZOOM = 18.6
 
-internal const val LANE_ZOOM_MOTORWAY = 17.4
+internal const val LANE_ZOOM_MOTORWAY = 18.0
 
 internal const val LANE_ZOOM_TOWN_M = 150.0
 
@@ -269,6 +275,7 @@ fun LiveNavigationRoute(
                         ),
                 routePoints = live.route?.points.orEmpty(),
                 laneGuide = update.laneGuide,
+                rerouteLine = live.rerouteLine,
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,

@@ -65,6 +65,8 @@ data class NavigationScreenState(
     val routePoints: List<GeoPoint> = emptyList(),
     /** The lanes of the junction ahead, drawn on the map while lane guidance shows. */
     val laneGuide: LaneGuide? = null,
+    /** The other route on offer, drawn beside the route while the advice is shown. */
+    val rerouteLine: List<GeoPoint> = emptyList(),
     /** In or near Germany: no speed cameras or police, shown or reported (StVO § 23 lid 1c). */
     val enforcementRestricted: Boolean = false,
     /** Open route overview (from tapping the arrival time), or null. */
@@ -197,6 +199,14 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             camera = state.camera,
             route = state.routePoints,
             lanes = state.laneGuide,
+            alternatives =
+                if (nav.reroute != null &&
+                    state.rerouteLine.size > 1
+                ) {
+                    listOf(state.rerouteLine)
+                } else {
+                    emptyList()
+                },
             anchor =
                 when {
                     state.overview != null -> MapAnchor(0.5f, 0.3f)
