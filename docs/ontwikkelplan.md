@@ -964,3 +964,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-22 — Release 0.3.0: rijstroken op de kaart, alternatieven onderweg, zelf kiezen wat er op de kaart staat
 
 - Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. De pc-speakergeluiden voor Retro-pc (PR #68) zitten er niet in.
+
+### 2026-12-22 — Release 0.3.1: pc-speakergeluiden voor Retro-pc
+
+- Gelijk aan 0.3.0 plus de geluiden van PR #68, die bij 0.3.0 hadden moeten zitten.
