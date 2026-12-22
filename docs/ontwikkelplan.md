@@ -908,6 +908,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Screenshottests:** bij opnemen wordt een referentie pas bewaard als twee tekeningen met verse lettertypen gelijk zijn, zodat een verdwaald lettertype van Robolectric geen referentie meer wordt.
 - **Thema Retro-pc** vervangt Neon-glasbuizen (dat slecht leesbaar was: donkere tekst op fel roze met scanlijnen). Dag: grijze vensters, zwarte randen met harde schaduw, marineblauwe titelbalken en petrol bureaublad. Nacht: DOS-scherm, zwart met groene tekst en amber voor wat actief is. Pixelify voor koppen, DotGothic voor tekst, VT323 voor cijfers, pixel-iconen. Wie Neon-glasbuizen gekozen had, krijgt Retro-pc. `tools/gen_themes.py` slaat Neonbuizen over.
 
+### 2026-12-19 — Retro-pc: geluiden van de pc-speaker
+
+- Nieuwe klankkleur `pcspeaker` ("Pc-speaker") voor het thema Retro-pc: een harde blokgolf zonder galm of echo, korte stiltes tussen de tonen (de speaker kon maar één toon tegelijk), een snelle triller een kwint hoger bij de helderste meldingen (flitser, ongeluk, te hard in een traject) en de dunne klank van het kleine luidsprekertje (geen bas). Elke melding houdt haar eigen motief. Alleen de allereerste toon zwelt in een paar milliseconden aan, zodat de autoluidsprekers niet tikken.
 ### 2026-12-19 — Parkeren bij winkels, zoeken op de dichtstbijzijnde
 
 - **Parkeren voor de deur:** een rit naar een winkel, restaurant, kantoor of andere plek om naar binnen te lopen eindigt op een parkeerterrein binnen 250 m, niet meer op de dienstweg achter of onder het pand (de Jumbo in Hoogeveen: de route eindigde op de bevoorradingsweg in de Tamboerpassage, nu op parkeerplaats Markt Zuid, 70 m verderop). De speld en de bestemming blijven de winkel; de route stopt op het parkeerterrein. Een parkeerterrein met de naam van de winkel gaat voor, daarna het dichtstbijzijnde; terreinen voor personeel, bewoners of klanten van een andere zaak niet. Zonder parkeerterrein in de buurt, of als zoeken mislukt, gaat de route naar de winkel zelf, zoals eerst.
@@ -960,4 +963,4 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 ### 2026-12-22 — Release 0.3.0: rijstroken op de kaart, alternatieven onderweg, zelf kiezen wat er op de kaart staat
 
-- Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. De pc-speakergeluiden voor Retro-pc (PR #68) zitten er niet in.
+- Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is verder gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. Daarbij de pc-speakergeluiden voor Retro-pc (PR #68); die zijn dezelfde dag alsnog aan 0.3.0 toegevoegd, met een nieuwe build onder hetzelfde versienummer.
