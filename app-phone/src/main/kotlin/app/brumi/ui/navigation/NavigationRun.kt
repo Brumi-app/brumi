@@ -22,6 +22,7 @@ import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
@@ -32,6 +33,8 @@ import app.brumi.core.model.joined
 import app.brumi.core.model.part
 import app.brumi.core.model.tripPins
 import app.brumi.core.navigation.AheadState
+import app.brumi.core.navigation.Alert
+import app.brumi.core.navigation.AlertSound
 import app.brumi.core.navigation.AlternativeAdvice
 import app.brumi.core.navigation.AlternativesAhead
 import app.brumi.core.navigation.EnergyPlanner
@@ -328,6 +331,11 @@ class NavigationRun(
         } catch (_: ServiceException) {
             // Keep the last known signs; an older server does not have this question.
         }
+    }
+
+    /** A warning tone or spoken warning; with the sound off nothing at all, the warning in view stays. */
+    private fun sound(alert: Alert) {
+        if (current.value.soundMode != SoundMode.OFF) speaker.alert(alert)
     }
 
     private suspend fun trafficArea(p: GeoPoint) {
@@ -629,10 +637,9 @@ class NavigationRun(
                 speakAll = s.spokenInstructions,
                 sectionTone = s.speedWarningSound,
                 warnings = s.warnings,
-            ).forEach(speaker::alert)
+            ).forEach(::sound)
         alerts.finished?.let { toast(ToastMessage(HazardAlerts.sectionSummary(it))) }
-        // Like the other warning tones: always, also with spoken instructions off.
-        matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
+        matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(::sound)
         ask(road, askNow = !turnNear)
         _state.update {
             it.copy(
@@ -654,7 +661,7 @@ class NavigationRun(
         // Off the route: its turns no longer apply, so they are not spoken until a new route is there.
         voice?.next(u)?.let { if (s.spokenInstructions && !u.offRoute) speaker.speak(it) }
         val over = u.state.speed.isOverLimit
-        if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()
+        if (over && !wasOverLimit && s.speedWarningSound) sound(Alert(AlertSound.OVERSPEED))
         wasOverLimit = over
         foreground.show(notice(u, route))
         if (u.arrived) {

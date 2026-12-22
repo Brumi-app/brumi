@@ -970,3 +970,10 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Bevinding op de Waterloolaan in Groningen: bij vertrek stond het matrixbord van de N7 in beeld ("max 80"). De route loopt eerst over de Maximaweg, naast de N7, en borden binnen 30 m van de route telden mee.
 - **Server:** borden tellen alleen binnen 12 m van de route (`SIGN_CORRIDOR`). Gemeten op negen lange routes: borden boven de eigen snelweg liggen op enkele meters (mediaan onder 1 m), alles boven 12 m hoorde bij een weg of rijbaan ernaast. Werkt pas na uitrol, dan ook voor bestaande apps.
 - **App:** borden tellen alleen waar de route over een snelweg, autoweg of op- of afrit gaat (`SpeedProfile.signsAt`). Op een gewone straat komt er geen bord, toon of limiet van een matrixbord in beeld, ook niet kort na het verlaten van de snelweg.
+
+### 2026-12-22 — Geluid uit is echt stil
+
+- Bevinding: met het geluid uit klonk toch de toon van een matrixbord. "Uit" betrof alleen de gesproken instructies; tonen, de te-hard-pieptoon en gesproken flitsmeldingen gingen door.
+- Met het geluid uit (knop op de kaart of schakelaar in het menu) maakt een rit nu geen enkel geluid meer. Waarschuwingen in beeld blijven. Wie alleen waarschuwingen wil horen kiest "Alleen meldingen".
+- De knop meldt nu "Geluid uit" in plaats van "Geen gesproken instructies"; de schakelaar in het menu heet "Geluid en gesproken instructies".
+- De krappere marge voor matrixborden (sectie hierboven) staat op de server; nagemeten: de borden van de N7 zijn weg van de route uit de bevinding, die op de snelwegen staan er nog.
