@@ -946,3 +946,10 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Alternatieven elke 10 minuten, voor het hele stuk vooruit:** de app plant vanaf de huidige plek en vanaf de plekken waar de auto over 5 en 10 minuten is (tot de volgende tussenstop), elk met twee alternatieven. Alle routes die echt helpen worden bewaard met de plek waar ze de route verlaten (één per knooppunt, de beste) en elk apart aangeboden, 3 minuten (minstens 2 km) tot 40 seconden (minstens 500 m) ervoor. Een aangeboden route komt op dezelfde plek niet terug. Het verkeer wordt alleen opgevraagd voor routes die zonder file al beter zouden zijn. Bij een nieuwe of groeiende file zoekt de app meteen, anders ook hooguit elke 10 minuten.
 - `Route.part` en `Route.joined` (`core-model`) knippen een route af en plakken een later beginnende route eraan; `AlternativesAhead` (`core-navigation`) houdt bij wat wanneer aangeboden wordt.
 - **Verkeer langs de route zuiniger op de server:** meldingen buiten het gebied van de route worden overgeslagen, en de dichtstbijzijnde plek op de route wordt eerst op een platte kaart gezocht en alleen daar precies gemeten. Zelfde uitkomst (test met een kronkelende route). Werkt pas na uitrol op de server.
+
+### 2026-12-22 — Zelf kiezen wat er op de kaart staat
+
+- **Menu → Kaart** heeft nu voor elk onderdeel een schakelaar: laadpalen, tankstations, files en drukte, meldingen op de route, wegwerk en afsluitingen naast de route, matrixborden, nieuwe snelheidslimieten, rijstroken op de weg, wegnummers, straatnamen, plaatsnamen, strepen op de weg, gebouwen (en of ze in 3D staan) en versieringen van het thema. "Alles weer tonen" zet alles terug.
+- Route, eigen voertuig en vertrek, tussenstops en bestemming blijven altijd staan.
+- Het gaat alleen over de kaart: waarschuwingen in beeld en geluid blijven, en zijn per soort in te stellen bij Waarschuwingen. Wat daar "niet op de kaart" is, blijft ook van de kaart.
+- Geldt op elk scherm met een kaart, op de telefoon en in Android Auto (`MapItem` in `core-model`, `LocalMapHidden` in `core-map`). Een thema bepaalt hier niets over.

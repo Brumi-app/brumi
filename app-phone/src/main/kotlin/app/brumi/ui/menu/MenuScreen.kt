@@ -37,6 +37,7 @@ import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.MapItem
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
@@ -80,6 +81,8 @@ data class MenuUiState(
     val showCharging: Boolean = false,
     val showFuel: Boolean = false,
     val map3d: Boolean = false,
+    val showTraffic: Boolean = true,
+    val mapHidden: Set<MapItem> = emptySet(),
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
@@ -112,6 +115,9 @@ data class MenuActions(
     val onShowCharging: (Boolean) -> Unit = {},
     val onShowFuel: (Boolean) -> Unit = {},
     val onMap3d: (Boolean) -> Unit = {},
+    val onShowTraffic: (Boolean) -> Unit = {},
+    /** Puts these on the map, or takes them off. */
+    val onMapItems: (Set<MapItem>, Boolean) -> Unit = { _, _ -> },
     val onAvoidFerries: (Boolean) -> Unit = {},
     val onAvoidEnforcement: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
@@ -190,6 +196,8 @@ fun MenuRoute(
                 showCharging = settings.showCharging,
                 showFuel = settings.showFuel,
                 map3d = settings.map3d,
+                showTraffic = settings.showTraffic,
+                mapHidden = settings.mapHidden,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
                 testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
@@ -216,6 +224,8 @@ fun MenuRoute(
                 onShowCharging = appViewModel::setShowCharging,
                 onShowFuel = appViewModel::setShowFuel,
                 onMap3d = appViewModel::setMap3d,
+                onShowTraffic = appViewModel::setShowTraffic,
+                onMapItems = appViewModel::setOnMap,
                 onAvoidFerries = appViewModel::setAvoidFerries,
                 onAvoidEnforcement = appViewModel::setAvoidEnforcement,
                 onEditSaved = onEditSaved,
@@ -379,12 +389,7 @@ fun MenuScreen(
                             }
                         }
                         MenuPage.VOICE -> VoicePage(state, actions)
-                        MenuPage.MAP -> {
-                            ToggleRow("Gebouwen in 3D", state.map3d, actions.onMap3d)
-                            ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
-                            ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
-                            PlacesSample(state)
-                        }
+                        MenuPage.MAP -> MapPage(state, actions)
                         MenuPage.WARNINGS -> {
                             StepperRow(
                                 "Snelheidsmarge",
@@ -577,8 +582,12 @@ internal fun MenuUiState.routeSummary(): String =
     ).joinToString(", ").capitalized()
 
 internal fun MenuUiState.mapSummary(): String =
-    listOfNotNull("3D".takeIf { map3d }, "laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })
-        .joinToString(", ")
+    listOfNotNull(
+        "3D".takeIf { map3d && MapItem.BUILDINGS !in mapHidden },
+        "laadpalen".takeIf { showCharging },
+        "tankstations".takeIf { showFuel },
+        "${mapHidden.size + if (showTraffic) 0 else 1} verborgen".takeIf { mapHidden.isNotEmpty() || !showTraffic },
+    ).joinToString(", ")
         .ifEmpty { "Geen extra's" }
         .capitalized()
 

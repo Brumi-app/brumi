@@ -3,6 +3,7 @@ package app.brumi.map
 import androidx.compose.ui.graphics.Color
 import app.brumi.core.map.MapSource
 import app.brumi.core.map.MapStyle
+import app.brumi.core.model.MapItem
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -52,6 +53,28 @@ class MapStyleImageryTest {
         val ids = layerIds(palette)
         assertTrue("building" in ids)
         assertFalse(ids.any { it.startsWith("imagery-") })
+    }
+
+    @Test
+    fun `what the driver took off the map is not drawn, the rest is`() {
+        fun ids(p: MapPalette, hidden: Set<MapItem>) =
+            Json
+                .parseToJsonElement(MapStyle.build(p, source, hidden = hidden))
+                .jsonObject["layers"]!!
+                .jsonArray
+                .map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        val all = ids(palette, emptySet())
+        val expected =
+            mapOf(
+                MapItem.ROAD_NUMBERS to "road-shield",
+                MapItem.ROAD_NAMES to "road-name",
+                MapItem.PLACE_NAMES to "place",
+                MapItem.BUILDINGS to "building",
+                MapItem.ROAD_MARKINGS to "road-marking",
+            )
+        expected.forEach { (item, layer) -> assertEquals(all - layer, ids(palette, setOf(item))) }
+        assertFalse("building-3d" in ids(palette.copy(buildings3d = true), setOf(MapItem.BUILDINGS)))
+        assertTrue("route" in ids(palette, MapItem.entries.toSet()))
     }
 
     @Test

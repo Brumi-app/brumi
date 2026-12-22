@@ -35,9 +35,11 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.LaneGuide
 import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.without
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
@@ -67,6 +69,9 @@ import kotlin.math.roundToInt
  * where the native map cannot run).
  */
 val LocalMapSource = staticCompositionLocalOf<MapSource?> { null }
+
+/** What the driver took off the map, on every screen with a map. */
+val LocalMapHidden = staticCompositionLocalOf<Set<MapItem>> { emptySet() }
 
 /** Camera wish from the screen. [follow] keeps the vehicle at the anchor; otherwise the user moves the map freely. */
 data class MapCamera(
@@ -128,6 +133,8 @@ fun ThemedMap(
     lanes: LaneGuide? = null,
 ) {
     val source = LocalMapSource.current
+    val hidden = LocalMapHidden.current
+    val shownMarks = remember(marks, hidden) { marks.without(hidden) }
     if (source == null || camera == null) {
         Box(modifier) {
             PlaceholderMap(
@@ -156,14 +163,15 @@ fun ThemedMap(
             pin,
             alternatives,
             traffic.takeIf { showTraffic },
-            marks,
+            shownMarks,
             onVisibleArea,
             onPlaceClick,
             onClosureClick,
             onAlternativeClick,
             onRotated,
             northUp,
-            lanes,
+            lanes.takeIf { MapItem.LANES !in hidden },
+            hidden,
         )
     }
 }
@@ -210,11 +218,12 @@ private fun BrumiMap(
     onRotated: ((Boolean) -> Unit)?,
     northUp: Int,
     lanes: LaneGuide?,
+    hidden: Set<MapItem>,
 ) {
     val theme = BrumiTheme.current
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val styleJson = remember(theme.map, source) { MapStyle.build(theme.map, source) }
+    val styleJson = remember(theme.map, source, hidden) { MapStyle.build(theme.map, source, hidden = hidden) }
     val shields = theme.map.roadShields
     val screenDensity = LocalDensity.current.density
     val mapView =
@@ -464,7 +473,7 @@ private fun BrumiMap(
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
-        val ornament = theme.slots.mapDecoration
+        val ornament = theme.slots.mapDecoration.takeIf { MapItem.DECORATION !in hidden }
         if (m != null && ornament != null) MapOrnaments(m, tick, w, h, ornament)
         if (pin != null && m != null) {
             val pinPx = with(density) { PIN_SIZE.toPx() }

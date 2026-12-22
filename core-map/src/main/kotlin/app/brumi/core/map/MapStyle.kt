@@ -1,6 +1,7 @@
 package app.brumi.core.map
 
 import androidx.compose.ui.graphics.Color
+import app.brumi.core.model.MapItem
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -25,7 +26,23 @@ object MapStyle {
     const val TRAFFIC_SOURCE = "brumi-traffic"
     const val STRETCH_SOURCE = "brumi-stretches"
 
-    fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
+    /** The layers that draw each [MapItem]; the other items are markers, not part of the style. */
+    private val itemLayers =
+        mapOf(
+            MapItem.ROAD_NUMBERS to setOf("road-shield"),
+            MapItem.ROAD_NAMES to setOf("road-name"),
+            MapItem.PLACE_NAMES to setOf("place"),
+            MapItem.BUILDINGS to setOf("building", "building-3d"),
+            MapItem.ROAD_MARKINGS to setOf("road-marking"),
+        )
+
+    /** The style without the layers of what the driver has [hidden]. */
+    fun build(
+        m: MapPalette,
+        source: MapSource,
+        labelFont: String = "Noto Sans Regular",
+        hidden: Set<MapItem> = emptySet(),
+    ): String =
         buildJsonObject {
             put("version", 8)
             put("name", "Brumi")
@@ -98,7 +115,8 @@ object MapStyle {
                     )
                 }
             }
-            put("layers", JsonArray(layers(m, labelFont)))
+            val off = hidden.flatMap { itemLayers[it].orEmpty() }.map { JsonPrimitive(it) }
+            put("layers", JsonArray(layers(m, labelFont).filterNot { (it as JsonObject)["id"] in off }))
         }.toString()
 
     private fun layers(m: MapPalette, font: String): List<JsonElement> =

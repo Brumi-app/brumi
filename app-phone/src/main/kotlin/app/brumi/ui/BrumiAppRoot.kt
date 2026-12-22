@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.brumi.BuildConfig
+import app.brumi.core.data.settings.AppSettings
+import app.brumi.core.map.LocalMapHidden
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
@@ -80,6 +83,13 @@ import kotlinx.serialization.Serializable
 @Composable
 fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
+    CompositionLocalProvider(LocalMapHidden provides settings.mapHidden) {
+        PhoneScreens(themes, settings, appViewModel)
+    }
+}
+
+@Composable
+private fun PhoneScreens(themes: ThemeRegistry, settings: AppSettings, appViewModel: AppViewModel) {
     val spec =
         themes[settings.themeId]
             .let { if (settings.satellite) it.withImagery() else it }
