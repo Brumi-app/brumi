@@ -26,6 +26,7 @@ import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.model.WarningSound
+import app.brumi.core.model.between
 import app.brumi.core.model.capitalized
 import app.brumi.core.model.joined
 import app.brumi.core.model.part
@@ -264,8 +265,8 @@ class NavigationRun(
         (ahead.traffic.delayAhead(along) - (includedTraffic?.delayAhead(along) ?: 0)).coerceAtLeast(0)
 
     /**
-     * What lies along the route while driving: reports every minute (a camera reported just now matters now), live
-     * traffic every [TRAFFIC_REFRESH_MS]. Without a server: nothing.
+     * What lies along the route while driving: reports and the matrix signs just ahead every minute (a camera or a
+     * red cross matters now), the rest of the live traffic every [TRAFFIC_REFRESH_MS]. Without a server: nothing.
      */
     private fun refreshRoad(route: Route) {
         roadJob?.cancel()
@@ -285,7 +286,9 @@ class NavigationRun(
                     }
                     lastPoint?.let { trafficArea(it) }
                     // After a failed request again in a minute: the last known traffic stays until then.
-                    if (System.currentTimeMillis() >= nextTraffic && refreshTraffic(route)) {
+                    if (System.currentTimeMillis() < nextTraffic) {
+                        refreshSigns(route)
+                    } else if (refreshTraffic(route)) {
                         nextTraffic = System.currentTimeMillis() + TRAFFIC_REFRESH_MS
                     }
                     adviseReroute(route)
@@ -310,6 +313,20 @@ class NavigationRun(
         }
         ahead.traffic = traffic
         return true
+    }
+
+    /** The matrix signs on the next [SIGNS_AHEAD_M], between two looks at all the traffic. */
+    private suspend fun refreshSigns(route: Route) {
+        if (!trafficFeed.available) return
+        val from = _state.value.update?.distanceAlongMeters ?: return
+        val to = from + SIGNS_AHEAD_M
+        val line = route.points.between(from, to)
+        if (line.size < 2) return
+        try {
+            ahead.traffic = ahead.traffic.withSigns(trafficFeed.signs(line), from, to)
+        } catch (_: ServiceException) {
+            // Keep the last known signs; an older server does not have this question.
+        }
     }
 
     private suspend fun trafficArea(p: GeoPoint) {
@@ -1026,6 +1043,9 @@ class NavigationRun(
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         const val ROAD_REFRESH_MS = 60_000L
         const val TRAFFIC_REFRESH_MS = 5 * 60_000L
+
+        /** Far more than a car drives between two looks. */
+        const val SIGNS_AHEAD_M = 10_000.0
         const val QUIET_BEFORE_TURN_M = 500.0
         const val AREA_LAT = 0.25
         const val AREA_LON = 0.4

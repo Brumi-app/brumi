@@ -50,6 +50,9 @@ interface TrafficFeed {
 
     suspend fun along(route: Route): TrafficAlong
 
+    /** Only the matrix signs along [line], for the stretch just ahead; a much lighter question than [along]. */
+    suspend fun signs(line: List<GeoPoint>): List<MatrixPortal> = emptyList()
+
     /** GeoJSON for the traffic layer in the box (west, south, east, north). */
     suspend fun area(west: Double, south: Double, east: Double, north: Double): String
 
@@ -140,6 +143,12 @@ class BrumiTraffic(
         return BrumiServer.parseTraffic(http.post("$base/v1/traffic/along", body, compress = true))
     }
 
+    override suspend fun signs(line: List<GeoPoint>): List<MatrixPortal> {
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
+        val body = BrumiServer.polylineBody(line)
+        return BrumiServer.parseTraffic(http.post("$base/v1/traffic/signs", body, compress = true)).portals
+    }
+
     override suspend fun area(west: Double, south: Double, east: Double, north: Double): String {
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
@@ -157,9 +166,11 @@ class BrumiTraffic(
 object BrumiServer {
     const val DEVICE_HEADER = "X-Brumi-Device"
 
-    fun polylineBody(route: Route): String =
+    fun polylineBody(route: Route): String = polylineBody(route.points)
+
+    fun polylineBody(line: List<GeoPoint>): String =
         buildJsonObject {
-            put("polyline", Polyline.encode(route.points))
+            put("polyline", Polyline.encode(line))
             put("precision", 6)
         }.toString()
 
