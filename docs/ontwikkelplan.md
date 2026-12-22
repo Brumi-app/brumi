@@ -964,3 +964,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-22 — Release 0.3.0: rijstroken op de kaart, alternatieven onderweg, zelf kiezen wat er op de kaart staat
 
 - Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is verder gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. Daarbij de pc-speakergeluiden voor Retro-pc (PR #68); die zijn dezelfde dag alsnog aan 0.3.0 toegevoegd, met een nieuwe build onder hetzelfde versienummer.
+
+### 2026-12-22 — Matrixborden van de weg ernaast
+
+- Bevinding op de Waterloolaan in Groningen: bij vertrek stond het matrixbord van de N7 in beeld ("max 80"). De route loopt eerst over de Maximaweg, naast de N7, en borden binnen 30 m van de route telden mee.
+- **Server:** borden tellen alleen binnen 12 m van de route (`SIGN_CORRIDOR`). Gemeten op negen lange routes: borden boven de eigen snelweg liggen op enkele meters (mediaan onder 1 m), alles boven 12 m hoorde bij een weg of rijbaan ernaast. Werkt pas na uitrol, dan ook voor bestaande apps.
+- **App:** borden tellen alleen waar de route over een snelweg, autoweg of op- of afrit gaat (`SpeedProfile.signsAt`). Op een gewone straat komt er geen bord, toon of limiet van een matrixbord in beeld, ook niet kort na het verlaten van de snelweg.

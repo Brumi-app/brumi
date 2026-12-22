@@ -59,6 +59,12 @@ class RoadAhead(
     /** The route's line (set with the route): roadworks and closures are drawn along it from start to end. */
     var line: List<GeoPoint> = emptyList()
 
+    /**
+     * Whether matrix signs can hang above the route at a distance along it (set with the route). On an ordinary
+     * street they belong to the motorway beside it.
+     */
+    var signsAt: (Double) -> Boolean = { true }
+
     /** Reports placed by this device (no question about those) and reports already answered. */
     val own = mutableSetOf<String>()
     val answered = mutableSetOf<String>()
@@ -141,13 +147,17 @@ class RoadAhead(
                 ?.let { j -> Triple(j.startAlongMeters, jamId(j), jamHazard(j, alongMeters)) }
         val nearest = listOfNotNull(reportAhead, eventAhead, jamAhead).minByOrNull { it.first }
 
+        val portals = traffic.portals.filter { signsAt(it.alongMeters) }
+        // In view, and for the limit and the tone, only once on a road that has them: still on a street in town, the
+        // signs of the motorway further on say nothing yet about the road here.
+        val here = if (signsAt(alongMeters)) portals else emptyList()
         val portal =
-            traffic.portals
+            here
                 .filter { it.alongMeters - alongMeters in -PORTAL_PASSED..PORTAL_REACH }
                 .minByOrNull { it.alongMeters }
         val board = portal?.let { MatrixBoardInfo(it.aspects, advice(it.aspects)) }
         val signed =
-            traffic.portals
+            here
                 .filter { alongMeters - it.alongMeters in 0.0..SIGN_VALID }
                 .maxByOrNull { it.alongMeters }
                 ?.let { signedLimit(it.aspects) }
@@ -204,7 +214,7 @@ class RoadAhead(
                             MapMark.Report(p, jamHazard(j, alongMeters), focus = jamId(j) == nearest?.second)
                         }
                     } +
-                traffic.portals
+                portals
                     .filter { ahead(it.alongMeters, PORTAL_REACH) }
                     .sortedBy { it.alongMeters }
                     .take(MAX_GANTRIES)
@@ -217,7 +227,7 @@ class RoadAhead(
             matrixBoard = board,
             signedLimitKmh = signed,
             nextSign =
-                traffic.portals
+                here
                     .filter { it.alongMeters - alongMeters in 0.0..PORTAL_REACH }
                     .minByOrNull { it.alongMeters }
                     ?.let { p ->

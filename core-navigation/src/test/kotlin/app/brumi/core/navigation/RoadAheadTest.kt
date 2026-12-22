@@ -217,6 +217,30 @@ class RoadAheadTest {
     }
 
     @Test
+    fun `signs of the motorway beside a street are not for that street`() {
+        val road =
+            RoadAhead { false }.apply {
+                traffic =
+                    TrafficAlong(
+                        portals =
+                            listOf(500.0, 1_500.0).map {
+                                MatrixPortal(it, nl, "N7", listOf(MatrixAspect.SpeedLimit(80)))
+                            },
+                    )
+                // A street in town for the first kilometre, then the motorway.
+                signsAt = { it >= 1_000 }
+            }
+        val street = road.at(450.0, false, false)
+        assertNull(street.matrixBoard)
+        assertNull(street.nextSign)
+        // On the map only the one that hangs above the route.
+        assertEquals(1, street.marks.filterIsInstance<MapMark.Gantry>().size)
+        assertNull(road.at(700.0, false, false).signedLimitKmh)
+        assertEquals("max 80", road.at(1_100.0, true, false).matrixBoard?.advice)
+        assertEquals(80, road.at(1_600.0, true, false).signedLimitKmh)
+    }
+
+    @Test
     fun `a matrix limit lapses far behind the last gantry`() {
         val road =
             RoadAhead { false }.apply {
