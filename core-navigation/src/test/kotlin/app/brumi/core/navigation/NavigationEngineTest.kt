@@ -17,6 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 class NavigationEngineTest {
     // An L-shaped route: 1 km north, then 500 m east.
@@ -264,6 +265,79 @@ class NavigationEngineTest {
         assertEquals(coming.points, past.points)
         assertEquals(-60.0, past.distanceMeters, 1.0)
         assertNull(guide(700))
+    }
+
+    @Test
+    fun `an interchange with two splits draws each once and stays motorway`() {
+        // Hattemerbroek, from Zwolle to Apeldoorn: the A28 repeats the lanes of the split twice on the way to it, and
+        // 760 m further on the connecting road splits again. Metres from the start: splits at 2000 and 2760.
+        fun p(meters: Int) = GeoPoint(52.0 + meters / 111_195.0, 6.0)
+        val points = listOf(0, 1_000, 1_200, 2_000, 2_550, 2_760, 6_000).map(::p)
+        val interchange =
+            Route(
+                points = points,
+                maneuvers =
+                    listOf(
+                        RouteManeuver(Maneuver.STRAIGHT, 0, "A28", lengthMeters = 2_000.0, onMotorway = true),
+                        RouteManeuver(Maneuver.SLIGHT_RIGHT, 3, "A28", lengthMeters = 760.0),
+                        RouteManeuver(Maneuver.SLIGHT_LEFT, 5, "A50", lengthMeters = 3_240.0, onMotorway = true),
+                        RouteManeuver(Maneuver.ARRIVE, 6, ""),
+                    ),
+                lengthMeters = 6_000.0,
+                durationSeconds = 240.0,
+                destination = Place("Werk", "", points.last()),
+            )
+        val on = Lane(listOf(LaneDirection.THROUGH), true)
+        val off = Lane(listOf(LaneDirection.THROUGH), false)
+        val exit = Lane(listOf(LaneDirection.SLIGHT_RIGHT), true)
+        val away = Lane(listOf(LaneDirection.SLIGHT_RIGHT), false)
+        val first = listOf(off, off, exit, exit)
+        val second = listOf(on, on, away)
+        val e = NavigationEngine(interchange, now = { LocalTime.of(8, 30) })
+        e.setLanes(
+            listOf(
+                LanePoint(p(1_000), first, junction = false),
+                LanePoint(p(1_200), first, junction = false),
+                LanePoint(p(2_000), first),
+                LanePoint(p(2_550), second, junction = false),
+                LanePoint(p(2_760), second),
+            ),
+        )
+        val updates = (600..2_700 step 20).associateWith { e.update(LocationFix(p(it), 25.0)) }
+        assertTrue(updates.values.all { it.state.onMotorway })
+
+        fun guide(at: Int) = updates.getValue(at).laneGuide!!
+        // One stretch per split, at the split itself, and one change from the first to the second.
+        val places = updates.mapNotNull { (at, u) -> u.laneGuide?.let { (at + it.distanceMeters).roundToInt() } }
+        assertEquals(2, places.map { (it + 5) / 10 }.distinct().size)
+        assertEquals(1_000.0, guide(1_000).distanceMeters, 2.0)
+        assertEquals(first, guide(2_200).lanes)
+        assertEquals(560.0, guide(2_200).otherMeters!!, 2.0)
+        assertEquals(second, guide(2_400).lanes)
+        assertEquals(360.0, guide(2_400).distanceMeters, 2.0)
+    }
+
+    @Test
+    fun `a road between two motorways with a turn in it is not motorway`() {
+        val points = (0..4).map { GeoPoint(52.0 + it * 0.01, 6.0) }
+        val e =
+            NavigationEngine(
+                Route(
+                    points = points,
+                    maneuvers =
+                        listOf(
+                            RouteManeuver(Maneuver.STRAIGHT, 0, "A28", lengthMeters = 1_112.0, onMotorway = true),
+                            RouteManeuver(Maneuver.EXIT_RIGHT, 1, "N35", lengthMeters = 1_112.0),
+                            RouteManeuver(Maneuver.LEFT, 2, "A28", lengthMeters = 2_224.0, onMotorway = true),
+                            RouteManeuver(Maneuver.ARRIVE, 4, ""),
+                        ),
+                    lengthMeters = 4_448.0,
+                    durationSeconds = 240.0,
+                    destination = Place("Werk", "", points.last()),
+                ),
+            )
+        assertTrue(e.update(LocationFix(GeoPoint(52.005, 6.0), 25.0)).state.onMotorway)
+        assertFalse(e.update(LocationFix(GeoPoint(52.015, 6.0), 15.0)).state.onMotorway)
     }
 
     @Test
