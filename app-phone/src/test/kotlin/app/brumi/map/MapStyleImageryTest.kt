@@ -3,6 +3,7 @@ package app.brumi.map
 import androidx.compose.ui.graphics.Color
 import app.brumi.core.map.MapSource
 import app.brumi.core.map.MapStyle
+import app.brumi.core.model.MapItem
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -55,6 +56,28 @@ class MapStyleImageryTest {
     }
 
     @Test
+    fun `what the driver took off the map is not drawn, the rest is`() {
+        fun ids(p: MapPalette, hidden: Set<MapItem>) =
+            Json
+                .parseToJsonElement(MapStyle.build(p, source, hidden = hidden))
+                .jsonObject["layers"]!!
+                .jsonArray
+                .map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        val all = ids(palette, emptySet())
+        val expected =
+            mapOf(
+                MapItem.ROAD_NUMBERS to "road-shield",
+                MapItem.ROAD_NAMES to "road-name",
+                MapItem.PLACE_NAMES to "place",
+                MapItem.BUILDINGS to "building",
+                MapItem.ROAD_MARKINGS to "road-marking",
+            )
+        expected.forEach { (item, layer) -> assertEquals(all - layer, ids(palette, setOf(item))) }
+        assertFalse("building-3d" in ids(palette.copy(buildings3d = true), setOf(MapItem.BUILDINGS)))
+        assertTrue("route" in ids(palette, MapItem.entries.toSet()))
+    }
+
+    @Test
     fun `satellite map shows photos under roads, labels and route`() {
         val style =
             Json.parseToJsonElement(
@@ -80,18 +103,28 @@ class MapStyleImageryTest {
     }
 
     @Test
-    fun `road numbers in their shields, the European number beside them, above the roads`() {
+    fun `road numbers in their shields, one per road with the number used there, above the roads`() {
         val style = Json.parseToJsonElement(MapStyle.build(palette, source)).jsonObject
         val layers = style["layers"]!!.jsonArray.map { it.jsonObject }
         val ids = layers.map { it["id"]!!.jsonPrimitive.content }
-        assertTrue(ids.indexOf("road-motorway") < ids.indexOf("road-shield-national"))
-        assertTrue(ids.indexOf("road-shield-national") < ids.indexOf("road-shield-european"))
-        val national = layers.first { it["id"]!!.jsonPrimitive.content == "road-shield-national" }
+        assertTrue(ids.indexOf("road-motorway") < ids.indexOf("road-shield"))
+        assertFalse("road-shield-european" in ids)
+        val national = layers.first { it["id"]!!.jsonPrimitive.content == "road-shield" }
         assertEquals("transportation_name", national["source-layer"]!!.jsonPrimitive.content)
         val text = national.toString()
         // Every country's networks, the German ones by their number, and Luxembourg's letters before its number.
-        listOf("NL:A", "NL:N", "BE:N-road", "BE:R-road", "LU:N-road", "LU:CR-road", "DE:A", "DE:B", "\"CR \"")
-            .forEach { assertTrue(it, it in text) }
+        listOf(
+            "NL:A",
+            "NL:N",
+            "BE:N-road",
+            "BE:R-road",
+            "LU:N-road",
+            "LU:CR-road",
+            "DE:A",
+            "DE:B",
+            "\"CR \"",
+            "\"BE:\"",
+        ).forEach { assertTrue(it, it in text) }
         java.io.File(System.getenv("BRUMI_STYLE_OUT") ?: return).writeText(style.toString())
     }
 

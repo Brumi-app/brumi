@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -22,8 +21,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
-import app.brumi.core.model.SoundMode
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ChangeFromTop
 import app.brumi.core.theme.components.Edge
@@ -57,7 +53,7 @@ internal object RpgSlots {
 }
 
 /**
- * Game screen: instruction box at the top, quest card ("RIT") with a progress bar, a command menu on the
+ * Game screen: instruction box at the top, quest card ("RIT") with a progress bar, command buttons on the
  * right and a dialogue box at the bottom that narrates warnings and the next step.
  */
 @Composable
@@ -80,7 +76,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
                 // Above the road, as in every theme.
                 p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.TopCenter)) }
                 RpgBottomLeft(p, Modifier.align(Alignment.BottomStart))
-                CommandMenu(p, Modifier.align(Alignment.BottomEnd))
+                CommandButtons(p, Modifier.align(Alignment.BottomEnd))
             }
         }
         return
@@ -120,7 +116,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 RpgBottomLeft(p, Modifier.weight(1f))
-                CommandMenu(p, Modifier)
+                CommandButtons(p, Modifier)
             }
             DialogBox(p, Modifier.fillMaxWidth())
         }
@@ -232,70 +228,21 @@ private fun QuestCard(p: NavigationHudParams, modifier: Modifier) {
 }
 
 /**
- * Command menu: "► MELDEN", the sound mode ("GELUID: KORT", a tap switches), a stop on the way, parking or
- * charging near the destination, re-centring, "MENU" and "STOP".
+ * The commands as buttons with icons, as in the other themes, so reporting is one tap: report, a stop on the
+ * way, parking or charging near the destination, sound, re-centring and menu, in the theme's pixel buttons, and
+ * under them the stop.
  */
 @Composable
-private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
+private fun CommandButtons(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    val a = p.actions
-    val items =
-        listOfNotNull(
-            t.spec.word("report", "Melden") to a.onReport,
-            "Geluid: ${soundWord(p.sound)}" to a.onToggleSound,
-            a.onAddStop?.let { "Tussenstop" to it },
-            a.onFindParking?.let { "Parkeren" to it },
-            a.onFindCharging?.let { "Laden" to it },
-            "Centreer" to a.onLocate,
-            "Menu" to a.onMenu,
-            t.spec.word("stop", "Stop") to a.onStop,
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        t.slots.mapControls(p.controlsParams(), Modifier)
+        t.slots.actionButton(
+            ActionButtonParams(t.spec.word("stop", "Stop"), null, p.actions.onStop, ButtonEmphasis.Danger),
+            Modifier,
         )
-    // Folded to one line, so the map stays free; while the reroute card asks, the menu steps aside.
-    if (p.reroute != null) return
-    var open by remember { mutableStateOf(false) }
-    if (!open) {
-        Text(
-            "► " + t.spec.word("commands", "Acties").uppercase(),
-            style = t.typography.title.copy(fontSize = 15.sp),
-            color = t.colors.onPanel,
-            maxLines = 1,
-            modifier =
-                modifier
-                    .themedSurface()
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { open = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-        )
-        return
-    }
-    Column(modifier.themedSurface().padding(6.dp)) {
-        (items + ("Sluiten" to {})).forEachIndexed { index, (label, action) ->
-            Text(
-                (if (index == 0) "► " else "   ") + label.uppercase(),
-                style = t.typography.title.copy(fontSize = 15.sp),
-                color = t.colors.onPanel,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .heightIn(min = 40.dp)
-                        .clickable(role = Role.Button) {
-                            open = false
-                            action()
-                        }.padding(horizontal = 10.dp, vertical = 9.dp),
-            )
-        }
     }
 }
-
-/** The sound mode in one short word, for a menu line. */
-internal fun soundWord(mode: SoundMode): String =
-    when (mode) {
-        SoundMode.OFF -> "uit"
-        SoundMode.ALERTS -> "meldingen"
-        SoundMode.SHORT -> "kort"
-        SoundMode.NORMAL -> "normaal"
-        SoundMode.FULL -> "uitgebreid"
-    }
 
 /** Dialogue box: toast, then hazard ("Een wilde FLITSER verschijnt..."), then the next step. */
 @Composable

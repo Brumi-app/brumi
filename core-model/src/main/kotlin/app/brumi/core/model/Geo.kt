@@ -163,4 +163,9 @@ data class Route(
     val destination: Place,
     /** Planned with the routing server's live traffic: [durationSeconds] includes the queues it knew. */
     val liveTraffic: Boolean = false,
+    /**
+     * The car park the route ends on when [destination] is a shop or other venue that is no place to drive into:
+     * the route stops there, the destination stays the venue, a short walk away.
+     */
+    val parking: Place? = null,
 )

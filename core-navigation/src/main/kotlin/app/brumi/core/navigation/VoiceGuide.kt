@@ -50,6 +50,7 @@ class VoiceGuide(
             if (arrived) return null
             arrived = true
             val side = route.maneuvers.lastOrNull()?.side
+            route.parking?.let { return parked(it) }
             if (detail == VoiceDetail.SHORT) {
                 return "Je hebt je bestemming bereikt." + (side?.let { " Je bestemming ligt ${sideWord(it)}." } ?: "")
             }
@@ -224,12 +225,21 @@ class VoiceGuide(
         val action = if (detail == VoiceDetail.FULL) fullAction(m) else action(m)
         val text =
             when {
+                m.maneuver == Maneuver.ARRIVE && !withDistance && route.parking != null ->
+                    "je nadert de parkeerplaats" + (m.side?.let { ", ${sideWord(it)}" } ?: "")
                 m.maneuver == Maneuver.ARRIVE && !withDistance ->
                     "je nadert je bestemming" + (m.side?.let { ", ${sideWord(it)}" } ?: "")
                 withDistance -> action
                 else -> nowPhrase(action)
             }
         return (prefix + text).capitalized()
+    }
+
+    /** "Je bent bij parkeerplaats Markt Zuid. Jumbo ligt op 70 meter lopen." */
+    private fun parked(parking: Place): String {
+        val walk = distance(parking.point.distanceTo(route.destination.point))
+        val name = route.destination.name.ifBlank { "Je bestemming" }
+        return "Je bent bij parkeerplaats ${parking.name}. $name ligt op $walk lopen."
     }
 
     /** "Sla rechtsaf" becomes "Sla nu rechtsaf". */

@@ -39,6 +39,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.brumi.core.map.LocalMapHidden
 import app.brumi.core.map.LocalMapSource
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
@@ -258,8 +259,9 @@ class CarMapRenderer(
         val position by bridge.position.collectAsState()
         val trip by bridge.trip.collectAsState(null)
         val places by bridge.places.collectAsState(emptyList())
+        val hidden by bridge.mapHidden.collectAsState(emptySet())
         BrumiTheme(spec, night) {
-            CompositionLocalProvider(LocalMapSource provides bridge.mapSource) {
+            CompositionLocalProvider(LocalMapSource provides bridge.mapSource, LocalMapHidden provides hidden) {
                 val (w, h) = size
                 val shown = panel
                 val density = LocalDensity.current.density

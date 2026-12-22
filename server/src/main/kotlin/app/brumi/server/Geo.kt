@@ -58,30 +58,44 @@ data class BBox(val minLon: Double, val minLat: Double, val maxLon: Double, val 
 class RouteLine(val points: List<LatLon>) {
     private val cumulative =
         DoubleArray(points.size).also { c -> for (i in 1 until points.size) c[i] = c[i - 1] + points[i - 1].distanceTo(points[i]) }
+
+    /** Width of a degree of longitude against one of latitude, per segment. */
+    private val scale = DoubleArray(points.size) { cos(LatLon.rad(points[it].lat)) }
     val length: Double get() = cumulative.lastOrNull() ?: 0.0
     val bbox: BBox = BBox.around(points)
 
     data class Projection(val along: Double, val offset: Double, val bearing: Double)
 
+    /** The nearest place on the line: compared on a flat map per segment, only the nearest one measured exactly. */
     fun project(p: LatLon): Projection {
-        var best: Projection? = null
+        var best = -1
+        var bestT = 0.0
+        var bestD2 = Double.MAX_VALUE
         for (i in 0 until points.lastIndex) {
             val a = points[i]
             val b = points[i + 1]
-            val k = cos(LatLon.rad(a.lat))
+            val k = scale[i]
             val bx = (b.lon - a.lon) * k
             val by = b.lat - a.lat
             val px = (p.lon - a.lon) * k
             val py = p.lat - a.lat
             val len2 = bx * bx + by * by
             val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
-            val q = LatLon(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
-            val offset = p.distanceTo(q)
-            if (best == null || offset < best.offset) {
-                best = Projection(cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t, offset, a.bearingTo(b))
+            val dx = px - bx * t
+            val dy = py - by * t
+            val d2 = dx * dx + dy * dy
+            if (d2 < bestD2) {
+                best = i
+                bestT = t
+                bestD2 = d2
             }
         }
-        return best ?: Projection(0.0, p.distanceTo(points.first()), 0.0)
+        if (best < 0) return Projection(0.0, p.distanceTo(points.first()), 0.0)
+        val a = points[best]
+        val b = points[best + 1]
+        val q = LatLon(a.lat + (b.lat - a.lat) * bestT, a.lon + (b.lon - a.lon) * bestT)
+        val along = cumulative[best] + (cumulative[best + 1] - cumulative[best]) * bestT
+        return Projection(along, p.distanceTo(q), a.bearingTo(b))
     }
 
     companion object {

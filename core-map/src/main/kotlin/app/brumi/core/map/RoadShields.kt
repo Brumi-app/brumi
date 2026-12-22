@@ -15,8 +15,8 @@ import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.Style
 
 /**
- * Road numbers in the shield of their country on the map: the national number (A28, N33, N 12, A 4) and beside it
- * the European one (E232) where the road has one. The kind of road comes from the route relations in the
+ * Road numbers in the shield of their country on the map: the number used where the road is, the national one
+ * (A28, N33, N 12, A 4) or in Belgium the European one (E40). The kind of road comes from the route relations in the
  * OpenMapTiles data (`route_1_network` … `route_6_network`); German roads often have none there, so their kind
  * comes from the number itself ("A 4", "B 56").
  */
@@ -81,6 +81,13 @@ object RoadShields {
         cases.add("DE:A")
         cases.add(arr("==", arr("slice", ref, 0, 2), "B "))
         cases.add("DE:B")
+        // No relation in the tiles (often so on Dutch motorways, or only the European one): "A28" and "N33",
+        // without a space, are Dutch numbers.
+        val digit = arr("in", arr("slice", ref, 1, 2), "0123456789")
+        cases.add(arr("all", arr("==", arr("slice", ref, 0, 1), "A"), digit))
+        cases.add("NL:A")
+        cases.add(arr("all", arr("==", arr("slice", ref, 0, 1), "N"), digit))
+        cases.add("NL:N")
         cases.add("")
         arr(*cases.toTypedArray())
     }
@@ -137,79 +144,67 @@ object RoadShields {
         return arr(*match.toTypedArray())
     }
 
-    /**
-     * Where each shield stands, in ems beside the road's anchor: alone in the middle, or as a pair side by side
-     * (national left, European right), so neither hides the other. The width of a shield follows its number.
-     */
-    private fun offset(national: Boolean): JsonArray {
-        fun width(len: Int) = 0.62 * len + 0.9
-        val gap = 0.35
-        val cases = mutableListOf<Any>("case")
-        for (n in 2..6) {
-            for (e in 3..4) {
-                val x = if (national) -(width(e) + gap) / 2 else (width(n) + gap) / 2
-                cases.add(
-                    arr(
-                        "all",
-                        arr("==", arr("length", arr("var", "nat")), n),
-                        arr("==", arr("length", arr("var", "eur")), e),
-                    ),
-                )
-                cases.add(arr("literal", arr(x, 0)))
-            }
-        }
-        cases.add(arr("literal", arr(0, 0)))
-        return arr(*cases.toTypedArray())
-    }
-
     /** Numbered through roads only; the tiles leave out the smaller ones at a regional zoom already. */
     private val shown =
         arr("in", get("class"), arr("literal", arr("motorway", "trunk", "primary", "secondary", "tertiary")))
 
-    fun layers(palette: RoadShieldPalette, font: String): List<JsonElement> {
-        fun layer(id: String, national: Boolean): JsonElement {
-            val kindOf = if (national) arr("var", "net") else p("e-road")
-            val text = if (national) arr("var", "nat") else arr("var", "eur")
-            val present = arr("!=", text, "")
-            val pair = arr("all", arr("!=", arr("var", "nat"), ""), arr("!=", arr("var", "eur"), ""))
-            return MapStyle.symbolLayer(
-                id = id,
+    /**
+     * The European number is the one people use only in Belgium (E40, E19); in the Netherlands, Germany and
+     * Luxembourg it is the national one (A28, A 4). So a Belgian road with an E-number shows that, as does a road
+     * whose country is unknown and has no other number; every other road shows its national number alone.
+     */
+    private val european =
+        arr(
+            "all",
+            arr("!=", arr("var", "eur"), ""),
+            arr("any", arr("==", arr("slice", arr("var", "net"), 0, 3), "BE:"), arr("==", arr("var", "net"), "")),
+        )
+
+    /** Further apart the closer you look: one shield per stretch of road on the screen, not one per block. */
+    private val spacing =
+        arr("interpolate", arr("linear"), arr("zoom"), 7, 300, 12, 500, 16, 900, 18, 1400)
+
+    /** One shield per road, with the number that is used where the road is (see [european]). */
+    fun layers(palette: RoadShieldPalette, font: String): List<JsonElement> =
+        listOf(
+            MapStyle.symbolLayer(
+                id = "road-shield",
                 sourceLayer = "transportation_name",
                 minZoom = 7,
                 filter =
                     arr(
                         "all",
                         shown,
-                        withNumbers(if (national) arr("!=", arr("var", "net"), "") else present),
+                        withNumbers(arr("any", european, arr("!=", arr("var", "net"), ""))),
                     ),
                 layout =
                     mapOf(
                         "symbol-placement" to p("line"),
-                        "symbol-spacing" to JsonPrimitive(320),
+                        "symbol-spacing" to spacing,
                         "text-rotation-alignment" to p("viewport"),
                         "icon-rotation-alignment" to p("viewport"),
-                        "text-field" to withNumbers(text),
+                        "text-field" to withNumbers(arr("case", european, arr("var", "eur"), arr("var", "nat"))),
                         "text-font" to JsonArray(listOf(p(font))),
                         "text-size" to JsonPrimitive(11),
-                        "text-offset" to withNumbers(arr("case", pair, offset(national), arr("literal", arr(0, 0)))),
                         "icon-image" to
-                            withNumbers(if (national) imageFor(kindOf) else p(Kind.GREEN.image)),
+                            withNumbers(arr("case", european, p(Kind.GREEN.image), imageFor(arr("var", "net")))),
                         "icon-text-fit" to p("both"),
                         "icon-text-fit-padding" to arr(2, 4, 2, 4),
                     ),
                 paint =
                     mapOf(
                         "text-color" to
-                            if (national) {
-                                withNumbers(textColorFor(kindOf, palette))
-                            } else {
-                                MapStyle.c(palette.green.text)
-                            },
+                            withNumbers(
+                                arr(
+                                    "case",
+                                    european,
+                                    MapStyle.c(palette.green.text),
+                                    textColorFor(arr("var", "net"), palette),
+                                ),
+                            ),
                     ),
-            )
-        }
-        return listOf(layer("road-shield-national", true), layer("road-shield-european", false))
-    }
+            ),
+        )
 
     /**
      * The shield plates as stretchable images: a rounded rectangle whose middle stretches to fit the number.

@@ -69,6 +69,13 @@ data class TrafficAlong(
     val portals: List<MatrixPortal> = emptyList(),
     val jams: List<JamStretch> = emptyList(),
 ) {
+    /** With [fresh] matrix signs, measured from [from], in place of those between [from] and [to] metres. */
+    fun withSigns(fresh: List<MatrixPortal>, from: Double, to: Double): TrafficAlong {
+        val elsewhere = portals.filter { it.alongMeters < from || it.alongMeters > to }
+        val here = fresh.map { it.copy(alongMeters = it.alongMeters + from) }
+        return copy(portals = (elsewhere + here).sortedBy { it.alongMeters })
+    }
+
     /**
      * Extra seconds for the jams that are still ahead of [alongMeters]; with [skipRouted] only those the
      * route's own time does not hold yet.

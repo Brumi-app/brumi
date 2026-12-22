@@ -13,6 +13,7 @@ import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapItem
 import app.brumi.core.model.Place
 import app.brumi.core.model.SoundMode
 import app.brumi.core.model.Vehicle
@@ -66,6 +67,8 @@ data class AppSettings(
     val satellite: Boolean = false,
     /** Buildings in 3D on the map. */
     val map3d: Boolean = false,
+    /** What the driver took off the map. */
+    val mapHidden: Set<MapItem> = emptySet(),
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -132,6 +135,7 @@ class SettingsRepository
                         showFuel = p[SHOW_FUEL] ?: false,
                         satellite = p[SATELLITE] ?: false,
                         map3d = p[MAP_3D] ?: false,
+                        mapHidden = p[MAP_HIDDEN]?.let(MapItem::decode).orEmpty(),
                         onboardingDone = p[ONBOARDING_DONE] ?: false,
                         home = p[HOME]?.let(::decodePlace),
                         work = p[WORK]?.let(::decodePlace),
@@ -237,6 +241,14 @@ class SettingsRepository
 
         suspend fun setMap3d(on: Boolean) {
             store.edit { it[MAP_3D] = on }
+        }
+
+        /** Puts [items] on the map, or takes them off. */
+        suspend fun setOnMap(items: Set<MapItem>, on: Boolean) {
+            store.edit {
+                val hidden = it[MAP_HIDDEN]?.let(MapItem::decode).orEmpty()
+                it[MAP_HIDDEN] = MapItem.encode(if (on) hidden - items else hidden + items)
+            }
         }
 
         suspend fun setSatellite(on: Boolean) {
@@ -433,6 +445,7 @@ class SettingsRepository
             val SHOW_FUEL = booleanPreferencesKey("show_fuel")
             val SATELLITE = booleanPreferencesKey("satellite")
             val MAP_3D = booleanPreferencesKey("map_3d")
+            val MAP_HIDDEN = stringPreferencesKey("map_hidden")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }
