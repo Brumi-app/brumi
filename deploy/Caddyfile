@@ -6,6 +6,8 @@
 }
 
 :80 {
+	# Routes, limits and search results shrink to a fifth or less. The Brumi server compresses its own answers.
+	encode gzip
 	handle_path /valhalla/* {
 		reverse_proxy valhalla:8002
 	}

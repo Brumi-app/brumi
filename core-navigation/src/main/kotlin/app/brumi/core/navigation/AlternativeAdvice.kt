@@ -4,7 +4,6 @@ import app.brumi.core.model.GeoPoint
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 
 /**
@@ -29,7 +28,12 @@ object AlternativeAdvice {
 
     data class Pick<T>(val route: T, val savedSeconds: Int, val savedMeters: Int)
 
-    fun <T> choose(currentSeconds: Int, currentMeters: Double, options: List<Option<T>>): Pick<T>? {
+    /** The best of [useful], or null when none is worth it. */
+    fun <T> choose(currentSeconds: Int, currentMeters: Double, options: List<Option<T>>): Pick<T>? =
+        useful(currentSeconds, currentMeters, options).firstOrNull()
+
+    /** Every option worth offering, best first: the faster ones by time, then the shorter ones by distance. */
+    fun <T> useful(currentSeconds: Int, currentMeters: Double, options: List<Option<T>>): List<Pick<T>> {
         val same = options.filter { it.offRouteShare < SAME_ROUTE_SHARE }.minByOrNull { it.seconds }
         val seconds = same?.seconds ?: currentSeconds
         val meters = same?.meters ?: currentMeters
@@ -37,74 +41,85 @@ object AlternativeAdvice {
         val faster =
             others
                 .filter { seconds - it.seconds >= max(MIN_SAVED_SECONDS.toDouble(), seconds * MIN_SAVED_SHARE) }
-                .minByOrNull { it.seconds }
+                .sortedBy { it.seconds }
         val shorter =
             others
                 .filter {
                     meters - it.meters >= max(MIN_SHORTER_METERS, meters * MIN_SHORTER_SHARE) &&
                         it.seconds - seconds <= SHORTER_SLOWER_SECONDS
-                }.minByOrNull { it.meters }
-        val pick = faster ?: shorter ?: return null
-        return Pick(pick.route, seconds - pick.seconds, (meters - pick.meters).toInt())
+                }.sortedBy { it.meters }
+        return (faster + shorter)
+            .distinct()
+            .map { Pick(it.route, seconds - it.seconds, (meters - it.meters).toInt()) }
     }
 
-    /**
-     * The share of [route] that runs further than [toleranceMeters] from [line]: checked every [stepMeters]. The
-     * line's segments are put in a grid first, so a long trip is quick to check.
-     */
-    fun offShare(
-        route: List<GeoPoint>,
-        line: List<GeoPoint>,
-        toleranceMeters: Double = 40.0,
-        stepMeters: Double = 100.0,
-    ): Double {
+    /** The share of [route] that runs further than [TOLERANCE_M] from [line]: checked every [STEP_M]. */
+    fun offShare(route: List<GeoPoint>, line: List<GeoPoint>): Double {
         if (route.size < 2 || line.size < 2) return 1.0
-        val lat0 = line.first().lat
-        val kx = METERS_PER_DEGREE * cos(lat0 * PI / 180)
+        val near = Nearby(line, TOLERANCE_M)
+        val samples = samples(route)
+        return samples.count { (_, p) -> p !in near }.toDouble() / samples.size
+    }
 
-        fun x(p: GeoPoint) = p.lon * kx
+    /** How far along [route] it leaves [line], in metres; null when it stays on it. */
+    fun splitMeters(route: List<GeoPoint>, line: List<GeoPoint>): Double? {
+        if (route.size < 2 || line.size < 2) return null
+        val near = Nearby(line, TOLERANCE_M)
+        // The last point still on the line: a slip road runs beside the motorway before it is clearly off it.
+        val samples = samples(route)
+        val off = samples.indexOfFirst { (_, p) -> p !in near }
+        return if (off < 0) null else samples[(off - 1).coerceAtLeast(0)].first
+    }
 
-        fun y(p: GeoPoint) = p.lat * METERS_PER_DEGREE
+    /** Points on the line every [STEP_M], also halfway a long straight, with their distance along it. */
+    private fun samples(line: List<GeoPoint>): List<Pair<Double, GeoPoint>> {
+        val out = mutableListOf(0.0 to line.first())
+        var along = 0.0
+        var next = STEP_M
+        for ((a, b) in line.zipWithNext()) {
+            val d = a.distanceTo(b)
+            while (d > 0 && next <= along + d) {
+                out += next to a.lerp(b, (next - along) / d)
+                next += STEP_M
+            }
+            along += d
+        }
+        return out
+    }
 
-        fun cell(v: Double) = floor(v / CELL_M).toLong()
-        val grid = HashMap<Long, MutableList<Int>>()
-        for (i in 0 until line.lastIndex) {
-            val a = line[i]
-            val b = line[i + 1]
-            for (cx in cell(minOf(x(a), x(b)) - toleranceMeters)..cell(maxOf(x(a), x(b)) + toleranceMeters)) {
-                for (cy in cell(minOf(y(a), y(b)) - toleranceMeters)..cell(maxOf(y(a), y(b)) + toleranceMeters)) {
-                    grid.getOrPut(cx * 1_000_003L + cy) { mutableListOf() } += i
+    /** The surroundings of a line, its segments in a grid, so a long trip is quick to check. */
+    private class Nearby(private val line: List<GeoPoint>, private val tolerance: Double) {
+        private val kx = METERS_PER_DEGREE * cos(line.first().lat * PI / 180)
+        private val grid = HashMap<Pair<Int, Int>, MutableList<Int>>()
+
+        init {
+            for (i in 0 until line.lastIndex) {
+                val a = line[i]
+                val b = line[i + 1]
+                for (cx in cell(minOf(x(a), x(b)) - tolerance)..cell(maxOf(x(a), x(b)) + tolerance)) {
+                    for (cy in cell(minOf(y(a), y(b)) - tolerance)..cell(maxOf(y(a), y(b)) + tolerance)) {
+                        grid.getOrPut(cx to cy) { mutableListOf() } += i
+                    }
                 }
             }
         }
 
-        fun near(p: GeoPoint): Boolean {
-            val px = x(p)
-            val py = y(p)
-            val segments = grid[cell(px) * 1_000_003L + cell(py)] ?: return false
-            return segments.any { i ->
-                val ax = x(line[i])
-                val ay = y(line[i])
-                val dx = x(line[i + 1]) - ax
-                val dy = y(line[i + 1]) - ay
-                val len2 = dx * dx + dy * dy
-                val t = if (len2 == 0.0) 0.0 else (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0.0, 1.0)
-                hypot(px - (ax + t * dx), py - (ay + t * dy)) <= toleranceMeters
+        private fun x(p: GeoPoint) = p.lon * kx
+
+        private fun y(p: GeoPoint) = p.lat * METERS_PER_DEGREE
+
+        private fun cell(v: Double) = floor(v / CELL_M).toInt()
+
+        operator fun contains(p: GeoPoint): Boolean =
+            grid[cell(x(p)) to cell(y(p))].orEmpty().any { i ->
+                val a = line[i]
+                val b = line[i + 1]
+                p.distanceTo(a.lerp(b, p.fractionAlong(a, b))) <= tolerance
             }
-        }
-        var checked = 0
-        var off = 0
-        var sinceLast = stepMeters
-        for (i in route.indices) {
-            if (i > 0) sinceLast += route[i - 1].distanceTo(route[i])
-            if (sinceLast < stepMeters && i != route.lastIndex) continue
-            sinceLast = 0.0
-            checked++
-            if (!near(route[i])) off++
-        }
-        return off.toDouble() / checked
     }
 
+    private const val TOLERANCE_M = 40.0
+    private const val STEP_M = 100.0
     private const val METERS_PER_DEGREE = 111_195.0
     private const val CELL_M = 500.0
 }

@@ -71,6 +71,24 @@ class RoutesTest {
         }
 
     @Test
+    fun `takes a gzipped route`() =
+        test {
+            val body = """{"polyline":"${Polyline.encode(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20)))}"}"""
+            val packed =
+                java.io.ByteArrayOutputStream().also { out ->
+                    java.util.zip.GZIPOutputStream(out).use { it.write(body.toByteArray()) }
+                }.toByteArray()
+            val answer =
+                client.post("/v1/traffic/along") {
+                    header("Content-Encoding", "gzip")
+                    contentType(ContentType.Application.Json)
+                    setBody(packed)
+                }
+            assertEquals(HttpStatusCode.OK, answer.status)
+            assertTrue(answer.bodyAsText().contains("matrixSigns"))
+        }
+
+    @Test
     fun `refusals have a dutch message`() =
         test {
             val r =

@@ -64,4 +64,18 @@ object Polyline {
         }
         return sb.toString()
     }
+
+    @Test
+    fun `the nearest place on a winding route is the one measured segment by segment`() {
+        val random = kotlin.random.Random(7)
+        var p = LatLon(52.0, 5.0)
+        val points = List(400) { p.also { _ -> p = LatLon(p.lat + random.nextDouble(-0.001, 0.003), p.lon + random.nextDouble(-0.002, 0.003)) } }
+        val line = RouteLine(points)
+        repeat(200) {
+            val at = points.random(random)
+            val near = LatLon(at.lat + random.nextDouble(-0.01, 0.01), at.lon + random.nextDouble(-0.01, 0.01))
+            val exact = points.zipWithNext { a, b -> RouteLine(listOf(a, b)).project(near).offset }.min()
+            assertEquals(exact, line.project(near).offset, 0.5)
+        }
+    }
 }

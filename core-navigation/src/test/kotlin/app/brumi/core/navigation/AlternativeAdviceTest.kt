@@ -53,6 +53,30 @@ class AlternativeAdviceTest {
         assertEquals(0.5, AlternativeAdvice.offShare(away, line), 0.1)
     }
 
+    @Test
+    fun `where a route leaves the current one, also halfway a long straight`() {
+        val start = GeoPoint(52.0, 5.0)
+        val line = listOf(start, start.offset(10_000.0, 0.0))
+        val away = listOf(start, start.offset(6_000.0, 0.0), start.offset(6_000.0, 3_000.0))
+        assertEquals(6_000.0, AlternativeAdvice.splitMeters(away, line)!!, 150.0)
+        assertNull(AlternativeAdvice.splitMeters(line, line))
+    }
+
+    @Test
+    fun `several useful routes, best first`() {
+        val options =
+            listOf(
+                Option("shorter", 3_620, 60_000.0, 0.5),
+                Option("faster", 3_300, 80_000.0, 0.5),
+                Option("fastest", 3_000, 82_000.0, 0.5),
+                Option("no use", 3_590, 79_000.0, 0.5),
+            )
+        assertEquals(
+            listOf("fastest", "faster", "shorter"),
+            AlternativeAdvice.useful(3_600, 80_000.0, options).map { it.route },
+        )
+    }
+
     private fun densify(points: List<GeoPoint>): List<GeoPoint> =
         points.zipWithNext().flatMap { (a, b) ->
             (0 until 50).map { k ->

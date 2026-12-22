@@ -110,7 +110,7 @@ class BrumiReports(
         check()
         val items =
             http
-                .post("$base/v1/reports/along", BrumiServer.polylineBody(route))
+                .post("$base/v1/reports/along", BrumiServer.polylineBody(route), compress = true)
                 .jsonObject["items"]
                 ?.jsonArray
                 .orEmpty()
@@ -136,7 +136,8 @@ class BrumiTraffic(
 
     override suspend fun along(route: Route): TrafficAlong {
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
-        return BrumiServer.parseTraffic(http.post("$base/v1/traffic/along", BrumiServer.polylineBody(route)))
+        val body = BrumiServer.polylineBody(route)
+        return BrumiServer.parseTraffic(http.post("$base/v1/traffic/along", body, compress = true))
     }
 
     override suspend fun area(west: Double, south: Double, east: Double, north: Double): String {

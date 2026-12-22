@@ -15,8 +15,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resumeWithException
 
 /** Server addresses, set per build (see app-phone/build.gradle.kts). */
@@ -51,15 +53,26 @@ class JsonHttp(
             headers,
         )
 
-    suspend fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): JsonElement =
-        call(
-            Request
-                .Builder()
-                .url(url)
-                .post(body.toRequestBody(JSON))
-                .build(),
-            headers,
-        )
+    /**
+     * [compress]: send a body from [COMPRESS_FROM] bytes on gzipped. Only for a server that takes that (the Brumi
+     * server does, Valhalla refuses it). Answers come gzipped from any server that offers it: OkHttp asks for it
+     * and unpacks them.
+     */
+    suspend fun post(
+        url: String,
+        body: String,
+        headers: Map<String, String> = emptyMap(),
+        compress: Boolean = false,
+    ): JsonElement {
+        val bytes = body.toByteArray()
+        val request = Request.Builder().url(url)
+        if (compress && bytes.size >= COMPRESS_FROM) {
+            request.header("Content-Encoding", "gzip").post(gzip(bytes).toRequestBody(JSON))
+        } else {
+            request.post(bytes.toRequestBody(JSON))
+        }
+        return call(request.build(), headers)
+    }
 
     suspend fun delete(url: String, headers: Map<String, String> = emptyMap()): JsonElement =
         call(
@@ -109,6 +122,12 @@ class JsonHttp(
     companion object {
         const val USER_AGENT = "Brumi/0.1 (Android navigation app)"
         private val JSON = "application/json".toMediaType()
+
+        /** A smaller body fits in one packet anyway. */
+        private const val COMPRESS_FROM = 1_024
+
+        private fun gzip(bytes: ByteArray): ByteArray =
+            ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
 
         fun defaultClient(): OkHttpClient =
             OkHttpClient

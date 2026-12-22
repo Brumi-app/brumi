@@ -86,7 +86,7 @@ class BrumiPlaces(
                 put("toMeters", to)
                 put("corridorMeters", corridorMeters)
             }.toString()
-        return parseAlong(http.post("$base/v1/places/along", body))
+        return parseAlong(http.post("$base/v1/places/along", body, compress = true))
     }
 
     companion object {

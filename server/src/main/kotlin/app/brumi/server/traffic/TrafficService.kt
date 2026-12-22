@@ -117,8 +117,11 @@ class TrafficService(
 
     fun along(route: RouteLine): TrafficAlong {
         val s = snapshot
+        // Only what lies near the route is worth measuring against its every segment.
+        val box = route.bbox.grow(CORRIDOR)
         val events =
             s.situations.mapNotNull { sit ->
+                if (sit.line.first() !in box || sit.line.last() !in box) return@mapNotNull null
                 val first = route.project(sit.line.first())
                 val last = route.project(sit.line.last())
                 val onRoute = first.offset < CORRIDOR && (sit.line.size == 1 || last.offset < CORRIDOR)
@@ -137,11 +140,12 @@ class TrafficService(
                 )
             }.sortedBy { it.alongMeters }
 
+        val signBox = route.bbox.grow(SIGN_CORRIDOR)
         val portals =
             s.signs
                 .asSequence()
                 .mapNotNull { sign ->
-                    if (sign.position !in route.bbox.grow(SIGN_CORRIDOR)) return@mapNotNull null
+                    if (sign.position !in signBox) return@mapNotNull null
                     val p = route.project(sign.position)
                     if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else Triple(sign, p.along, p.offset)
                 }.groupBy { (sign, _, _) -> Triple(sign.road, sign.carriageway, sign.km) }
