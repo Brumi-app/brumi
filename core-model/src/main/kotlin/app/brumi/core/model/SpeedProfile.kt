@@ -22,6 +22,8 @@ class SpeedProfile(
     private val caps: List<Int?> = emptyList(),
     /** Per section whether matrix signs can hang above it: a motorway, an expressway or a ramp; may be empty. */
     private val signed: List<Boolean> = emptyList(),
+    /** Per section whether it is the main carriageway of a motorway (no ramp); may be empty. */
+    private val mainMotorway: List<Boolean> = emptyList(),
 ) {
     init {
         require(startsMeters.size == limits.size)
@@ -29,6 +31,7 @@ class SpeedProfile(
         require(roads.isEmpty() || roads.size == limits.size)
         require(caps.isEmpty() || caps.size == limits.size)
         require(signed.isEmpty() || signed.size == limits.size)
+        require(mainMotorway.isEmpty() || mainMotorway.size == limits.size)
     }
 
     /**
@@ -39,11 +42,14 @@ class SpeedProfile(
         if (vehicle == null || roads.isEmpty()) return this
         val capped = roads.map { (country, kind) -> vehicle.speedCap(country, kind) }
         if (capped.all { it == null }) return this
-        return SpeedProfile(startsMeters, limits, conditional, parkingFromMeters, roads, capped, signed)
+        return SpeedProfile(startsMeters, limits, conditional, parkingFromMeters, roads, capped, signed, mainMotorway)
     }
 
     /** Whether matrix signs can hang above the road at [meters]; true when the kind of road is not known. */
     fun signsAt(meters: Double): Boolean = signed.isEmpty() || signed[sectionAt(meters)]
+
+    /** Whether the road at [meters] is the main carriageway of a motorway; false when that is not known. */
+    fun mainMotorwayAt(meters: Double): Boolean = mainMotorway.isNotEmpty() && mainMotorway[sectionAt(meters)]
 
     fun limitAt(
         meters: Double,

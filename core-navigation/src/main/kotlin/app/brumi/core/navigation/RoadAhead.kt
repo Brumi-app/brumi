@@ -65,12 +65,25 @@ class RoadAhead(
      */
     var signsAt: (Double) -> Boolean = { true }
 
+    /** Whether the route is on the main carriageway of a motorway at a distance along it (set with the route). */
+    var mainMotorwayAt: (Double) -> Boolean = { false }
+
     /** Reports placed by this device (no question about those) and reports already answered. */
     val own = mutableSetOf<String>()
     val answered = mutableSetOf<String>()
 
     /** Where and when we entered the current average speed section. */
     private var section: Triple<String, Long, Double>? = null
+
+    /**
+     * A red light camera beside a motorway that goes on: it stands at the lights of a ramp or a crossing road. Where
+     * the motorway ends at traffic lights the camera does count.
+     */
+    private fun besideMotorway(r: RouteReport): Boolean =
+        r.report.type == ReportType.SPEED_CAMERA &&
+            r.report.subtype?.startsWith("rood licht", ignoreCase = true) == true &&
+            mainMotorwayAt(r.alongMeters) &&
+            mainMotorwayAt(r.alongMeters + MOTORWAY_GOES_ON)
 
     fun at(
         alongMeters: Double,
@@ -80,7 +93,9 @@ class RoadAhead(
     ): AheadState {
         val reach = if (onMotorway) MOTORWAY_REACH else TOWN_REACH
         val visibleReports =
-            reports.filterNot { it.report.type.isEnforcement && enforcementRestricted(it.report.point) }
+            reports
+                .filterNot { it.report.type.isEnforcement && enforcementRestricted(it.report.point) }
+                .filterNot(::besideMotorway)
 
         val inside =
             visibleReports.firstOrNull { r ->
@@ -276,6 +291,7 @@ class RoadAhead(
 
         const val MOTORWAY_REACH = 2_000.0
         const val TOWN_REACH = 800.0
+        const val MOTORWAY_GOES_ON = 300.0
         const val PORTAL_REACH = 1_200.0
         const val PORTAL_PASSED = 20.0
         const val QUESTION_FROM = 40.0
@@ -334,37 +350,32 @@ class RoadAhead(
 
         fun label(r: RoadReport): String = r.subtype?.let { "${r.type.fullName} · $it" } ?: r.type.fullName
 
-        /** A short line under the matrix board: what the driver should do. */
+        /** A short line under the matrix board: which lanes are closed, and the limit. */
         fun advice(aspects: List<MatrixAspect>): String? {
-            val closed = aspects.withIndex().filter { it.value == MatrixAspect.LaneClosed }.map { it.index }
             val limit = aspects.filterIsInstance<MatrixAspect.SpeedLimit>().minOfOrNull { it.kmh }
+            return listOfNotNull(closedLanes(aspects), limit?.let { "max $it" }).joinToString(" · ").ifEmpty { null }
+        }
+
+        /**
+         * "Linkerrijstrook gesloten": the lanes with a cross or, on the gantries before those, the lanes with an arrow
+         * that sends traffic away.
+         */
+        private fun closedLanes(aspects: List<MatrixAspect>): String? {
+            fun lanes(vararg shown: MatrixAspect) = aspects.indices.filter { aspects[it] in shown }
+            val closed =
+                lanes(MatrixAspect.LaneClosed)
+                    .ifEmpty { lanes(MatrixAspect.MoveLeft, MatrixAspect.MoveRight) }
+                    .ifEmpty { return null }
+            val count = closed.size
             val side =
                 when {
-                    closed.isEmpty() -> null
-                    closed.all { it == aspects.lastIndex || it > aspects.size / 2 } -> "Rechterrijstrook dicht"
-                    closed.all { it == 0 || it < aspects.size / 2 } -> "Linkerrijstrook dicht"
-                    else -> "Rijstrook dicht"
-                }
-            val move =
-                when {
-                    MatrixAspect.MoveLeft in aspects -> "voeg links in"
-                    MatrixAspect.MoveRight in aspects -> "voeg rechts in"
+                    count == aspects.size -> null
+                    closed == aspects.indices.take(count) -> "Linker"
+                    closed == aspects.indices.toList().takeLast(count) -> "Rechter"
                     else -> null
                 }
-            return listOfNotNull(
-                side,
-                move?.let {
-                    if (side ==
-                        null
-                    ) {
-                        it.capitalized()
-                    } else {
-                        it
-                    }
-                },
-                limit?.let { "max $it" },
-            ).joinToString(" · ")
-                .ifEmpty { null }
+            val lane = if (count == 1) "rijstrook" else "rijstroken"
+            return (side?.plus(lane) ?: lane.capitalized()) + " gesloten"
         }
     }
 }

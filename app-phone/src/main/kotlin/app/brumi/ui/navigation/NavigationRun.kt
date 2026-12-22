@@ -249,6 +249,7 @@ class NavigationRun(
         ahead.pointAt = e::pointAlong
         ahead.line = route.points
         ahead.signsAt = { e.speedProfile?.signsAt(it) ?: true }
+        ahead.mainMotorwayAt = { e.speedProfile?.mainMotorwayAt(it) ?: false }
         refreshRoad(route)
         _state.update { it.copy(route = route, reroute = null, rerouteLine = emptyList()) }
         alternative = null

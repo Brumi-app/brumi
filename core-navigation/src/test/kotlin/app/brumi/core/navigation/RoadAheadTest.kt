@@ -136,7 +136,7 @@ class RoadAheadTest {
         assertNull(ahead.at(500.0, true, true).matrixBoard)
         val board = ahead.at(1_100.0, true, true).matrixBoard!!
         assertEquals(3, board.aspects.size)
-        assertEquals("Rechterrijstrook dicht · voeg links in · max 70", board.advice)
+        assertEquals("Rechterrijstrook gesloten · max 70", board.advice)
         assertNull(ahead.at(2_300.0, true, true).matrixBoard)
     }
 
@@ -214,6 +214,36 @@ class RoadAheadTest {
         assertNull(road.at(2_100.0, true, false).signedLimitKmh)
         // Advice without a red ring does not change the limit.
         assertNull(road.at(3_100.0, true, false).signedLimitKmh)
+    }
+
+    @Test
+    fun `the board says which lanes are closed`() {
+        val free = MatrixAspect.Blank
+        val x = MatrixAspect.LaneClosed
+        assertEquals("Linkerrijstrook gesloten", RoadAhead.advice(listOf(MatrixAspect.MoveRight, free, free)))
+        assertEquals("Linkerrijstrook gesloten", RoadAhead.advice(listOf(x, free, free)))
+        assertEquals("Rechterrijstrook gesloten", RoadAhead.advice(listOf(free, free, MatrixAspect.MoveLeft)))
+        assertEquals("Rechterrijstroken gesloten", RoadAhead.advice(listOf(free, x, x)))
+        assertEquals("Rijstrook gesloten", RoadAhead.advice(listOf(free, x, free)))
+        assertEquals("Rijstroken gesloten", RoadAhead.advice(listOf(x, x)))
+        assertNull(RoadAhead.advice(listOf(free, free)))
+    }
+
+    @Test
+    fun `a red light camera beside a motorway belongs to the ramp`() {
+        fun camera(kind: String) =
+            RouteReport(RoadReport("c", ReportType.SPEED_CAMERA, kind, nl, null, source = "osm"), 1_500.0)
+        val road = RoadAhead { false }
+        road.mainMotorwayAt = { true }
+        road.reports = listOf(camera("Rood licht en snelheid"))
+        assertNull(road.at(1_000.0, true, false).hazard)
+        assertEquals(0, road.at(1_000.0, true, false).marks.size)
+        // The motorway ends at these lights.
+        road.mainMotorwayAt = { it < 1_550 }
+        assertEquals("c", road.at(1_000.0, true, false).hazardId)
+        road.mainMotorwayAt = { true }
+        road.reports = listOf(camera("Vast"))
+        assertEquals("c", road.at(1_000.0, true, false).hazardId)
     }
 
     @Test

@@ -93,6 +93,7 @@ class ValhallaSpeedLimits(
             val conditional = ArrayList<List<TimedLimit>>(edges.size)
             val roads = ArrayList<Pair<String?, RoadKind>>(edges.size)
             val signed = ArrayList<Boolean>(edges.size)
+            val mainMotorway = ArrayList<Boolean>(edges.size)
             var at = 0.0
             var parkingFrom: Double? = null
             edges.forEachIndexed { i, e ->
@@ -127,6 +128,7 @@ class ValhallaSpeedLimits(
                         else -> RoadKind.OTHER
                     }
                 signed += motorway || roadClass == "trunk" || use == "ramp"
+                mainMotorway += motorway && use != "ramp"
                 // Dutch law since 2020: on every motorway at most 100 from 6:00 to 19:00, also where OSM only
                 // has the night limit. Comes first, so it wins over OSM's own daytime rules.
                 // Rijkswaterstaat's own limits (rules that cover the whole day) already hold the day limit.
@@ -143,6 +145,7 @@ class ValhallaSpeedLimits(
                 lot,
                 roads,
                 signed = signed,
+                mainMotorway = mainMotorway,
             )
         }
     }

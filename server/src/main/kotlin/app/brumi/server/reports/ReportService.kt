@@ -136,7 +136,8 @@ class ReportService(
             .mapNotNull { r ->
                 val p = route.project(LatLon(r.lat, r.lon))
                 val sameWay = r.heading == null || headingDifference(r.heading, p.bearing) < SAME_DIRECTION_DEGREES
-                if (p.offset > corridor || !sameWay) return@mapNotNull null
+                val reach = if (r.subtype in RED_LIGHT) minOf(corridor, RED_LIGHT_METERS) else corridor
+                if (p.offset > reach || !sameWay) return@mapNotNull null
                 if (r.endLat == null || r.endLon == null) return@mapNotNull AlongItem(r, p.along)
                 // A section counts only when the route drives it from start to end.
                 val end = route.project(LatLon(r.endLat, r.endLon))
@@ -165,8 +166,8 @@ class ReportService(
             subtype =
                 when (c.kind) {
                     "traject" -> "Traject"
-                    OsmCameras.KIND_RED_LIGHT -> "Rood licht"
-                    OsmCameras.KIND_RED_LIGHT_AND_SPEED -> "Rood licht en snelheid"
+                    OsmCameras.KIND_RED_LIGHT -> RED_LIGHT_ONLY
+                    OsmCameras.KIND_RED_LIGHT_AND_SPEED -> RED_LIGHT_AND_SPEED
                     else -> "Vast"
                 },
             lat = c.position.lat,
@@ -186,6 +187,15 @@ class ReportService(
         const val MIN_TRUST = -5
         const val SAME_SITUATION_METERS = 150.0
         const val CORRIDOR_METERS = 40.0
+
+        /**
+         * A red light camera stands right at its own road (99 of 100 within 15 m); further away it belongs to a ramp or
+         * road beside the route.
+         */
+        const val RED_LIGHT_METERS = 20.0
+        private const val RED_LIGHT_ONLY = "Rood licht"
+        private const val RED_LIGHT_AND_SPEED = "Rood licht en snelheid"
+        private val RED_LIGHT = setOf(RED_LIGHT_ONLY, RED_LIGHT_AND_SPEED)
         const val SAME_DIRECTION_DEGREES = 60.0
         val WITHDRAW_WINDOW = 5.minutes.inWholeMilliseconds
         val PURGE_AFTER = 1.days.inWholeMilliseconds

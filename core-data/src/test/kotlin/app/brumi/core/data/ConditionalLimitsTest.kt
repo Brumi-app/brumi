@@ -24,6 +24,10 @@ class ConditionalLimitsTest {
                     ).jsonObject,
             )
         assertEquals(listOf(false, true, true, true), listOf(500.0, 1_500.0, 2_500.0, 3_500.0).map(profile::signsAt))
+        assertEquals(
+            listOf(false, false, true, false),
+            listOf(500.0, 1_500.0, 2_500.0, 3_500.0).map(profile::mainMotorwayAt),
+        )
     }
 
     @Test
