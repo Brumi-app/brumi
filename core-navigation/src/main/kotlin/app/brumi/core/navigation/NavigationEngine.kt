@@ -5,6 +5,7 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Instruction
 import app.brumi.core.model.Lane
 import app.brumi.core.model.LaneDirection
+import app.brumi.core.model.LaneGuide
 import app.brumi.core.model.LanePoint
 import app.brumi.core.model.Maneuver
 import app.brumi.core.model.MapMark
@@ -41,6 +42,8 @@ data class NavigationUpdate(
     val maneuverIndex: Int = 0,
     val distanceToManeuverMeters: Double = 0.0,
     val speedMps: Double = 0.0,
+    /** The lanes to draw on the map at the junction ahead, while lane guidance shows; null otherwise. */
+    val laneGuide: LaneGuide? = null,
 )
 
 data class UpcomingManeuver(
@@ -109,7 +112,8 @@ class NavigationEngine(
 
     /**
      * Lanes to show, only when there is a choice to make. First the next maneuver: from [LANES_TOWN_METERS]
-     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point. Otherwise,
+     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point, but only
+     * once no other junction with a lane choice lies in between (until then, that junction's lanes). Otherwise,
      * off the motorway, the next junction you cross straight on (a crossing with turn lanes at traffic lights)
      * from [LANES_THROUGH_METERS] before it. Junctions already passed never count.
      */
@@ -119,27 +123,82 @@ class NavigationEngine(
         maneuverAlong: Double,
         along: Double,
         motorway: Boolean,
-    ): List<Lane> {
+    ): Pair<Double, List<Lane>>? {
         fun choice(lanes: List<Lane>) = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
         val ahead = laneSpots.filter { it.first >= along - LANE_PASSED_METERS }
         val turning = next.maneuver != Maneuver.STRAIGHT && next.maneuver != Maneuver.ARRIVE
         val window = (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS)
         if (turning && toNext <= if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) {
-            val lanes =
+            // Another junction with lanes comes first (at a cloverleaf, the exit for the other direction just
+            // before yours): its lanes, so the driver gets past it; the maneuver's own lanes only after it. Shown
+            // early, "keep right" for the second exit sends the driver off at the first.
+            ahead
+                .firstOrNull { (at, lanes) -> at < window.start && choice(lanes) }
+                ?.let { return it }
+            val spot =
                 ahead
                     .filter { it.first in window }
                     .minByOrNull { kotlin.math.abs(it.first - maneuverAlong) }
-                    ?.second
-            if (lanes != null && choice(lanes) && fits(next.maneuver, lanes)) return lanes
+            if (spot != null && choice(spot.second) && fits(next.maneuver, spot.second)) return spot
         }
-        if (motorway) return emptyList()
+        if (motorway) return null
         return ahead
             .firstOrNull { (at, lanes) ->
                 at - along <= LANES_THROUGH_METERS &&
                     at < window.start &&
                     choice(lanes) &&
                     lanes.filter { it.recommended }.all { LaneDirection.THROUGH in it.directions }
-            }?.second ?: emptyList()
+            }
+    }
+
+    /** The junction whose lanes are on the map: kept there after it is passed, until it is out of sight. */
+    private data class HeldLanes(val at: Double, val lanes: List<Lane>, val motorway: Boolean, val maneuver: Maneuver)
+
+    private var heldLanes: HeldLanes? = null
+
+    /**
+     * The lanes for the map. A fixed stretch of road, from well before the junction to just past it: it does not
+     * shrink as the car drives over it, and after the junction it stays until it is far behind (out of sight, by
+     * then the map has zoomed back out), so nothing vanishes under the car.
+     */
+    private fun lanesOnMap(
+        spot: Pair<Double, List<Lane>>?,
+        along: Double,
+        motorway: Boolean,
+        next: Maneuver,
+    ): LaneGuide? {
+        if (spot != null) {
+            val held = heldLanes
+            // The same junction keeps the way it was first drawn (the motorway flag can flip at an exit).
+            heldLanes =
+                if (held != null && held.at == spot.first) held else HeldLanes(spot.first, spot.second, motorway, next)
+        }
+        val held = heldLanes ?: return null
+        val keep = if (held.motorway) LaneGuide.KEEP_PAST_MOTORWAY_M else LaneGuide.KEEP_PAST_TOWN_M
+        if (spot == null && along > held.at + keep) {
+            heldLanes = null
+            return null
+        }
+        return laneGuide(held, along)
+    }
+
+    /** The lanes at [HeldLanes.at] metres along the route, drawn from before the junction until just past it. */
+    private fun laneGuide(held: HeldLanes, along: Double): LaneGuide {
+        val at = held.at
+        val from = max(0.0, at - if (held.motorway) LANE_GUIDE_MOTORWAY_METERS else LANE_GUIDE_TOWN_METERS)
+        val to = (at + LANE_GUIDE_AFTER_METERS).coerceAtMost(total)
+        val inside =
+            route.points.indices
+                .filter { cumulative[it] > from && cumulative[it] < to }
+                .map { route.points[it] }
+        return LaneGuide(
+            points = listOf(pointAlong(from)) + inside + pointAlong(to),
+            lanes = held.lanes,
+            follow = LaneGuide.followLane(held.lanes, held.maneuver),
+            distanceMeters = at - along,
+            onMotorway = held.motorway,
+            afterMeters = to - at,
+        )
     }
 
     /** The recommended lanes must point the way of the turn; data that disagrees is not shown. */
@@ -183,6 +242,8 @@ class NavigationEngine(
         val toNext = max(0.0, maneuverAlong - along)
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
+        val motorway = current?.onMotorway ?: false
+        val laneSpot = if (onRoundabout != null) null else lanesFor(next, toNext, maneuverAlong, along, motorway)
         val delaySeconds = delayAhead(along)
         val remainingSeconds = plannedSecondsFrom(along) + delaySeconds
         val arrival = now().plusSeconds(remainingSeconds.toLong()).format(TIME)
@@ -193,7 +254,12 @@ class NavigationEngine(
                     Instruction(
                         maneuver = next.maneuver,
                         distanceMeters = roundDistance(toNext),
-                        road = if (next.maneuver == Maneuver.ARRIVE) route.destination.name else next.road,
+                        road =
+                            if (next.maneuver == Maneuver.ARRIVE) {
+                                route.parking?.let { "Parkeren: ${it.name}" } ?: route.destination.name
+                            } else {
+                                next.road
+                            },
                         towards = next.towards,
                         thenManeuver = if (showThen) after.maneuver else null,
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
@@ -201,12 +267,7 @@ class NavigationEngine(
                         exitNumber = next.exitNumber,
                         roundaboutExit = next.roundaboutExit,
                     ),
-                lanes =
-                    if (onRoundabout != null) {
-                        emptyList()
-                    } else {
-                        lanesFor(next, toNext, maneuverAlong, along, current?.onMotorway ?: false)
-                    },
+                lanes = laneSpot?.second.orEmpty(),
                 speed =
                     SpeedInfo(
                         limitKmh = speedProfile?.limitAt(along),
@@ -246,6 +307,7 @@ class NavigationEngine(
             distanceAlongMeters = along,
             maneuverIndex = nextIndex,
             distanceToManeuverMeters = toNext,
+            laneGuide = lanesOnMap(laneSpot, along, motorway, next.maneuver),
             speedMps = fix.speedMps,
         )
     }
@@ -353,6 +415,11 @@ class NavigationEngine(
         private const val LANE_SNAP_METERS = 20.0
         private const val LANE_BEFORE_METERS = 120.0
         private const val LANE_AFTER_METERS = 15.0
+
+        /** The lanes on the map start this far before the junction, and end this far past it. */
+        private const val LANE_GUIDE_TOWN_METERS = 120.0
+        private const val LANE_GUIDE_MOTORWAY_METERS = 300.0
+        private const val LANE_GUIDE_AFTER_METERS = 25.0
         private const val SEARCH_WINDOW = 60
 
         /** Below this speed the GPS heading is too unreliable to choose between two stretches. */

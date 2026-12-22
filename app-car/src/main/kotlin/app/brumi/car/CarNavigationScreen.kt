@@ -156,7 +156,7 @@ class CarNavigationScreen(
         val offer = t.reroute
         if (offer != null && offer != shownReroute) {
             shownReroute = offer
-            val title = "${offer.reason} · ${offer.savedMinutes} min sneller via ${offer.viaRoad}"
+            val title = "${offer.reason} · ${offer.headline}"
             if (alertsSupported()) {
                 alert(
                     id = ALERT_REROUTE,

@@ -29,6 +29,7 @@ import app.brumi.core.data.routing.SpeedLimits
 import app.brumi.core.data.routing.ValhallaLanes
 import app.brumi.core.data.routing.ValhallaRouter
 import app.brumi.core.data.routing.ValhallaSpeedLimits
+import app.brumi.core.data.routing.VenueParkingRouter
 import app.brumi.core.data.search.LinkResolver
 import app.brumi.core.data.search.PhotonPlaceSearch
 import app.brumi.core.data.search.PlaceSearch
@@ -84,13 +85,17 @@ object DataModule {
         endpoints: ServiceEndpoints,
         http: JsonHttp,
         reports: RoadReports,
+        search: PlaceSearch,
     ): Router =
-        EnforcementAvoidingRouter(
-            CombinedRouter(
-                ValhallaRouter(endpoints.valhallaUrl, http),
-                endpoints.curvyUrl.takeIf { it.isNotBlank() }?.let { GraphHopperRouter(it, http) },
+        VenueParkingRouter(
+            EnforcementAvoidingRouter(
+                CombinedRouter(
+                    ValhallaRouter(endpoints.valhallaUrl, http),
+                    endpoints.curvyUrl.takeIf { it.isNotBlank() }?.let { GraphHopperRouter(it, http) },
+                ),
+                reports,
             ),
-            reports,
+            search,
         )
 
     @Provides

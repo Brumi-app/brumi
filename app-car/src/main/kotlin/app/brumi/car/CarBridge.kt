@@ -3,6 +3,7 @@ package app.brumi.car
 import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
@@ -19,6 +20,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * What the car screen needs from the app: the chosen theme, places, route planning and the one shared trip.
@@ -28,6 +30,9 @@ interface CarBridge {
     /** The theme chosen on the phone. Day or night follows the car. */
     val theme: StateFlow<ThemeSpec>
     val mapSource: MapSource
+
+    /** What the driver took off the map, on the phone. */
+    val mapHidden: Flow<Set<MapItem>> get() = flowOf(emptySet())
 
     /** Own position, or a demo point when unknown. */
     val position: StateFlow<GeoPoint>

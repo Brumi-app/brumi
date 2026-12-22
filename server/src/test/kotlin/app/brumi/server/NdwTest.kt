@@ -124,6 +124,9 @@ class NdwTest {
         assertEquals(listOf("werk", "pech"), along.events.map { it.type })
         assertEquals(1, along.matrixSigns.size)
         assertEquals(listOf("speedlimit", "lane_closed_ahead_merge_left", "lane_closed"), along.matrixSigns[0].lanes.map { it.aspect })
+        assertEquals(along.matrixSigns, traffic.signs(route))
+        // Asked for the road past the gantry only: nothing there.
+        assertEquals(emptyList(), traffic.signs(RouteLine(listOf(LatLon(52.09, 5.15), LatLon(52.09, 5.20)))))
         assertEquals(1, along.jams.size)
         assertEquals("file", along.jams[0].level)
         assertTrue(along.delaySeconds in 60..200, "delay ${along.delaySeconds}")

@@ -26,9 +26,14 @@ import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.model.WarningSound
+import app.brumi.core.model.between
 import app.brumi.core.model.capitalized
+import app.brumi.core.model.joined
+import app.brumi.core.model.part
 import app.brumi.core.model.tripPins
 import app.brumi.core.navigation.AheadState
+import app.brumi.core.navigation.AlternativeAdvice
+import app.brumi.core.navigation.AlternativesAhead
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.LocationFix
@@ -65,6 +70,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class LiveNavigationState(
@@ -77,8 +83,10 @@ data class LiveNavigationState(
     /** Maneuvers still ahead, refreshed with each position. */
     val ahead: List<UpcomingManeuver> = emptyList(),
     val error: String? = null,
-    /** A faster route around a jam, offered to the driver. */
+    /** A faster route around a jam, or a clearly faster or shorter one found on the way, offered to the driver. */
     val reroute: RerouteOffer? = null,
+    /** The route of [reroute], drawn on the map while it is offered. */
+    val rerouteLine: List<GeoPoint> = emptyList(),
     /** Traffic layer around the car. */
     val trafficGeoJson: String? = null,
     /** Just reported: the panel with subtypes, undo and a countdown. */
@@ -150,8 +158,21 @@ class NavigationRun(
     private var closestToStop = Double.MAX_VALUE
     private var closestStop: Place? = null
     private var lastReportId: String? = null
-    private var alternative: Route? = null
+
+    /** The route of [LiveNavigationState.reroute]; it starts [OfferedRoute.startAlong] metres along the current one. */
+    private data class OfferedRoute(val route: Route, val startAlong: Double)
+
+    private var alternative: OfferedRoute? = null
     private var lastAdviceCheck = 0L
+
+    /** Better routes on the stretch ahead, waiting for the place where they leave the route. */
+    private val alternativesAhead = AlternativesAhead()
+
+    /** When to look for them again; the first time a while into the trip, the route was only just planned. */
+    private var nextAlternativeCheck = System.currentTimeMillis() + ALTERNATIVE_INTERVAL_MS
+
+    /** When the traffic layer around the car was last loaded: it stays while a new route is followed. */
+    private var lastTrafficArea = 0L
     private var lastAdviceDelay = 0
 
     // Trip statistics for the arrival screen.
@@ -225,8 +246,9 @@ class NavigationRun(
         ahead.pointAt = e::pointAlong
         ahead.line = route.points
         refreshRoad(route)
-        _state.update { it.copy(route = route, reroute = null) }
+        _state.update { it.copy(route = route, reroute = null, rerouteLine = emptyList()) }
         alternative = null
+        alternativesAhead.clear()
         if (mode == TripMode.SIMULATE) {
             collect(RouteSimulator(route, speedUp = current.value.simulationSpeed.toDouble()).fixes())
         }
@@ -242,60 +264,95 @@ class NavigationRun(
     private fun extraDelay(along: Double): Int =
         (ahead.traffic.delayAhead(along) - (includedTraffic?.delayAhead(along) ?: 0)).coerceAtLeast(0)
 
-    /** Reports and traffic along the route, every minute while driving. Without a server: nothing. */
+    /**
+     * What lies along the route while driving: reports and the matrix signs just ahead every minute (a camera or a
+     * red cross matters now), the rest of the live traffic every [TRAFFIC_REFRESH_MS]. Without a server: nothing.
+     */
     private fun refreshRoad(route: Route) {
         roadJob?.cancel()
         ahead.reports = emptyList()
         ahead.traffic = TrafficAlong()
         includedTraffic = null
-        if (!reports.available && !trafficFeed.available) return
         roadJob =
             scope.launch {
+                var nextTraffic = 0L
                 while (true) {
-                    try {
-                        ahead.reports = reports.along(route)
-                    } catch (_: ServiceException) {
-                        // Keep the last known reports.
+                    if (reports.available) {
+                        try {
+                            ahead.reports = reports.along(route)
+                        } catch (_: ServiceException) {
+                            // Keep the last known reports.
+                        }
                     }
                     lastPoint?.let { trafficArea(it) }
-                    try {
-                        val traffic = trafficFeed.along(route)
-                        if (includedTraffic == null) {
-                            includedTraffic =
-                                TrafficAlong(
-                                    jams = if (route.liveTraffic) traffic.jams.filter { it.routed } else emptyList(),
-                                )
-                        }
-                        ahead.traffic = traffic
-                        adviseReroute(route)
-                    } catch (_: ServiceException) {
-                        // Keep the last known traffic.
+                    // After a failed request again in a minute: the last known traffic stays until then.
+                    if (System.currentTimeMillis() < nextTraffic) {
+                        refreshSigns(route)
+                    } else if (refreshTraffic(route)) {
+                        nextTraffic = System.currentTimeMillis() + TRAFFIC_REFRESH_MS
                     }
+                    adviseReroute(route)
+                    findAlternatives(route)
                     delay(ROAD_REFRESH_MS)
                 }
             }
     }
 
-    private suspend fun trafficArea(p: GeoPoint) {
-        if (!trafficFeed.available) return
-        try {
-            val geo = trafficFeed.area(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
-            _state.update { it.copy(trafficGeoJson = geo) }
-        } catch (_: ServiceException) {
-            // Keep the last layer.
+    /** Loads the live traffic along [route]; false when that failed. */
+    private suspend fun refreshTraffic(route: Route): Boolean {
+        if (!trafficFeed.available) return true
+        val traffic =
+            try {
+                trafficFeed.along(route)
+            } catch (_: ServiceException) {
+                return false
+            }
+        if (includedTraffic == null) {
+            includedTraffic =
+                TrafficAlong(jams = if (route.liveTraffic) traffic.jams.filter { it.routed } else emptyList())
         }
+        ahead.traffic = traffic
+        return true
+    }
+
+    /** The matrix signs on the next [SIGNS_AHEAD_M], between two looks at all the traffic. */
+    private suspend fun refreshSigns(route: Route) {
+        if (!trafficFeed.available) return
+        val from = _state.value.update?.distanceAlongMeters ?: return
+        val to = from + SIGNS_AHEAD_M
+        val line = route.points.between(from, to)
+        if (line.size < 2) return
         try {
-            val closures = trafficFeed.closures(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
-            _state.update { it.copy(closures = closures) }
+            ahead.traffic = ahead.traffic.withSigns(trafficFeed.signs(line), from, to)
         } catch (_: ServiceException) {
-            // Keep the last ones.
+            // Keep the last known signs; an older server does not have this question.
         }
     }
 
+    private suspend fun trafficArea(p: GeoPoint) {
+        val now = System.currentTimeMillis()
+        if (!trafficFeed.available || now - lastTrafficArea < TRAFFIC_REFRESH_MS) return
+        lastTrafficArea = now
+        try {
+            val geo = trafficFeed.area(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
+            _state.update { it.copy(trafficGeoJson = geo) }
+            val closures = trafficFeed.closures(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
+            _state.update { it.copy(closures = closures) }
+        } catch (_: ServiceException) {
+            // Keep the last ones, and try again in a minute.
+            lastTrafficArea = 0L
+        }
+    }
+
+    /** Planned time left from [along] metres (slow streets at the end count as slow), as in the arrival time. */
+    private fun remainingSeconds(route: Route, along: Double): Double =
+        engine?.plannedSecondsFrom(along)
+            ?: (route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0)))
+
     /**
-     * With a real delay ahead, look for a route around it as soon as it appears (or grows), while there are still
-     * exits before it: the router's alternatives plus a route that avoids the jams, each with its own live delay.
-     * Offered when it saves at least [MIN_SAVING_MINUTES].
+     * With a real delay ahead, a route around it as soon as the jam appears (or grows), while there are still exits
+     * before it: the router's alternatives plus a route that avoids the jams, each with its own live delay.
+     * Offered at once, and only when it really helps (see [AlternativeAdvice]).
      */
     private suspend fun adviseReroute(route: Route) {
         val from = lastPoint ?: return
@@ -303,21 +360,14 @@ class NavigationRun(
         val delay = extraDelay(along)
         val now = System.currentTimeMillis()
         val grown = delay >= lastAdviceDelay + DELAY_GROWTH_S
-        if (delay < MIN_DELAY_FOR_ADVICE_S ||
-            _state.value.reroute != null ||
-            (now - lastAdviceCheck < ADVICE_INTERVAL_MS && !grown)
-        ) {
-            if (delay < MIN_DELAY_FOR_ADVICE_S) lastAdviceDelay = 0
+        if (delay < MIN_DELAY_FOR_ADVICE_S) {
+            lastAdviceDelay = 0
             return
         }
+        if (_state.value.reroute != null || (now - lastAdviceCheck < ALTERNATIVE_INTERVAL_MS && !grown)) return
         val destination = trip.destination ?: return
         lastAdviceCheck = now
         lastAdviceDelay = delay
-        val engine = this.engine
-        // Planned time per stretch still ahead (slow streets at the end count as slow), as the arrival time.
-        val remaining =
-            engine?.plannedSecondsFrom(along)
-                ?: route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
         val options = tripOptions()
         // Around the jams still well ahead: a point in each, never right where the car is.
         val avoid =
@@ -339,45 +389,178 @@ class NavigationRun(
                         emptyList()
                     }
                 }
-        val best =
-            candidates
-                .mapNotNull { alt ->
-                    val altDelay =
+        val pick = worthwhile(route, along, candidates).firstOrNull() ?: return
+        offer(
+            OfferedRoute(pick.route, along),
+            pick.savedSeconds,
+            pick.savedMeters,
+            "File op je route (+${(delay + 30) / 60} min)",
+        )
+    }
+
+    /**
+     * Which of [candidates], routes from [along] metres on this route to the destination, really help. The live
+     * delay is only looked up for routes that could win without it: a delay never makes one better.
+     */
+    private suspend fun worthwhile(
+        route: Route,
+        along: Double,
+        candidates: List<Route>,
+    ): List<AlternativeAdvice.Pick<Route>> {
+        val seconds = (remainingSeconds(route, along) + extraDelay(along)).roundToInt()
+        val meters = route.lengthMeters - along
+        val options =
+            candidates.map { alt ->
+                val off = AlternativeAdvice.offShare(alt.points, route.points)
+                // The route being driven, planned again: its delay is the one already known.
+                val known =
+                    if (off < AlternativeAdvice.SAME_ROUTE_SHARE) {
+                        ahead.traffic.delayAhead(along, skipRouted = alt.liveTraffic)
+                    } else {
+                        0
+                    }
+                AlternativeAdvice.Option(alt, (alt.durationSeconds + known).roundToInt(), alt.lengthMeters, off)
+            }
+        val promising = AlternativeAdvice.useful(seconds, meters, options).map { it.route }
+        val timed =
+            options.mapNotNull { o ->
+                when {
+                    o.offRouteShare < AlternativeAdvice.SAME_ROUTE_SHARE -> o
+                    promising.none { it === o.route } -> null
+                    !trafficFeed.available -> o
+                    else ->
                         try {
-                            trafficFeed.along(alt).delayAhead(0.0, skipRouted = alt.liveTraffic)
+                            val delay = trafficFeed.along(o.route).delayAhead(0.0, skipRouted = o.route.liveTraffic)
+                            o.copy(seconds = o.seconds + delay)
                         } catch (_: ServiceException) {
-                            return@mapNotNull null
+                            null
                         }
-                    alt to alt.durationSeconds + altDelay
-                }.minByOrNull { it.second } ?: return
-        val savedMinutes = ((remaining + delay - best.second) / 60).roundToInt()
-        if (savedMinutes < MIN_SAVING_MINUTES) return
-        val currentRoads = route.maneuvers.map { it.road }.toSet()
+                }
+            }
+        return AlternativeAdvice.useful(seconds, meters, timed)
+    }
+
+    /**
+     * Every [ALTERNATIVE_INTERVAL_MS]: the better routes the driver will come past until the next look. Planned from
+     * here and from places further on (up to the next stop), so also those that only leave the route later on.
+     * [offerAlternative] offers each one shortly before its junction.
+     */
+    private suspend fun findAlternatives(route: Route) {
+        val now = System.currentTimeMillis()
+        val along = _state.value.update?.distanceAlongMeters ?: return
+        val e = engine ?: return
+        val left = route.lengthMeters - along
+        if (now < nextAlternativeCheck || left < ALTERNATIVE_MIN_LEFT_M) return
+        val destination = trip.destination ?: return
+        nextAlternativeCheck = now + ALTERNATIVE_INTERVAL_MS
+        val options = tripOptions()
+        val metersPerSecond = left / remainingSeconds(route, along).coerceAtLeast(1.0)
+        val nextStop =
+            e
+                .upcoming(
+                    along,
+                ).firstOrNull { it.maneuver.maneuver == Maneuver.WAYPOINT }
+                ?.let { along + it.distanceMeters }
+                ?: route.lengthMeters
+        val starts =
+            listOf(along) +
+                ALTERNATIVE_LOOK_AHEAD_S
+                    .map { clearOfTurns(e, along, along + it * metersPerSecond) }
+                    .filter { it < nextStop && route.lengthMeters - it > ALTERNATIVE_MIN_LEFT_M }
+        val found = mutableListOf<AlternativesAhead.Ahead>()
+        for (start in starts) {
+            val from = e.pointAlong(start)
+            val heading = from.bearingTo(e.pointAlong(start + HEADING_OVER_M))
+            val candidates =
+                try {
+                    router.routes(from, destination, options, heading, alternates = 2)
+                } catch (_: ServiceException) {
+                    // No connection or a busy server: keep what there is and try again soon, not every minute.
+                    nextAlternativeCheck = now + ALTERNATIVE_RETRY_MS
+                    break
+                }
+            worthwhile(route, start, candidates).forEach { pick ->
+                val split = AlternativeAdvice.splitMeters(pick.route.points, route.points) ?: return@forEach
+                // Planned from another road than ours (a parallel one): it does not join up with this route.
+                if (pick.route.points
+                        .first()
+                        .distanceTo(from) > JOIN_WITHIN_M
+                ) {
+                    return@forEach
+                }
+                found +=
+                    AlternativesAhead.Ahead(
+                        route = route.part(along).joined(start - along, pick.route),
+                        startAlong = along,
+                        splitAlong = start + split,
+                        splitPoint = e.pointAlong(start + split),
+                        savedSeconds = pick.savedSeconds,
+                        savedMeters = pick.savedMeters,
+                    )
+            }
+        }
+        if (found.isNotEmpty() || nextAlternativeCheck == now + ALTERNATIVE_INTERVAL_MS) alternativesAhead.found(found)
+    }
+
+    /** [target], or a bit further on when a turn is close by: a route planned from the middle of a junction is odd. */
+    private fun clearOfTurns(e: NavigationEngine, along: Double, target: Double): Double =
+        e
+            .upcoming(along)
+            .map { along + it.distanceMeters }
+            .fold(target) { at, turn -> if (abs(turn - at) < TURN_CLEARANCE_M) turn + TURN_CLEARANCE_M else at }
+
+    /** Offers the next alternative once its junction comes up, unless a turn or another question asks attention. */
+    private fun offerAlternative(update: NavigationUpdate) {
+        if (alternativesAhead.pending.isEmpty() || _state.value.reroute != null) return
+        val next = alternativesAhead.due(update.distanceAlongMeters, update.speedMps) ?: return
+        if (update.distanceToManeuverMeters < QUIET_BEFORE_TURN_M) return
+        alternativesAhead.offered(next)
+        val faster = next.savedSeconds >= AlternativeAdvice.MIN_SAVED_SECONDS
+        offer(
+            OfferedRoute(next.route, next.startAlong),
+            next.savedSeconds,
+            next.savedMeters,
+            if (faster) "Snellere route gevonden" else "Kortere route, even snel",
+        )
+    }
+
+    private fun offer(option: OfferedRoute, savedSeconds: Int, savedMeters: Int, reason: String) {
+        val current = engine?.route ?: return
+        val currentRoads = current.maneuvers.map { it.road }.toSet()
         val via =
-            best.first.maneuvers
+            option.route.maneuvers
                 .map { it.road }
                 .firstOrNull { it.isNotBlank() && it !in currentRoads } ?: "een andere route"
-        alternative = best.first
-        val offer = RerouteOffer(savedMinutes, "File op je route (+${(delay + 30) / 60} min)", via)
-        _state.update { it.copy(reroute = offer) }
+        alternative = option
+        val offer =
+            RerouteOffer(
+                (savedSeconds / 60.0).roundToInt().coerceAtLeast(0),
+                reason,
+                via,
+                savedMeters = savedMeters.coerceAtLeast(0),
+            )
+        _state.update { it.copy(reroute = offer, rerouteLine = option.route.points) }
         // No answer: the advice goes away, the driver stays on the route.
         scope.launch {
             delay(ADVICE_TIMEOUT_MS)
-            if (_state.value.reroute == offer) dismissReroute()
+            if (_state.value.reroute === offer) dismissReroute()
         }
     }
 
     fun acceptReroute() {
         val alt = alternative ?: return
-        trip.route = alt
-        follow(alt)
-        toast(ToastMessage("Snellere route gekozen"))
+        // It was planned a while back: from where the car is now.
+        val driven = (_state.value.update?.distanceAlongMeters ?: alt.startAlong) - alt.startAlong
+        val route = alt.route.part(driven.coerceAtLeast(0.0))
+        trip.route = route
+        follow(route)
+        toast(ToastMessage("Andere route gekozen"))
     }
 
     fun dismissReroute() {
         alternative = null
-        lastAdviceCheck = System.currentTimeMillis() + ADVICE_INTERVAL_MS
-        _state.update { it.copy(reroute = null) }
+        lastAdviceCheck = System.currentTimeMillis()
+        _state.update { it.copy(reroute = null, rerouteLine = emptyList()) }
     }
 
     private fun replay(): Flow<LocationFix> =
@@ -477,6 +660,8 @@ class NavigationRun(
             arrive(route, u)
         } else if (u.offRoute) {
             reroute(fix.point, fix.bearing)
+        } else {
+            offerAlternative(u)
         }
     }
 
@@ -857,6 +1042,10 @@ class NavigationRun(
 
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         const val ROAD_REFRESH_MS = 60_000L
+        const val TRAFFIC_REFRESH_MS = 5 * 60_000L
+
+        /** Far more than a car drives between two looks. */
+        const val SIGNS_AHEAD_M = 10_000.0
         const val QUIET_BEFORE_TURN_M = 500.0
         const val AREA_LAT = 0.25
         const val AREA_LON = 0.4
@@ -868,8 +1057,17 @@ class NavigationRun(
 
         /** Jams closer than this are not routed around: the car is already in or at them. */
         const val AVOID_FROM_M = 1_000.0
-        const val MIN_SAVING_MINUTES = 3
-        const val ADVICE_INTERVAL_MS = 5 * 60_000L
+
+        /** Better routes are worked out this often, while at least [ALTERNATIVE_MIN_LEFT_M] is left. */
+        const val ALTERNATIVE_INTERVAL_MS = 10 * 60_000L
+        const val ALTERNATIVE_RETRY_MS = 2 * 60_000L
+        const val ALTERNATIVE_MIN_LEFT_M = 5_000.0
+
+        /** Planned from here, and from where the car will be after this many seconds. */
+        val ALTERNATIVE_LOOK_AHEAD_S = listOf(5 * 60, 10 * 60)
+        const val TURN_CLEARANCE_M = 400.0
+        const val HEADING_OVER_M = 30.0
+        const val JOIN_WITHIN_M = 30.0
         const val ADVICE_TIMEOUT_MS = 20_000L
     }
 }

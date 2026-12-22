@@ -62,6 +62,9 @@ data class LaneAspect(val aspect: String, val speed: Int? = null, val flashing: 
 data class MatrixPortal(val alongMeters: Double, val lat: Double, val lon: Double, val road: String, val lanes: List<LaneAspect>)
 
 @Serializable
+data class SignsAlong(val matrixSigns: List<MatrixPortal>)
+
+@Serializable
 data class JamStretch(
     val startAlongMeters: Double,
     val endAlongMeters: Double,
@@ -117,8 +120,11 @@ class TrafficService(
 
     fun along(route: RouteLine): TrafficAlong {
         val s = snapshot
+        // Only what lies near the route is worth measuring against its every segment.
+        val box = route.bbox.grow(CORRIDOR)
         val events =
             s.situations.mapNotNull { sit ->
+                if (sit.line.first() !in box || sit.line.last() !in box) return@mapNotNull null
                 val first = route.project(sit.line.first())
                 val last = route.project(sit.line.last())
                 val onRoute = first.offset < CORRIDOR && (sit.line.size == 1 || last.offset < CORRIDOR)
@@ -137,29 +143,7 @@ class TrafficService(
                 )
             }.sortedBy { it.alongMeters }
 
-        val portals =
-            s.signs
-                .asSequence()
-                .mapNotNull { sign ->
-                    if (sign.position !in route.bbox.grow(SIGN_CORRIDOR)) return@mapNotNull null
-                    val p = route.project(sign.position)
-                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else Triple(sign, p.along, p.offset)
-                }.groupBy { (sign, _, _) -> Triple(sign.road, sign.carriageway, sign.km) }
-                .values
-                .toList()
-                .let(::ownCarriageway)
-                .mapNotNull { group ->
-                    val key = group.first().first
-                    val lanes =
-                        group
-                            .sortedBy { it.first.lane }
-                            .map { (sign, _, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
-                    // Only gantries that ask something of the driver: a limit, a closed lane or "move over".
-                    if (lanes.none { it.aspect == "speedlimit" || it.aspect.startsWith("lane_closed") }) return@mapNotNull null
-                    val at = group.first().first.position
-                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.road, lanes)
-                }.sortedBy { it.alongMeters }
-
+        val portals = signs(route, s)
         val measured = jams(route, s)
         // NDW's own jam reports ("file") count where no measurement site shows the queue already.
         val reported =
@@ -169,6 +153,37 @@ class TrafficService(
                 .map { e -> stretch(e.alongMeters, e.alongMeters + e.lengthMeters, REPORTED_JAM_KMH) }
         val jams = (measured + reported).sortedBy { it.startAlongMeters }
         return TrafficAlong(events, portals, jams, jams.sumOf { it.delaySeconds }, s.updatedAt)
+    }
+
+    /** Only the matrix signs along [route]: a light question, asked every minute for the stretch just ahead. */
+    fun signs(route: RouteLine): List<MatrixPortal> = signs(route, snapshot)
+
+    private fun signs(
+        route: RouteLine,
+        s: TrafficSnapshot,
+    ): List<MatrixPortal> {
+        val box = route.bbox.grow(SIGN_CORRIDOR)
+        return s.signs
+            .asSequence()
+            .mapNotNull { sign ->
+                if (sign.position !in box) return@mapNotNull null
+                val p = route.project(sign.position)
+                if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else Triple(sign, p.along, p.offset)
+            }.groupBy { (sign, _, _) -> Triple(sign.road, sign.carriageway, sign.km) }
+            .values
+            .toList()
+            .let(::ownCarriageway)
+            .mapNotNull { group ->
+                val key = group.first().first
+                val lanes =
+                    group
+                        .sortedBy { it.first.lane }
+                        .map { (sign, _, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
+                // Only gantries that ask something of the driver: a limit, a closed lane or "move over".
+                if (lanes.none { it.aspect == "speedlimit" || it.aspect.startsWith("lane_closed") }) return@mapNotNull null
+                val at = group.first().first.position
+                MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.road, lanes)
+            }.sortedBy { it.alongMeters }
     }
 
     /** Slow measurement sites on the route, joined into stretches. */

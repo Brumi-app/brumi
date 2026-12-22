@@ -26,6 +26,7 @@ import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
 import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
@@ -79,6 +80,8 @@ class PhoneCarBridge
                 .map { s ->
                     themeRegistry[s.themeId].let { if (s.map3d) it.with3d() else it }
                 }.stateIn(scope, SharingStarted.Eagerly, themeRegistry[null])
+
+        override val mapHidden: Flow<Set<MapItem>> = current.map { it.mapHidden }
 
         override val mapSource = MapSource(endpoints.tilesUrl, endpoints.glyphsUrl)
 

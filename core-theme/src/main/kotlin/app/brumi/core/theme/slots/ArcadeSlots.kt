@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -53,7 +51,7 @@ internal object ArcadeSlots {
 
 /**
  * Arcade cabinet screen: a paper route note pinned at the top left, score-style arrival and minutes at the
- * top right, and a control deck at the bottom with a round minimap, the report button and a speedometer.
+ * top right, and a control deck at the bottom with the report button and a speedometer.
  */
 @Composable
 private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
@@ -92,7 +90,7 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
                 )
             }
             if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
-            p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
+            if (!p.landscape) p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
         }
         // A faster route on offer: in the middle of the screen, so road name and lanes keep their place.
         p.reroute?.let {
@@ -102,9 +100,12 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
             )
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            MiniMap(Modifier.size(112.dp))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) { ControlDeck(p) }
-            Speedometer(p, Modifier.width(116.dp))
+            // Lying down the road name has its own place at the bottom left, not floating over the map.
+            Box(Modifier.weight(1f).padding(bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
+                if (p.landscape) p.currentRoad?.let { t.slots.roadName(RoadNameParams(it), Modifier) }
+            }
+            ControlDeck(p)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.BottomEnd) { Speedometer(p, Modifier.width(116.dp)) }
         }
     }
 }
@@ -224,20 +225,16 @@ private fun ScoreStack(p: NavigationHudParams, modifier: Modifier) {
                     ).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckButton(
-                p.sound.iconKey,
-                "${p.sound.label}. Tik voor ${p.sound.next().label.lowercase()}",
-                p.actions.onToggleSound,
-            )
+            // The chosen sound setting beside the button, as in the other themes: nothing below moves down.
+            Box {
+                DeckButton(
+                    p.sound.iconKey,
+                    "${p.sound.label}. Tik voor ${p.sound.next().label.lowercase()}",
+                    p.actions.onToggleSound,
+                )
+                p.soundHint?.let { SideHint(it.uppercase(), Modifier.align(Alignment.CenterStart)) }
+            }
             DeckButton(null, "Menu", p.actions.onMenu, label = "II")
-        }
-        p.soundHint?.let {
-            Text(
-                it.uppercase(),
-                style = t.typography.label.copy(fontSize = 10.sp),
-                color = c.onPanel,
-                modifier = Modifier.themedSurface(withEffect = false).padding(horizontal = 8.dp, vertical = 4.dp),
-            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DeckButton("locate", "Kaart centreren", p.actions.onLocate)
@@ -300,27 +297,6 @@ private fun ControlDeck(p: NavigationHudParams) {
                         onClick = p.actions.onStop,
                     ).padding(horizontal = 12.dp, vertical = 10.dp),
         )
-    }
-}
-
-/** Round minimap: the city blocks around you with the route highlighted. */
-@Composable
-private fun MiniMap(modifier: Modifier) {
-    val t = BrumiTheme.current
-    val m = t.map
-    Canvas(modifier.clip(CircleShape).background(m.land).border(4.dp, t.colors.border, CircleShape)) {
-        val u = size.width / 104f
-        drawRect(t.variant.extra("minimapBg", m.land))
-        listOf(
-            Offset(8f, 8f) to Size(34f, 30f),
-            Offset(62f, 8f) to Size(34f, 30f),
-            Offset(8f, 56f) to Size(34f, 40f),
-            Offset(62f, 56f) to Size(34f, 40f),
-        ).forEach { (o, s) -> drawRect(m.block, Offset(o.x * u, o.y * u), Size(s.width * u, s.height * u)) }
-        drawRect(m.route.copy(alpha = 0.6f), Offset(46f * u, 44f * u), Size(10f * u, 60f * u))
-        drawRect(m.route.copy(alpha = 0.6f), Offset(0f, 42f * u), Size(56f * u, 10f * u))
-        drawRect(m.vehicle, Offset(47f * u, 74f * u), Size(8f * u, 8f * u))
-        drawRect(t.colors.border, Offset(96f * u, 44f * u), Size(8f * u, 8f * u))
     }
 }
 

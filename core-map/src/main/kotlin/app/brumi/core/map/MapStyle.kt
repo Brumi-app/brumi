@@ -1,6 +1,7 @@
 package app.brumi.core.map
 
 import androidx.compose.ui.graphics.Color
+import app.brumi.core.model.MapItem
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -25,7 +26,23 @@ object MapStyle {
     const val TRAFFIC_SOURCE = "brumi-traffic"
     const val STRETCH_SOURCE = "brumi-stretches"
 
-    fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
+    /** The layers that draw each [MapItem]; the other items are markers, not part of the style. */
+    private val itemLayers =
+        mapOf(
+            MapItem.ROAD_NUMBERS to setOf("road-shield"),
+            MapItem.ROAD_NAMES to setOf("road-name"),
+            MapItem.PLACE_NAMES to setOf("place"),
+            MapItem.BUILDINGS to setOf("building", "building-3d"),
+            MapItem.ROAD_MARKINGS to setOf("road-marking"),
+        )
+
+    /** The style without the layers of what the driver has [hidden]. */
+    fun build(
+        m: MapPalette,
+        source: MapSource,
+        labelFont: String = "Noto Sans Regular",
+        hidden: Set<MapItem> = emptySet(),
+    ): String =
         buildJsonObject {
             put("version", 8)
             put("name", "Brumi")
@@ -77,6 +94,16 @@ object MapStyle {
                         },
                     )
                 }
+                putJsonObject(LaneLayers.SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
                 putJsonObject(ROUTE_SOURCE) {
                     put("type", "geojson")
                     put(
@@ -88,7 +115,8 @@ object MapStyle {
                     )
                 }
             }
-            put("layers", JsonArray(layers(m, labelFont)))
+            val off = hidden.flatMap { itemLayers[it].orEmpty() }.map { JsonPrimitive(it) }
+            put("layers", JsonArray(layers(m, labelFont).filterNot { (it as JsonObject)["id"] in off }))
         }.toString()
 
     private fun layers(m: MapPalette, font: String): List<JsonElement> =
@@ -216,7 +244,7 @@ object MapStyle {
                     null,
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-                    paint = mapOf("line-color" to c(m.routeCasing), "line-width" to zoomed(8 to 6.0, 18 to 22.0)),
+                    paint = mapOf("line-color" to c(m.routeCasing), "line-width" to routeCasingWidth()),
                 ),
             )
             add(
@@ -226,9 +254,11 @@ object MapStyle {
                     null,
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-                    paint = mapOf("line-color" to c(m.route), "line-width" to zoomed(8 to 4.0, 18 to 16.0)),
+                    paint = mapOf("line-color" to c(m.route), "line-width" to routeWidth()),
                 ),
             )
+            // The lanes of the junction ahead, on top of the route they replace there.
+            addAll(LaneLayers.layers(m))
             // Live traffic on top of the route: jams and busy stretches in the theme's colours, closures and
             // roadworks dashed in the hazard colour.
             val level =
@@ -452,7 +482,7 @@ object MapStyle {
     private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
         layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))
 
-    private fun layer(
+    internal fun layer(
         id: String,
         type: String,
         sourceLayer: String? = null,
@@ -479,6 +509,11 @@ object MapStyle {
             add(JsonPrimitive("class"))
             classes.forEach { add(JsonPrimitive(it)) }
         }
+
+    /** The route line's width, and its casing's, at every zoom: also for the route line over the lanes. */
+    internal fun routeWidth() = zoomed(8 to 4.0, 18 to 16.0)
+
+    internal fun routeCasingWidth() = zoomed(8 to 6.0, 18 to 22.0)
 
     private fun zoomed(vararg stops: Pair<Int, Double>) =
         buildJsonArray {

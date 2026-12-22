@@ -205,6 +205,31 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `an exit before the turn shows its own lanes first, the turn's lanes only after it`() {
+        // Like a cloverleaf (Heerenveen, from Wolvega to Joure): first the exit for the other direction, where
+        // the right lane leaves, then the exit to take, from the right lane.
+        val exitFirst =
+            listOf(Lane(listOf(LaneDirection.THROUGH), true), Lane(listOf(LaneDirection.SLIGHT_RIGHT), false))
+        val turn = listOf(Lane(listOf(LaneDirection.THROUGH), false), Lane(listOf(LaneDirection.RIGHT), true))
+        engine.setLanes(
+            listOf(
+                LanePoint(GeoPoint(corner.lat - 200 / 111_195.0, 5.0), exitFirst),
+                LanePoint(GeoPoint(corner.lat - 30 / 111_195.0, 5.0), turn),
+            ),
+        )
+
+        fun before(meters: Int) =
+            engine.update(LocationFix(GeoPoint(corner.lat - meters / 111_195.0, 5.0), 13.9)).state.lanes
+        assertEquals(exitFirst, before(350))
+        assertEquals(turn, before(150))
+        // The map draws the lanes of the same junction, on the road up to just past it.
+        val guide = engine.update(LocationFix(GeoPoint(corner.lat - 100 / 111_195.0, 5.0), 13.9)).laneGuide!!
+        assertEquals(turn, guide.lanes)
+        assertEquals(1, guide.follow)
+        assertEquals(70.0, guide.distanceMeters, 1.0)
+    }
+
+    @Test
     fun `lanes at a crossing you go straight over, from shortly before it until you pass it`() {
         // Traffic lights halfway: a left-turn lane and a lane straight on, which is the one to take.
         val lanes = listOf(Lane(listOf(LaneDirection.LEFT), false), Lane(listOf(LaneDirection.THROUGH), true))
@@ -219,6 +244,26 @@ class NavigationEngineTest {
         assertEquals(lanes, at(300))
         assertEquals(lanes, at(495))
         assertTrue(at(530).isEmpty())
+    }
+
+    @Test
+    fun `the lanes on the map stay put while you drive over them, until they are far behind`() {
+        val lanes = listOf(Lane(listOf(LaneDirection.LEFT), false), Lane(listOf(LaneDirection.THROUGH), true))
+        engine.setLanes(listOf(LanePoint(GeoPoint(start.lat + 500 / 111_195.0, 5.0), lanes)))
+
+        fun guide(meters: Int) =
+            engine
+                .update(
+                    LocationFix(GeoPoint(start.lat + meters / 111_195.0, 5.0), 13.9),
+                ).laneGuide
+        val coming = guide(300)!!
+        val over = guide(450)!!
+        val past = guide(560)!!
+        // The same stretch of road each time: it does not shrink behind the car.
+        assertEquals(coming.points, over.points)
+        assertEquals(coming.points, past.points)
+        assertEquals(-60.0, past.distanceMeters, 1.0)
+        assertNull(guide(700))
     }
 
     @Test

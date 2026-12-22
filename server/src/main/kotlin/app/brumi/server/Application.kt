@@ -19,6 +19,7 @@ import app.brumi.server.reports.ReportService
 import app.brumi.server.reports.ReportStore
 import app.brumi.server.reports.SubtypeChange
 import app.brumi.server.traffic.SegmentShapes
+import app.brumi.server.traffic.SignsAlong
 import app.brumi.server.traffic.NdwImporter
 import app.brumi.server.traffic.TrafficService
 import com.zaxxer.hikari.HikariConfig
@@ -265,6 +266,11 @@ fun Application.brumi(
             post("/along") {
                 val body = call.receive<AlongRequest>()
                 call.respond(traffic.along(RouteLine.decode(body.polyline, body.precision)))
+            }
+            // The matrix signs on the stretch just ahead, every minute; the rest of the traffic comes less often.
+            post("/signs") {
+                val body = call.receive<AlongRequest>()
+                call.respond(SignsAlong(traffic.signs(RouteLine.decode(body.polyline, body.precision))))
             }
             get("/area") {
                 val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
