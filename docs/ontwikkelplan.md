@@ -957,3 +957,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-22 — Serverupdate geplaatst
 
 - Compressie van routes en zoekresultaten, het lichte verzoek voor matrixborden en het zuinigere verkeersverzoek staan op de server. Gemeten daarna: een route met twee alternatieven gaat van 75 kB naar 18 kB, en verkeer langs een route van ruim 100 km kost 0,1 tot 0,2 seconde (was ongeveer 2,4).
+
+### 2026-12-22 — Release 0.3.0: rijstroken op de kaart, alternatieven onderweg, zelf kiezen wat er op de kaart staat
+
+- Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. De pc-speakergeluiden voor Retro-pc (PR #68) zitten er niet in.
