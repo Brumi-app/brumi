@@ -15,6 +15,7 @@ import app.brumi.core.model.Drive
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapItem
 import app.brumi.core.model.Place
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.SoundMode
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
@@ -69,6 +70,8 @@ data class AppSettings(
     val map3d: Boolean = false,
     /** What the driver took off the map. */
     val mapHidden: Set<MapItem> = emptySet(),
+    /** Kinds of places from the map data on the map. */
+    val mapPois: Set<PoiKind> = PoiKind.DEFAULT,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -136,6 +139,7 @@ class SettingsRepository
                         satellite = p[SATELLITE] ?: false,
                         map3d = p[MAP_3D] ?: false,
                         mapHidden = p[MAP_HIDDEN]?.let(MapItem::decode).orEmpty(),
+                        mapPois = p[MAP_POIS]?.let(PoiKind::decode) ?: PoiKind.DEFAULT,
                         onboardingDone = p[ONBOARDING_DONE] ?: false,
                         home = p[HOME]?.let(::decodePlace),
                         work = p[WORK]?.let(::decodePlace),
@@ -248,6 +252,14 @@ class SettingsRepository
             store.edit {
                 val hidden = it[MAP_HIDDEN]?.let(MapItem::decode).orEmpty()
                 it[MAP_HIDDEN] = MapItem.encode(if (on) hidden - items else hidden + items)
+            }
+        }
+
+        /** Puts places of [kind] on the map, or takes them off. */
+        suspend fun setPoi(kind: PoiKind, on: Boolean) {
+            store.edit {
+                val shown = it[MAP_POIS]?.let(PoiKind::decode) ?: PoiKind.DEFAULT
+                it[MAP_POIS] = PoiKind.encode(if (on) shown + kind else shown - kind)
             }
         }
 
@@ -446,6 +458,7 @@ class SettingsRepository
             val SATELLITE = booleanPreferencesKey("satellite")
             val MAP_3D = booleanPreferencesKey("map_3d")
             val MAP_HIDDEN = stringPreferencesKey("map_hidden")
+            val MAP_POIS = stringPreferencesKey("map_pois")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }

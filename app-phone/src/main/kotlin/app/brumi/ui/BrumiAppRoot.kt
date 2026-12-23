@@ -26,6 +26,7 @@ import androidx.navigation.toRoute
 import app.brumi.BuildConfig
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.map.LocalMapHidden
+import app.brumi.core.map.LocalMapPois
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
@@ -83,7 +84,7 @@ import kotlinx.serialization.Serializable
 @Composable
 fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
-    CompositionLocalProvider(LocalMapHidden provides settings.mapHidden) {
+    CompositionLocalProvider(LocalMapHidden provides settings.mapHidden, LocalMapPois provides settings.mapPois) {
         PhoneScreens(themes, settings, appViewModel)
     }
 }

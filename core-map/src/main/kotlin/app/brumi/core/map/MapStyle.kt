@@ -2,6 +2,7 @@ package app.brumi.core.map
 
 import androidx.compose.ui.graphics.Color
 import app.brumi.core.model.MapItem
+import app.brumi.core.model.PoiKind
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -36,12 +37,13 @@ object MapStyle {
             MapItem.ROAD_MARKINGS to setOf("road-marking"),
         )
 
-    /** The style without the layers of what the driver has [hidden]. */
+    /** The style without the layers of what the driver has [hidden], and with the places of the kinds in [pois]. */
     fun build(
         m: MapPalette,
         source: MapSource,
         labelFont: String = "Noto Sans Regular",
         hidden: Set<MapItem> = emptySet(),
+        pois: Set<PoiKind> = emptySet(),
     ): String =
         buildJsonObject {
             put("version", 8)
@@ -116,10 +118,10 @@ object MapStyle {
                 }
             }
             val off = hidden.flatMap { itemLayers[it].orEmpty() }.map { JsonPrimitive(it) }
-            put("layers", JsonArray(layers(m, labelFont).filterNot { (it as JsonObject)["id"] in off }))
+            put("layers", JsonArray(layers(m, labelFont, pois).filterNot { (it as JsonObject)["id"] in off }))
         }.toString()
 
-    private fun layers(m: MapPalette, font: String): List<JsonElement> =
+    private fun layers(m: MapPalette, font: String, pois: Set<PoiKind>): List<JsonElement> =
         buildList {
             add(layer("background", "background", paint = mapOf("background-color" to c(m.land))))
             if (m.imagery) {
@@ -223,6 +225,8 @@ object MapStyle {
                     ),
                 )
             }
+            // Places under the route and all other names: they never cover the route and give way to those.
+            addAll(PoiLayers.layers(m, font, pois))
             add(
                 layer(
                     "alternative-route",
