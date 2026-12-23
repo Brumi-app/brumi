@@ -22,9 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.tokens.ThemeVariant
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Vehicles and map ornaments of the playful and seasonal themes, drawn as in the prototype (`carSvg()` and
@@ -47,20 +44,6 @@ object SeasonSlots {
                 3 -> snowman(v)
                 else -> tree(v)
             }
-        }
-    }
-
-    /** New Year's Eve: fireworks in four colours, large and small. */
-    val fireworkDecor: Slot<MapDecorationParams> = { p, m ->
-        SvgDecoration(p, m) { v ->
-            val colors =
-                listOf(
-                    v.map.route,
-                    v.extra("fireworkPink", v.map.jam),
-                    v.extra("fin", v.map.label),
-                    v.extra("fireworkPurple", v.map.label),
-                )
-            burst(colors[p.index.mod(4)], if (p.index % 2 == 1) 16f else 22f)
         }
     }
 
@@ -297,21 +280,6 @@ private fun DrawScope.snowman(v: Palette) {
     dot(2f, -9f, 1f, coal)
     fill("M0-7l5 1.5-5 1z", v.extra("carrot", v.map.busy))
     line("M-6-3h12", v.extra("bauble", v.map.route), 2.4f)
-}
-
-private fun DrawScope.burst(
-    color: Color,
-    r: Float,
-) {
-    for (k in 0 until 12) {
-        val a = k * PI / 6
-        val c = cos(a).toFloat()
-        val s = sin(a).toFloat()
-        drawLine(color, Offset(c * r * 0.35f, s * r * 0.35f), Offset(c * r, s * r), 2f, StrokeCap.Round)
-        dot(c * r * 1.15f, s * r * 1.15f, 1.3f, color)
-    }
-    dot(0f, 0f, r, color, 0.12f)
-    dot(0f, 0f, 2.5f, Color.White)
 }
 
 private fun DrawScope.pumpkin(

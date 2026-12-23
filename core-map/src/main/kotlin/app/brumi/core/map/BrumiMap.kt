@@ -47,6 +47,7 @@ import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MapOverlayParams
 import app.brumi.core.theme.slots.MapPinParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
@@ -76,6 +77,9 @@ val LocalMapHidden = staticCompositionLocalOf<Set<MapItem>> { emptySet() }
 
 /** The kinds of places from the map data that the driver wants on the map. */
 val LocalMapPois = staticCompositionLocalOf<Set<PoiKind>> { emptySet() }
+
+/** Whether a theme may let things move over the map; not in the car, where nothing may distract. */
+val LocalMapAnimated = staticCompositionLocalOf { true }
 
 /** Camera wish from the screen. [follow] keeps the vehicle at the anchor; otherwise the user moves the map freely. */
 data class MapCamera(
@@ -356,6 +360,7 @@ private fun BrumiMap(
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromJson(styleJson)) { loaded ->
+            Halftone.addImages(loaded, palette, screenDensity)
             RoadShields.addImages(loaded, palette.roadShields, screenDensity)
             if (pois.isNotEmpty()) PoiLayers.addImages(loaded, palette, icons, screenDensity)
             style = loaded
@@ -485,6 +490,9 @@ private fun BrumiMap(
         val m = map
         val ornament = theme.slots.mapDecoration.takeIf { MapItem.DECORATION !in hidden }
         if (m != null && ornament != null) MapOrnaments(m, tick, w, h, ornament)
+        if (MapItem.DECORATION !in hidden) {
+            theme.slots.mapOverlay?.invoke(MapOverlayParams(LocalMapAnimated.current), Modifier.fillMaxSize())
+        }
         if (pin != null && m != null) {
             val pinPx = with(density) { PIN_SIZE.toPx() }
             AtPoint(m, pin, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }

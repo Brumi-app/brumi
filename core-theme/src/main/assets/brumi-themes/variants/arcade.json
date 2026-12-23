@@ -48,7 +48,9 @@
     "hazard": "#E0457B",
     "decorAlt": "#2C6A78",
     "shield": "#3A1830",
-    "onShield": "#EDE7FF"
+    "onShield": "#EDE7FF",
+    "roadEdge": "#51467A",
+    "routeCasing": "#14101F"
   },
   "reportColors": {
     "flitser": "#D7261E",

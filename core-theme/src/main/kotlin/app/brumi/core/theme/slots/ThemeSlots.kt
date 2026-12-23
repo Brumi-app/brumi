@@ -121,6 +121,9 @@ data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
  */
 data class MapDecorationParams(val index: Int, val size: Dp = 34.dp)
 
+/** Drawn over the whole map. Not [animated] where nothing may move: in the car and in previews. */
+data class MapOverlayParams(val animated: Boolean)
+
 /**
  * A charging location or fuel station on the map: a small marker with the kind's icon, and when [expanded]
  * (zoomed in far) the operator or brand and the [app.brumi.core.model.MapPlace.summary] beside it.
@@ -237,6 +240,8 @@ data class ThemeSlots(
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
     /** Map ornaments; null for themes without them. */
     val mapDecoration: Slot<MapDecorationParams>? = null,
+    /** Something that happens over the whole map, under the markers and the vehicle; null for most themes. */
+    val mapOverlay: Slot<MapOverlayParams>? = null,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
@@ -265,6 +270,7 @@ data class ThemeSlots(
                 "roadName",
                 "compactInstruction",
                 "mapDecoration",
+                "mapOverlay",
             )
     }
 }

@@ -1,6 +1,7 @@
 package app.brumi.core.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.luminance
 import app.brumi.core.model.LaneDirection
 import app.brumi.core.model.Maneuver
@@ -19,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.math.sqrt
 
 @RunWith(RobolectricTestRunner::class)
 class ThemePackageTest {
@@ -167,6 +169,35 @@ class ThemePackageTest {
         assertTrue("Contrast too low:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** Roads, water and motorways can be told apart on every map, by their own colour or their edge. */
+    @Test
+    fun `roads and water stand out on every map`() {
+        val failures = mutableListOf<String>()
+        themes.forEach { theme ->
+            listOf(theme.day, theme.night).forEach { v ->
+                val m = v.map
+                listOf(
+                    Triple("minor road", maxOf(apart(m.minorRoad, m.land), apart(m.roadEdge, m.land)), ROAD),
+                    Triple("major road", maxOf(apart(m.majorRoad, m.land), apart(m.roadEdge, m.land)), ROAD),
+                    Triple("motorway", maxOf(apart(m.motorway, m.land), apart(m.motorwayEdge, m.land)), ROAD),
+                    Triple("water", apart(m.water, m.land), WATER),
+                    Triple("motorway/water", apart(m.motorway, m.water), WATER),
+                ).filter { it.second < it.third }
+                    .forEach { failures += "${theme.id}/${v.id}: ${it.first} = ${"%.1f".format(it.second)}" }
+            }
+        }
+        assertTrue("Hard to tell apart:\n" + failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** How different two colours look: the distance in CIELAB; around 2 is only just visible. */
+    private fun apart(a: Color, b: Color): Double {
+        val x = a.convert(ColorSpaces.CieLab)
+        val y = b.convert(ColorSpaces.CieLab)
+        return sqrt(
+            listOf(x.red - y.red, x.green - y.green, x.blue - y.blue).sumOf { (it * it).toDouble() },
+        )
+    }
+
     private fun contrastFailures(themeId: String, v: ThemeVariant): List<String> {
         val c = v.colors
         val m = v.map
@@ -184,6 +215,8 @@ class ThemePackageTest {
                 Triple("positiveText/panel", contrast(c.positiveText, c.panel), LARGE),
                 Triple("onWarning/warning", contrast(c.onWarning, c.warning), TEXT),
                 Triple("map route/land", contrast(m.route, m.land), GRAPHIC),
+                // The arrow on its own disc.
+                Triple("map vehicle/inner", contrast(m.vehicle, m.vehicleInner), ARROW),
                 Triple("map vehicle/land", contrast(m.vehicle, m.land), GRAPHIC),
                 Triple("map jam/land", contrast(m.jam, m.land), GRAPHIC),
                 Triple("map hazard/land", contrast(m.hazard, m.land), GRAPHIC),
@@ -220,5 +253,8 @@ class ThemePackageTest {
         const val TEXT = 4.5
         const val LARGE = 3.0
         const val GRAPHIC = 3.0
+        const val ARROW = 1.8
+        const val ROAD = 7.5
+        const val WATER = 3.0
     }
 }

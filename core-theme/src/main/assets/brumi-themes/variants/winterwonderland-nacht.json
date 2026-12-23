@@ -86,5 +86,9 @@
     "red": "#E5322B",
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
+  },
+  "extras": {
+    "snow": "#DCE9F4",
+    "snowEdge": "#6F93AF"
   }
 }

@@ -38,7 +38,7 @@
     "hazardNotice": "neon",
     "vehicle": "oudnieuw",
     "mapMarker": "neon",
-    "mapDecoration": "oudnieuw"
+    "mapOverlay": "oudnieuw"
   },
   "sound": "firework",
   "appIcon": {

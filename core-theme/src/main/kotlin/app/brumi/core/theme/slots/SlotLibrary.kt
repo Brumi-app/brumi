@@ -53,6 +53,14 @@ object SlotLibrary {
                     "vehicle" to { s -> s.copy(vehicle = ArcadeSlots.vehicle) },
                     "mapMarker" to { s -> s.copy(mapMarker = ArcadeSlots.marker) },
                 ),
+            "comic" to
+                mapOf(
+                    "instructionBanner" to { s -> s.copy(instructionBanner = ComicSlots.banner) },
+                    "hazardNotice" to { s -> s.copy(hazardNotice = ComicSlots.hazard) },
+                    "tripPanel" to { s -> s.copy(tripPanel = ComicSlots.trip) },
+                    "vehicle" to { s -> s.copy(vehicle = ComicSlots.vehicle) },
+                    "mapMarker" to { s -> s.copy(mapMarker = ComicSlots.marker) },
+                ),
             "kerst" to
                 mapOf(
                     "vehicle" to { s -> s.copy(vehicle = SeasonSlots.sleigh) },
@@ -61,7 +69,7 @@ object SlotLibrary {
             "oudnieuw" to
                 mapOf(
                     "vehicle" to { s -> s.copy(vehicle = SeasonSlots.rocket) },
-                    "mapDecoration" to { s -> s.copy(mapDecoration = SeasonSlots.fireworkDecor) },
+                    "mapOverlay" to { s -> s.copy(mapOverlay = Fireworks.show) },
                 ),
             "halloween" to
                 mapOf(

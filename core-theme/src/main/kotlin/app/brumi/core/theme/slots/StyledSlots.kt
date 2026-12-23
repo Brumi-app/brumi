@@ -71,7 +71,7 @@ internal object StyledSlots {
     val neonMarker: Slot<MapMarkerParams> = { p, m -> DiamondMarker(p, m) }
 }
 
-internal enum class TileBannerStyle { Night, Steampunk, Neon, Pixel }
+internal enum class TileBannerStyle { Night, Steampunk, Neon, Pixel, Comic }
 
 /**
  * Instruction banner with the manoeuvre in a tile on the left: an accent square (night), a brass medallion
@@ -87,8 +87,19 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
     val subColor = if (onAccentBanner) c.onAccent else t.variant.extra("bannerSub", c.onPanelMuted)
     val word = SlotText.maneuverWord(t, i.maneuver)
     val distance = Format.distance(i.distanceMeters)
-    val title = if (style == TileBannerStyle.Neon) "$distance ◂ $word".uppercase().replace(" M ", "M ") else distance
-    val sub = if (style == TileBannerStyle.Neon) Format.roadLine(i) else SlotText.actionLine(t, i)
+    val title =
+        when (style) {
+            TileBannerStyle.Neon -> "$distance ◂ $word".uppercase().replace(" M ", "M ")
+            // The distance first: that is what may never be cut off.
+            TileBannerStyle.Comic -> "$distance: $word!".uppercase()
+            else -> distance
+        }
+    val sub =
+        if (style == TileBannerStyle.Neon || style == TileBannerStyle.Comic) {
+            Format.roadLine(i)
+        } else {
+            SlotText.actionLine(t, i)
+        }
     Column(
         modifier
             .themedSurface(if (onAccentBanner) SurfaceRole.Accent else SurfaceRole.Panel, border = !onAccentBanner)
@@ -110,13 +121,13 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
                         }
                     val tileBg =
                         when (style) {
-                            TileBannerStyle.Night -> c.accent
+                            TileBannerStyle.Night, TileBannerStyle.Comic -> c.accent
                             TileBannerStyle.Steampunk -> c.onPanel
                             else -> c.onAccent
                         }
                     val glyph =
                         when (style) {
-                            TileBannerStyle.Night -> c.onAccent
+                            TileBannerStyle.Night, TileBannerStyle.Comic -> c.onAccent
                             TileBannerStyle.Steampunk -> c.panel
                             else -> c.accent
                         }
@@ -125,7 +136,7 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
                             .size(if (style == TileBannerStyle.Night) 64.dp else 58.dp)
                             .themedSurface(
                                 shape = tileShape,
-                                border = style == TileBannerStyle.Steampunk,
+                                border = style == TileBannerStyle.Steampunk || style == TileBannerStyle.Comic,
                                 withEffect = false,
                                 color = tileBg,
                             ),
@@ -141,7 +152,12 @@ internal fun TileBanner(p: InstructionParams, modifier: Modifier, style: TileBan
                     t.typography.transform(title),
                     style =
                         t.typography.number.copy(
-                            fontSize = if (style == TileBannerStyle.Neon) 25.sp else 32.sp,
+                            fontSize =
+                                when (style) {
+                                    TileBannerStyle.Neon -> 25.sp
+                                    TileBannerStyle.Comic -> 28.sp
+                                    else -> 32.sp
+                                },
                             lineHeight = if (style == TileBannerStyle.Neon) 28.sp else 34.sp,
                             shadow = shadow?.let { Shadow(it, Offset(4f, 0f), 0f) },
                         ),

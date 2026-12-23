@@ -39,6 +39,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.brumi.core.map.LocalMapAnimated
 import app.brumi.core.map.LocalMapHidden
 import app.brumi.core.map.LocalMapPois
 import app.brumi.core.map.LocalMapSource
@@ -266,6 +267,7 @@ class CarMapRenderer(
             CompositionLocalProvider(
                 LocalMapSource provides bridge.mapSource,
                 LocalMapHidden provides hidden,
+                LocalMapAnimated provides false,
                 LocalMapPois provides pois,
             ) {
                 val (w, h) = size

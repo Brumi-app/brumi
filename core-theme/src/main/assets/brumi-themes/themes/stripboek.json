@@ -35,6 +35,17 @@
     "dy": 6.0
   },
   "mapDecor": "classic",
+  "slots": {
+    "instructionBanner": "comic",
+    "hazardNotice": "comic",
+    "tripPanel": "comic",
+    "vehicle": "comic",
+    "mapMarker": "comic"
+  },
+  "words": {
+    "hazard": "Pas op! {label} over {distance}!",
+    "caption": "Ondertussen, onderweg…"
+  },
   "sound": "xylophone",
   "iconStyle": {"weight": 1.4},
   "appIcon": {

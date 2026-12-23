@@ -32,8 +32,9 @@
     "color": "#4012324F",
     "size": 10
   },
+  "topping": "snow",
   "mapDecor": "classic",
-  "sound": "musicbox",
+  "sound": "winter",
   "appIcon": {
     "background": ["#2F6EA8", "#12324F"],
     "pattern": "snow",

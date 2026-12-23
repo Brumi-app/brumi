@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import app.brumi.core.theme.tokens.MapDecor
 import app.brumi.core.theme.tokens.MapPalette
@@ -87,7 +88,11 @@ internal class MapPainter(
         with(scope) {
             val size = Size(br.x - tl.x, br.y - tl.y)
             when (decor) {
-                MapDecor.Classic -> drawRoundRect(m.park, tl, size, CornerRadius(6f))
+                MapDecor.Classic -> {
+                    drawRoundRect(m.park, tl, size, CornerRadius(6f))
+                    m.parkDots?.let { dots(Path().apply { addRect(Rect(tl, size)) }, it) }
+                    m.areaOutline?.let { drawRoundRect(it, tl, size, CornerRadius(6f), style = Stroke(3f)) }
+                }
                 MapDecor.Pixel -> {
                     drawRect(m.park, tl, size)
                     tiles(Rect(tl, br), 13f) { x, y ->
@@ -124,8 +129,18 @@ internal class MapPainter(
                         }
                     }
                 }
-                MapDecor.Classic -> Unit
+                MapDecor.Classic -> {
+                    m.waterDots?.let { dots(path, it) }
+                    m.areaOutline?.let { drawPath(path, it, style = Stroke(3f)) }
+                }
             }
+        }
+
+    /** Halftone dots inside [area]. */
+    private fun dots(area: Path, color: Color) =
+        with(scope) {
+            val b = area.getBounds().intersect(visible)
+            if (!b.isEmpty) clipPath(area) { tiles(b, 10f) { x, y -> drawCircle(color, 2f, Offset(x + 5f, y + 5f)) } }
         }
 
     private fun Path.contains(p: Offset): Boolean {
@@ -144,7 +159,10 @@ internal class MapPainter(
             val size = Size(br.x - tl.x, br.y - tl.y)
             val i = blockIndex++
             when (decor) {
-                MapDecor.Classic -> drawRoundRect(m.block, tl, size, CornerRadius(4f))
+                MapDecor.Classic -> {
+                    drawRoundRect(m.block, tl, size, CornerRadius(4f))
+                    m.areaOutline?.let { drawRoundRect(it, tl, size, CornerRadius(4f), style = Stroke(2f)) }
+                }
                 MapDecor.Pixel -> {
                     // A small forest: tree crowns on a 26 grid.
                     tiles(Rect(tl, br), 26f) { x, y ->
@@ -181,7 +199,10 @@ internal class MapPainter(
     fun minorRoad(path: Path) =
         with(scope) {
             when (decor) {
-                MapDecor.Classic -> drawPath(path, m.minorRoad, style = stroke(10f))
+                MapDecor.Classic -> {
+                    if (m.roadEdge != m.minorRoad) drawPath(path, m.roadEdge, style = stroke(13f))
+                    drawPath(path, m.minorRoad, style = stroke(10f))
+                }
                 MapDecor.Pixel -> {
                     drawPath(path, m.roadEdge, style = stroke(22f, round = false))
                     drawPath(path, m.minorRoad, style = stroke(18f, round = false))
@@ -202,7 +223,10 @@ internal class MapPainter(
     fun majorRoad(path: Path) =
         with(scope) {
             when (decor) {
-                MapDecor.Classic -> drawPath(path, m.majorRoad, style = stroke(16f))
+                MapDecor.Classic -> {
+                    if (m.roadEdge != m.minorRoad) drawPath(path, m.roadEdge, style = stroke(20f))
+                    drawPath(path, m.majorRoad, style = stroke(16f))
+                }
                 MapDecor.Pixel -> {
                     drawPath(path, m.roadEdge, style = stroke(30f, round = false))
                     drawPath(path, m.majorRoad, style = stroke(26f, round = false))

@@ -29,9 +29,9 @@
   "map": {
     "land": "#1E180B",
     "field": "#231D10",
-    "park": "#282515",
-    "water": "#2A271D",
-    "block": "#2D2615",
+    "park": "#2B361B",
+    "water": "#1F3442",
+    "block": "#33291A",
     "minorRoad": "#51421F",
     "majorRoad": "#6F592A",
     "motorway": "#7E6530",
