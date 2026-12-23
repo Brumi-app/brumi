@@ -38,7 +38,7 @@ internal data class ThemeDto(
     val iconStyle: IconStyleDto = IconStyleDto(),
     /**
      * The app's icon in the launcher. Android wants that as a resource, so `tools/app-icons.py` draws it from this
-     * block beforehand; the app itself does nothing with it. Null for the default icon.
+     * block beforehand; the app itself takes the colours and pattern of the start screen from it. Null for the default.
      */
     val appIcon: JsonObject? = null,
 )

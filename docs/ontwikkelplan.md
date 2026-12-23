@@ -1020,7 +1020,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 ### 2026-12-23 — Release 0.3.1: opstartscherm met jingle, plekken op de kaart, app-icoon per thema, themaronde
 
-- Bij het openen van de app verschijnt het witte logo op Brumi-paars, met de jingle van de opdrachtgever (2,5 s, `res/raw/brumi_jingle.wav`). De kaart laadt er intussen achter; een tik slaat het scherm over. Het is voor elk thema gelijk, want het hoort bij het merk.
-- Het sluit aan op het startvenster dat Android 12 en later zelf tonen: dat heeft nu dezelfde kleur en hetzelfde logo.
+- Bij het openen van de app verschijnt het witte logo op Brumi-paars, met de jingle van de opdrachtgever (2,5 s, `res/raw/brumi_jingle.wav`). De kaart laadt er intussen achter; een tik slaat het scherm over.
+- **Per thema een eigen variant:** het logo, de kleuren en het patroon van het app-icoon van dat thema, uitgewerkt voor het hele scherm (sterren, golven, heuvels, sneeuw enzovoort). Brumi zelf houdt wit op paars. De jingle is overal gelijk. Bron is hetzelfde blok `appIcon` in het themapakket (`StartLook`, `StartBackdrop`); na een wijziging `python tools/app-icons.py` draaien.
+- Het sluit aan op het startvenster dat Android 12 en later zelf tonen: dat krijgt dezelfde kleur en hetzelfde logo, ook per thema, en daarna komt het patroon op. Direct na een update is dat venster één keer nog paars. Op Android 8 tot en met 11 blijft het effen paars.
 - Geen jingle met "Geluid uit" in Brumi, met de telefoon op stil of trillen, of tijdens een gesprek; het scherm duurt dan 1,2 s. Muziek wordt tijdens de jingle zachter.
 - Het scherm blijft weg tijdens een rit, als een andere app een adres doorgeeft, en als de app nog open stond en alleen weer naar voren komt.

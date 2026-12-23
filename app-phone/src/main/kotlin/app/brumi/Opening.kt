@@ -8,6 +8,8 @@ import android.media.MediaPlayer
 import android.util.Log
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.model.SoundMode
+import app.brumi.core.theme.ThemeRegistry
+import app.brumi.core.theme.ThemeSpec
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.NavigationSession
 import app.brumi.trip.keepGoing
@@ -18,9 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +42,7 @@ class Opening
         private val settings: SettingsRepository,
         private val session: NavigationSession,
         private val links: IncomingLinks,
+        private val themes: ThemeRegistry,
     ) {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + keepGoing("het opstartscherm"))
         private val audio = context.getSystemService(AudioManager::class.java)
@@ -57,6 +63,17 @@ class Opening
         private val shown = MutableStateFlow(false)
         val visible: StateFlow<Boolean> = shown
 
+        private val chosen = MutableStateFlow<ThemeSpec?>(null)
+
+        /** The theme to draw the start screen in; null for the moment it takes to read the settings. */
+        val theme: StateFlow<ThemeSpec?> = chosen
+
+        /** The chosen theme's id, now and after every change. */
+        val themeIds: Flow<String> = settings.settings.map { themes[it.themeId].id }.distinctUntilChanged()
+
+        /** Whether to leave Android's own start window up a little longer, because ours has no theme yet. */
+        val waiting: Boolean get() = shown.value && chosen.value == null
+
         /** The app is opened afresh. Someone on the way, or with an address from another app, goes straight on. */
         fun begin() {
             if (session.run.value != null || links.link.value != null) return
@@ -67,11 +84,14 @@ class Opening
                     // The screen goes away whatever happens to the sound: without one, or when its end is never reported.
                     val sounds =
                         try {
-                            audible(settings.settings.first().soundMode, audio.ringerMode, audio.mode) && play()
+                            val now = settings.settings.first()
+                            chosen.value = themes[now.themeId]
+                            audible(now.soundMode, audio.ringerMode, audio.mode) && play()
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             Log.w("Brumi", "Geen jingle", e)
+                            if (chosen.value == null) chosen.value = themes.default
                             false
                         }
                     delay(if (sounds) LONGEST_MS else SILENT_MS)
