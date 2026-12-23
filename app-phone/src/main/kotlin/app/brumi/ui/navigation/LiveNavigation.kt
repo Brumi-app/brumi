@@ -120,8 +120,9 @@ class LiveNavigationViewModel
  * road ahead covers a similar number of seconds; on the motorway a little wider still (14.2 at 130 km/h). Shortly
  * before a turn (250 m, on the motorway 600 m) it comes in a bit, so the exit is easy to see. When the junction with
  * lane guidance is near ([laneAhead] metres; 150 m in town, 350 m on the motorway, coming in from twice that), close
- * enough to see its lanes,
- * which the map then draws on the road: not earlier, when coming in close only hid the road ahead.
+ * enough to see its lanes, which the map then draws on the road: not earlier, when coming in close only hid the road
+ * ahead. With another such junction close by ([laneOther]) the nearer of the two counts, so the map does not go out and
+ * in again between them.
  */
 internal fun followZoom(
     onMotorway: Boolean,
@@ -129,6 +130,7 @@ internal fun followZoom(
     maneuver: Maneuver,
     speedKmh: Int,
     laneAhead: Double? = null,
+    laneOther: Double? = null,
 ): Double {
     val fast = ((speedKmh - SLOW_KMH) / (FAST_KMH - SLOW_KMH)).coerceIn(0.0, 1.0)
     val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM) - if (onMotorway) MOTORWAY_ZOOM_OUT else 0.0
@@ -139,12 +141,10 @@ internal fun followZoom(
     // Coming in gradually over the stretch before (twice the distance), not in one jump; past the junction
     // (negative) going back out as gradually.
     val reach = if (onMotorway) LANE_ZOOM_MOTORWAY_M else LANE_ZOOM_TOWN_M
-    val close =
-        if (laneAhead >= 0) {
-            ((2 * reach - laneAhead) / reach).coerceIn(0.0, 1.0)
-        } else {
-            (1 + laneAhead / reach).coerceIn(0.0, 1.0)
-        }
+
+    fun closeTo(meters: Double) =
+        (if (meters >= 0) (2 * reach - meters) / reach else 1 + meters / reach).coerceIn(0.0, 1.0)
+    val close = maxOf(closeTo(laneAhead), laneOther?.let(::closeTo) ?: 0.0)
     val lanes = if (onMotorway) LANE_ZOOM_MOTORWAY else LANE_ZOOM
     return usual + close * (lanes - usual).coerceAtLeast(0.0)
 }
@@ -268,6 +268,7 @@ fun LiveNavigationRoute(
                                     nav.instruction.maneuver,
                                     nav.speed.currentKmh,
                                     laneAhead = update.laneGuide?.distanceMeters,
+                                    laneOther = update.laneGuide?.otherMeters,
                                 ),
                             bearing = update.bearing,
                             tilt = navigationTilt(BrumiTheme.current.map),

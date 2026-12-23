@@ -32,4 +32,12 @@ class FollowZoomTest {
         assertTrue(just > later && later > usual)
         assertEquals(usual, followZoom(true, 3_000.0, Maneuver.STRAIGHT, 110, laneAhead = -350.0), 0.01)
     }
+
+    @Test
+    fun `between two junctions close together the nearer one counts`() {
+        val both = followZoom(true, 400.0, Maneuver.SLIGHT_LEFT, 90, laneAhead = 400.0, laneOther = -350.0)
+        assertEquals(followZoom(true, 400.0, Maneuver.SLIGHT_LEFT, 90, laneAhead = 400.0), both, 0.01)
+        val justPast = followZoom(true, 700.0, Maneuver.SLIGHT_LEFT, 90, laneAhead = 700.0, laneOther = -10.0)
+        assertTrue(justPast > LANE_ZOOM_MOTORWAY - 0.2)
+    }
 }

@@ -34,6 +34,7 @@ import kotlin.math.hypot
  * part of an NWB road section, as RD coordinates, with the driving direction it holds for.
  */
 data class RwsSection(
+    /** Empty when RWS itself is not sure of the limit. */
     val rules: List<TimedLimit>,
     /** "B" both ways, "H" along the drawn line, "T" against it. */
     val direction: String,
@@ -48,6 +49,9 @@ data class RwsSection(
  *
  * A limit with a time window in RWS ("100 from 6 to 19, 130 otherwise") becomes two rules: the window first,
  * then the rest of the day.
+ *
+ * RWS gives its own certainty with every limit (`BETRWBHEID`). Where that is not 100% the value is a filled-in one:
+ * often a flat 100 in the middle of a motorway with 120 or 130 at night. Those are left to OSM.
  */
 object OfficialLimits {
     private val log = LoggerFactory.getLogger(OfficialLimits::class.java)
@@ -72,6 +76,9 @@ object OfficialLimits {
             TimedLimit(other, ALL_DAYS, 0, DAY),
         )
     }
+
+    /** Whether RWS is sure of a limit: "100%", or no certainty given. */
+    fun certain(reliability: String): Boolean = reliability.trim().removeSuffix("%").toIntOrNull()?.let { it >= 100 } ?: true
 
     /** Reads the state and provincial road sections with a limit from the WKD shapefile download. */
     fun read(zip: Path): List<RwsSection> =
@@ -121,7 +128,8 @@ object OfficialLimits {
         for (i in 0 until count) {
             data.readFully(record)
             if (record.field("WEGBEHSRT") !in KEEP) continue
-            val rules = rules(record.field("MAXSHD"), record.field("MAXSHD_ALT"), record.field("BEGINTIJD"), record.field("EINDTIJD")) ?: continue
+            val known = rules(record.field("MAXSHD"), record.field("MAXSHD_ALT"), record.field("BEGINTIJD"), record.field("EINDTIJD")) ?: continue
+            val rules = if (certain(record.field("BETRWBHEID"))) known else emptyList()
             wanted[i] =
                 Record(
                     rules,
@@ -199,7 +207,8 @@ object OfficialLimits {
 
     /**
      * Matches the sections to OSM ways and keeps, per way, the rules that cover most of its matched length
-     * (at least [MAJORITY] of it): a ramp that touches a motorway section does not take its limit.
+     * (at least [MAJORITY] of it): a ramp that touches a motorway section does not take its limit. Sections RWS is not
+     * sure of count too, so a neighbour's limit does not spill over onto their ways; ways they win are left out.
      */
     fun match(
         sections: List<RwsSection>,
@@ -227,11 +236,16 @@ object OfficialLimits {
         }
         val groups = LinkedHashMap<List<TimedLimit>, MutableList<Long>>()
         for ((way, votes) in byWay) {
-            val total = votes.values.sum()
-            val (rules, meters) = votes.maxByOrNull { it.value } ?: continue
-            if (meters >= total * MAJORITY && meters >= MIN_WAY_M) groups.getOrPut(rules) { mutableListOf() } += way
+            val rules = winner(votes) ?: continue
+            groups.getOrPut(rules) { mutableListOf() } += way
         }
         return groups.map { (rules, ways) -> ConditionalGroup(rules, ways.sorted()) }
+    }
+
+    /** The rules that hold for a way, given the metres matched to each; null when none does clearly or RWS is unsure. */
+    internal fun winner(votes: Map<List<TimedLimit>, Double>): List<TimedLimit>? {
+        val (rules, meters) = votes.maxByOrNull { it.value } ?: return null
+        return rules.takeIf { it.isNotEmpty() && meters >= votes.values.sum() * MAJORITY && meters >= MIN_WAY_M }
     }
 
     private fun matchOne(

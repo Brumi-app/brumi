@@ -136,7 +136,7 @@ class RoadAheadTest {
         assertNull(ahead.at(500.0, true, true).matrixBoard)
         val board = ahead.at(1_100.0, true, true).matrixBoard!!
         assertEquals(3, board.aspects.size)
-        assertEquals("Rechterrijstrook dicht · voeg links in · max 70", board.advice)
+        assertEquals("Rechterrijstrook gesloten · max 70", board.advice)
         assertNull(ahead.at(2_300.0, true, true).matrixBoard)
     }
 
@@ -214,6 +214,60 @@ class RoadAheadTest {
         assertNull(road.at(2_100.0, true, false).signedLimitKmh)
         // Advice without a red ring does not change the limit.
         assertNull(road.at(3_100.0, true, false).signedLimitKmh)
+    }
+
+    @Test
+    fun `the board says which lanes are closed`() {
+        val free = MatrixAspect.Blank
+        val x = MatrixAspect.LaneClosed
+        assertEquals("Linkerrijstrook gesloten", RoadAhead.advice(listOf(MatrixAspect.MoveRight, free, free)))
+        assertEquals("Linkerrijstrook gesloten", RoadAhead.advice(listOf(x, free, free)))
+        assertEquals("Rechterrijstrook gesloten", RoadAhead.advice(listOf(free, free, MatrixAspect.MoveLeft)))
+        assertEquals("Rechterrijstroken gesloten", RoadAhead.advice(listOf(free, x, x)))
+        assertEquals("Rijstrook gesloten", RoadAhead.advice(listOf(free, x, free)))
+        assertEquals("Rijstroken gesloten", RoadAhead.advice(listOf(x, x)))
+        assertNull(RoadAhead.advice(listOf(free, free)))
+    }
+
+    @Test
+    fun `a red light camera beside a motorway belongs to the ramp`() {
+        fun camera(kind: String) =
+            RouteReport(RoadReport("c", ReportType.SPEED_CAMERA, kind, nl, null, source = "osm"), 1_500.0)
+        val road = RoadAhead { false }
+        road.mainMotorwayAt = { true }
+        road.reports = listOf(camera("Rood licht en snelheid"))
+        assertNull(road.at(1_000.0, true, false).hazard)
+        assertEquals(0, road.at(1_000.0, true, false).marks.size)
+        // The motorway ends at these lights.
+        road.mainMotorwayAt = { it < 1_550 }
+        assertEquals("c", road.at(1_000.0, true, false).hazardId)
+        road.mainMotorwayAt = { true }
+        road.reports = listOf(camera("Vast"))
+        assertEquals("c", road.at(1_000.0, true, false).hazardId)
+    }
+
+    @Test
+    fun `signs of the motorway beside a street are not for that street`() {
+        val road =
+            RoadAhead { false }.apply {
+                traffic =
+                    TrafficAlong(
+                        portals =
+                            listOf(500.0, 1_500.0).map {
+                                MatrixPortal(it, nl, "N7", listOf(MatrixAspect.SpeedLimit(80)))
+                            },
+                    )
+                // A street in town for the first kilometre, then the motorway.
+                signsAt = { it >= 1_000 }
+            }
+        val street = road.at(450.0, false, false)
+        assertNull(street.matrixBoard)
+        assertNull(street.nextSign)
+        // On the map only the one that hangs above the route.
+        assertEquals(1, street.marks.filterIsInstance<MapMark.Gantry>().size)
+        assertNull(road.at(700.0, false, false).signedLimitKmh)
+        assertEquals("max 80", road.at(1_100.0, true, false).matrixBoard?.advice)
+        assertEquals(80, road.at(1_600.0, true, false).signedLimitKmh)
     }
 
     @Test

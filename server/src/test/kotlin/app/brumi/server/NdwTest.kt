@@ -125,6 +125,9 @@ class NdwTest {
         assertEquals(1, along.matrixSigns.size)
         assertEquals(listOf("speedlimit", "lane_closed_ahead_merge_left", "lane_closed"), along.matrixSigns[0].lanes.map { it.aspect })
         assertEquals(along.matrixSigns, traffic.signs(route))
+        // A street 15 m beside the motorway: its signs are not for that street.
+        val street = 52.0899 - 15 / 111_195.0
+        assertEquals(emptyList(), traffic.signs(RouteLine(listOf(LatLon(street, 5.10), LatLon(street, 5.138), LatLon(street, 5.1401)))))
         // Asked for the road past the gantry only: nothing there.
         assertEquals(emptyList(), traffic.signs(RouteLine(listOf(LatLon(52.09, 5.15), LatLon(52.09, 5.20)))))
         assertEquals(1, along.jams.size)

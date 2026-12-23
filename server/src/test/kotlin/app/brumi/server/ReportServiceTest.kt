@@ -1,5 +1,6 @@
 package app.brumi.server
 
+import app.brumi.server.reports.OsmCameras
 import app.brumi.server.reports.MemoryReportStore
 import app.brumi.server.reports.NewReport
 import app.brumi.server.reports.ReportRefused
@@ -166,5 +167,20 @@ open class ReportServiceTest {
         assertEquals(100, section.report.limitKmh)
         assertTrue(section.endAlongMeters!! - section.alongMeters in 2_600.0..2_800.0)
         assertEquals(null, along[1].endAlongMeters)
+    }
+
+    @Test
+    fun `a red light camera counts only right beside the route`() {
+        // About 11 m and 31 m north of the route; an ordinary camera at 31 m does count.
+        store.replaceCameras(
+            "osm",
+            listOf(
+                SpeedCamera("near", LatLon(52.0901, 5.12), null, null, OsmCameras.KIND_RED_LIGHT, "osm"),
+                SpeedCamera("ramp", LatLon(52.09028, 5.14), null, null, OsmCameras.KIND_RED_LIGHT_AND_SPEED, "osm"),
+                SpeedCamera("fixed", LatLon(52.09028, 5.16), null, 100, OsmCameras.KIND_FIXED, "osm"),
+            ),
+        )
+        val route = RouteLine(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20)))
+        assertEquals(listOf("cam-near", "cam-fixed"), service.along(route).map { it.report.id })
     }
 }

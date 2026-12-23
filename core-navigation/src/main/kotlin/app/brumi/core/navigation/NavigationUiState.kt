@@ -84,7 +84,7 @@ object DemoNavigation {
                                 MatrixAspect.MoveLeft,
                                 MatrixAspect.LaneClosed,
                             ),
-                        advice = "Rechterrijstrook dicht",
+                        advice = "Rechterrijstrook gesloten",
                     ),
                 onMotorway = true,
                 demoLabel = "Matrixborden",

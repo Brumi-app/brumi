@@ -68,8 +68,11 @@ data class Lane(val directions: List<LaneDirection>, val recommended: Boolean) {
     }
 }
 
-/** The lane layout at one junction on the route. */
-data class LanePoint(val point: GeoPoint, val lanes: List<Lane>)
+/**
+ * The lane layout at one point on the route. Not every one is a [junction]: the map also repeats the lanes of the
+ * junction ahead on the road towards it, where there is only one way on.
+ */
+data class LanePoint(val point: GeoPoint, val lanes: List<Lane>, val junction: Boolean = true)
 
 data class EtaInfo(
     val remainingMinutes: Int,
@@ -254,6 +257,11 @@ data class LaneGuide(
     val onMotorway: Boolean,
     /** How far [points] run on past the junction: there the lanes narrow back into the route line. */
     val afterMeters: Double = 0.0,
+    /**
+     * How far away the neighbouring junction with lanes is, when two follow each other closely: the one just passed
+     * (negative), or the next one while this one is still in view. The map stays close in from one to the other.
+     */
+    val otherMeters: Double? = null,
 ) {
     companion object {
         /**

@@ -523,7 +523,7 @@ internal fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage)
     )
 
     GroupTitle("Snel")
-    ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
+    ToggleRow("Geluid en gesproken instructies", state.spokenInstructions, actions.onSpoken)
     // Which instructions only matters while they are spoken.
     if (state.spokenInstructions) {
         ListRow(
@@ -532,6 +532,12 @@ internal fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage)
             iconKey = "volume",
             trailing = "Kiezen ›",
             onClick = { open(MenuPage.VOICE) },
+        )
+    } else {
+        Explanation(
+            "Onderweg hoor je niets, ook geen waarschuwingen; die zie je wel in beeld. Wil je alleen waarschuwingen " +
+                "horen? Zet het geluid aan en kies Alleen meldingen.",
+            muted = true,
         )
     }
     ToggleRow("Rijstrookbegeleiding", state.laneGuidance, actions.onLaneGuidance)

@@ -964,3 +964,28 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-22 — Release 0.3.0: rijstroken op de kaart, alternatieven onderweg, zelf kiezen wat er op de kaart staat
 
 - Bevat de secties hierboven sinds 0.2.5 (PR #69). De app is verder gelijk aan testversie 0.2.6-test6; de server is al bijgewerkt. Daarbij de pc-speakergeluiden voor Retro-pc (PR #68); die zijn dezelfde dag alsnog aan 0.3.0 toegevoegd, met een nieuwe build onder hetzelfde versienummer.
+
+### 2026-12-22 — Matrixborden van de weg ernaast
+
+- Bevinding op de Waterloolaan in Groningen: bij vertrek stond het matrixbord van de N7 in beeld ("max 80"). De route loopt eerst over de Maximaweg, naast de N7, en borden binnen 30 m van de route telden mee.
+- **Server:** borden tellen alleen binnen 12 m van de route (`SIGN_CORRIDOR`). Gemeten op negen lange routes: borden boven de eigen snelweg liggen op enkele meters (mediaan onder 1 m), alles boven 12 m hoorde bij een weg of rijbaan ernaast. Werkt pas na uitrol, dan ook voor bestaande apps.
+- **App:** borden tellen alleen waar de route over een snelweg, autoweg of op- of afrit gaat (`SpeedProfile.signsAt`). Op een gewone straat komt er geen bord, toon of limiet van een matrixbord in beeld, ook niet kort na het verlaten van de snelweg.
+
+### 2026-12-22 — Geluid uit is echt stil
+
+- Bevinding: met het geluid uit klonk toch de toon van een matrixbord. "Uit" betrof alleen de gesproken instructies; tonen, de te-hard-pieptoon en gesproken flitsmeldingen gingen door.
+- Met het geluid uit (knop op de kaart of schakelaar in het menu) maakt een rit nu geen enkel geluid meer. Waarschuwingen in beeld blijven. Wie alleen waarschuwingen wil horen kiest "Alleen meldingen".
+- De knop meldt nu "Geluid uit" in plaats van "Geen gesproken instructies"; de schakelaar in het menu heet "Geluid en gesproken instructies".
+- De krappere marge voor matrixborden (sectie hierboven) staat op de server; nagemeten: de borden van de N7 zijn weg van de route uit de bevinding, die op de snelwegen staan er nog.
+
+### 2026-12-22 — Bevindingen A28: snelheidslimiet, roodlichtflitser en matrixbord
+
+- **Snelheidslimiet bij knooppunt Lankhorst:** 's avonds stond er vanaf het knooppunt ruim 1,8 km 100 en pas daarna 120. De gegevens van Rijkswaterstaat geven daar een vaste 100 zonder tijden, met een eigen betrouwbaarheid van 50 %. De import las dat veld niet en liet de waarde winnen van OpenStreetMap, dat wel 120 van 19:00 tot 6:00 heeft. Limieten waar Rijkswaterstaat zelf niet zeker van is, vervallen nu; daar geldt OpenStreetMap. Het gaat landelijk om ongeveer 170 km rijksweg met een vaste 100. Werkt pas na uitrol en opnieuw koppelen op de server, dan ook voor bestaande apps.
+- **Roodlichtflitser op de snelweg:** de flitser op de oprit bij afslag 22 staat 31 m van de A28 en telde mee (marge 40 m). Een roodlichtflitser telt nu tot 20 m van de route (server; 99 % staat binnen 15 m van de eigen weg), en de app laat hem weg waar de route over een doorgaande snelweg loopt.
+- **Tekst onder het matrixbord:** "Voeg rechts in" is vervangen door welke strook dichtgaat: "Linkerrijstrook gesloten" of "Rechterrijstrook gesloten", bij een kruis en ook al bij de pijl ervoor. Een maximumsnelheid staat er nog steeds bij.
+
+### 2026-12-22 — Rijstroken en zoom bij knooppunt Hattemerbroek
+
+- Bevinding, van de A28 uit Zwolle naar de A50 richting Apeldoorn: de rijstroken op de kaart versprongen en de kaart zoomde vreemd in en uit.
+- **Rijstroken:** de kaartgegevens herhalen de rijstroken van een splitsing op de weg ernaartoe (hier 1,0 km en 800 m ervoor). De app zag dat als aparte knooppunten en tekende ze drie keer, telkens verderop. Ze staan nu alleen bij de splitsing zelf (`LanePoint.junction`). Volgt kort daarna een tweede splitsing (hier na 760 m), dan blijven de eerste rijstroken staan tot de tweede dichterbij is.
+- **Zoom:** de routeserver rekent een verbindingsweg niet als snelweg, dus halverwege het knooppunt gold de zoom voor in de stad. Van snelweg naar snelweg telt de verbindingsweg nu als snelweg, en tussen twee splitsingen kort na elkaar telt de dichtstbijzijnde.

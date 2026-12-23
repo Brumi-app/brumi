@@ -12,6 +12,25 @@ import java.time.LocalDateTime
 
 class ConditionalLimitsTest {
     @Test
+    fun `matrix signs only above motorways, expressways and ramps`() {
+        val profile =
+            ValhallaSpeedLimits.parse(
+                Json
+                    .parseToJsonElement(
+                        """{"edges":[{"road_class":"secondary","use":"road","length":1.0},
+                          {"road_class":"secondary","use":"ramp","length":1.0},
+                          {"road_class":"motorway","use":"road","length":1.0},
+                          {"road_class":"trunk","use":"road","length":1.0}]}""",
+                    ).jsonObject,
+            )
+        assertEquals(listOf(false, true, true, true), listOf(500.0, 1_500.0, 2_500.0, 3_500.0).map(profile::signsAt))
+        assertEquals(
+            listOf(false, false, true, false),
+            listOf(500.0, 1_500.0, 2_500.0, 3_500.0).map(profile::mainMotorwayAt),
+        )
+    }
+
+    @Test
     fun `night limit from the server table applies on the matching ways`() {
         val table =
             BrumiConditionalLimits.parse(

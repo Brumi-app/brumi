@@ -69,6 +69,24 @@ class NavigationEngine(
     private var lastAlong = 0.0
     private var offRouteCount = 0
 
+    /**
+     * Per maneuver whether the road after it is motorway. The routing server does not count the connecting roads of an
+     * interchange as such; from one motorway to the next they are, or the map would switch to town and back halfway.
+     */
+    private val motorwayLegs: BooleanArray =
+        BooleanArray(route.maneuvers.size) { route.maneuvers[it].onMotorway }.also { legs ->
+            var i = 1
+            while (i < legs.size) {
+                val end = (i until legs.size).firstOrNull { legs[it] } ?: break
+                val link = i until end
+                val smooth = (i..end).all { route.maneuvers[it].maneuver in FLOWING }
+                if (legs[i - 1] && smooth && link.sumOf { route.maneuvers[it].lengthMeters } <= LINK_MAX_METERS) {
+                    link.forEach { legs[it] = true }
+                }
+                i = end + 1
+            }
+        }
+
     /** Speed limits along the route; arrives a moment after the route itself, until then no sign is shown. */
     @Volatile
     var speedProfile: SpeedProfile? = null
@@ -98,7 +116,7 @@ class NavigationEngine(
     private var laneSpots: List<Pair<Double, List<Lane>>> = emptyList()
 
     fun setLanes(points: List<LanePoint>) {
-        laneSpots =
+        val placed =
             points
                 .mapNotNull { lp ->
                     var best: Snap? = null
@@ -106,9 +124,22 @@ class NavigationEngine(
                         val s = project(lp.point, i)
                         if (best == null || s.offsetMeters < best.offsetMeters) best = s
                     }
-                    best?.takeIf { it.offsetMeters < LANE_SNAP_METERS }?.let { it.along to lp.lanes }
+                    best?.takeIf { it.offsetMeters < LANE_SNAP_METERS }?.let { it.along to lp }
                 }.sortedBy { it.first }
+        // Lanes repeated on the way to a junction belong to that junction: only there they are drawn, not three times
+        // in a row further along the road.
+        laneSpots =
+            placed
+                .filterIndexed { i, (at, lp) ->
+                    lp.junction ||
+                        placed.drop(i + 1).none { (next, other) ->
+                            other.junction && next - at <= LANE_REPEAT_METERS && choice(other.lanes)
+                        }
+                }.map { (at, lp) -> at to lp.lanes }
     }
+
+    private fun choice(lanes: List<Lane>) =
+        lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
 
     /**
      * Lanes to show, only when there is a choice to make. First the next maneuver: from [LANES_TOWN_METERS]
@@ -124,7 +155,6 @@ class NavigationEngine(
         along: Double,
         motorway: Boolean,
     ): Pair<Double, List<Lane>>? {
-        fun choice(lanes: List<Lane>) = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
         val ahead = laneSpots.filter { it.first >= along - LANE_PASSED_METERS }
         val turning = next.maneuver != Maneuver.STRAIGHT && next.maneuver != Maneuver.ARRIVE
         val window = (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS)
@@ -152,14 +182,20 @@ class NavigationEngine(
     }
 
     /** The junction whose lanes are on the map: kept there after it is passed, until it is out of sight. */
-    private data class HeldLanes(val at: Double, val lanes: List<Lane>, val motorway: Boolean, val maneuver: Maneuver)
+    private data class HeldLanes(val at: Double, val lanes: List<Lane>, val motorway: Boolean, val maneuver: Maneuver) {
+        val keep get() = if (motorway) LaneGuide.KEEP_PAST_MOTORWAY_M else LaneGuide.KEEP_PAST_TOWN_M
+    }
 
     private var heldLanes: HeldLanes? = null
+
+    /** The junction before [heldLanes], when that one followed closely. */
+    private var passedLanes: HeldLanes? = null
 
     /**
      * The lanes for the map. A fixed stretch of road, from well before the junction to just past it: it does not
      * shrink as the car drives over it, and after the junction it stays until it is far behind (out of sight, by
-     * then the map has zoomed back out), so nothing vanishes under the car.
+     * then the map has zoomed back out), so nothing vanishes under the car. When the next junction with lanes comes
+     * before that, its lanes take over once it is nearer than the one passed.
      */
     private fun lanesOnMap(
         spot: Pair<Double, List<Lane>>?,
@@ -167,23 +203,30 @@ class NavigationEngine(
         motorway: Boolean,
         next: Maneuver,
     ): LaneGuide? {
-        if (spot != null) {
-            val held = heldLanes
-            // The same junction keeps the way it was first drawn (the motorway flag can flip at an exit).
-            heldLanes =
-                if (held != null && held.at == spot.first) held else HeldLanes(spot.first, spot.second, motorway, next)
+        val before = heldLanes
+        var other: Double? = null
+        // The same junction keeps the way it was first drawn (the motorway flag can flip at an exit).
+        if (spot != null && before?.at != spot.first) {
+            val past = before?.let { along - it.at }?.takeIf { it in 0.0..before.keep }
+            if (past != null && past < spot.first - along) {
+                other = spot.first - along
+            } else {
+                passedLanes = before.takeIf { past != null }
+                heldLanes = HeldLanes(spot.first, spot.second, motorway, next)
+            }
         }
         val held = heldLanes ?: return null
-        val keep = if (held.motorway) LaneGuide.KEEP_PAST_MOTORWAY_M else LaneGuide.KEEP_PAST_TOWN_M
-        if (spot == null && along > held.at + keep) {
+        if (spot == null && along > held.at + held.keep) {
             heldLanes = null
+            passedLanes = null
             return null
         }
-        return laneGuide(held, along)
+        passedLanes = passedLanes?.takeIf { along <= it.at + it.keep }
+        return laneGuide(held, along, other ?: passedLanes?.let { it.at - along })
     }
 
     /** The lanes at [HeldLanes.at] metres along the route, drawn from before the junction until just past it. */
-    private fun laneGuide(held: HeldLanes, along: Double): LaneGuide {
+    private fun laneGuide(held: HeldLanes, along: Double, other: Double?): LaneGuide {
         val at = held.at
         val from = max(0.0, at - if (held.motorway) LANE_GUIDE_MOTORWAY_METERS else LANE_GUIDE_TOWN_METERS)
         val to = (at + LANE_GUIDE_AFTER_METERS).coerceAtMost(total)
@@ -198,6 +241,7 @@ class NavigationEngine(
             distanceMeters = at - along,
             onMotorway = held.motorway,
             afterMeters = to - at,
+            otherMeters = other,
         )
     }
 
@@ -242,7 +286,7 @@ class NavigationEngine(
         val toNext = max(0.0, maneuverAlong - along)
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
-        val motorway = current?.onMotorway ?: false
+        val motorway = current != null && motorwayLegs[route.maneuvers.indexOf(current)]
         val laneSpot = if (onRoundabout != null) null else lanesFor(next, toNext, maneuverAlong, along, motorway)
         val delaySeconds = delayAhead(along)
         val remainingSeconds = plannedSecondsFrom(along) + delaySeconds
@@ -282,7 +326,7 @@ class NavigationEngine(
                         delayMinutes = (delaySeconds + 30) / 60,
                     ),
                 progress = if (total > 0) (along / total).toFloat() else 1f,
-                onMotorway = current?.onMotorway ?: false,
+                onMotorway = motorway,
                 currentRoad = current?.roadLabel,
             )
         val a = route.points[segment]
@@ -411,6 +455,22 @@ class NavigationEngine(
         const val LANES_TOWN_METERS = 400.0
         const val LANES_MOTORWAY_METERS = 1_500.0
         const val LANES_THROUGH_METERS = 250.0
+
+        /** Lanes this far before a junction with lanes are those of that junction. */
+        private const val LANE_REPEAT_METERS = 2_500.0
+
+        /** The connecting roads of an interchange together are no longer than this. */
+        private const val LINK_MAX_METERS = 5_000.0
+
+        /** Maneuvers of an interchange; a turn at a crossing is none of these. */
+        private val FLOWING =
+            setOf(
+                Maneuver.STRAIGHT,
+                Maneuver.SLIGHT_LEFT,
+                Maneuver.SLIGHT_RIGHT,
+                Maneuver.EXIT_LEFT,
+                Maneuver.EXIT_RIGHT,
+            )
         private const val LANE_PASSED_METERS = 5.0
         private const val LANE_SNAP_METERS = 20.0
         private const val LANE_BEFORE_METERS = 120.0

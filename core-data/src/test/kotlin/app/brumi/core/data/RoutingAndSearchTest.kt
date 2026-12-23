@@ -45,7 +45,9 @@ class RoutingAndSearchTest {
                 """
                 {"routes":[{"legs":[{"steps":[{"intersections":[
                   {"location":[5.11,52.08]},
-                  {"location":[5.12,52.09],"lanes":[
+                  {"location":[5.115,52.085],"entry":[false,true],"lanes":[
+                    {"indications":["left"],"active":false},{"indications":["straight"],"active":true}]},
+                  {"location":[5.12,52.09],"entry":[false,true,true],"lanes":[
                     {"indications":["left"],"valid":false,"active":false},
                     {"indications":["straight","right"],"valid_indication":"right","valid":true,"active":true}]}
                 ]}]}]}]}
@@ -54,8 +56,8 @@ class RoutingAndSearchTest {
         val points =
             app.brumi.core.data.routing.ValhallaLanes
                 .parse(json as kotlinx.serialization.json.JsonObject)
-        assertEquals(1, points.size)
-        assertEquals(GeoPoint(52.09, 5.12), points[0].point)
+        assertEquals(listOf(false, true), points.map { it.junction })
+        assertEquals(GeoPoint(52.09, 5.12), points[1].point)
         assertEquals(
             listOf(
                 app.brumi.core.model
@@ -65,7 +67,7 @@ class RoutingAndSearchTest {
                     true,
                 ),
             ),
-            points[0].lanes,
+            points[1].lanes,
         )
     }
 

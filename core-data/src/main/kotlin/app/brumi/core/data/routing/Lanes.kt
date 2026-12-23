@@ -83,7 +83,13 @@ class ValhallaLanes(
                         val lanes = i["lanes"]?.jsonArray ?: return@mapNotNull null
                         val loc = i["location"]?.jsonArray ?: return@mapNotNull null
                         val parsed = lanes.map { lane(it.jsonObject) }
-                        LanePoint(GeoPoint(loc[1].jsonPrimitive.double, loc[0].jsonPrimitive.double), parsed)
+                        // More than one way on: a real junction. Without the field, take it for one.
+                        val ways = i["entry"]?.jsonArray?.count { it.jsonPrimitive.booleanOrNull == true }
+                        LanePoint(
+                            GeoPoint(loc[1].jsonPrimitive.double, loc[0].jsonPrimitive.double),
+                            parsed,
+                            junction = ways == null || ways >= 2,
+                        )
                     }
                 }
             }

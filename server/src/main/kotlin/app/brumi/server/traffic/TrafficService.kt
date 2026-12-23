@@ -368,7 +368,12 @@ class TrafficService(
 
     companion object {
         const val CORRIDOR = 40.0
-        const val SIGN_CORRIDOR = 30.0
+
+        /**
+         * Signs hang above their road, so the nearest lane's lies within a few metres of the route (median 0.4 m,
+         * 95% within 5.3 m over nine long routes). Further off they belong to a motorway beside the street.
+         */
+        const val SIGN_CORRIDOR = 12.0
         private const val PORTAL_SAME_PLACE = 80.0
         const val BUSY_KMH = 70.0
         const val JAM_KMH = 35.0

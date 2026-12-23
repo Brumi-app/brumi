@@ -31,6 +31,17 @@ class OfficialLimitsTest {
     }
 
     @Test
+    fun `limits rws is not sure of are left to osm`() {
+        assertTrue(OfficialLimits.certain("100%"))
+        assertTrue(OfficialLimits.certain(""))
+        assertTrue(!OfficialLimits.certain("50%"))
+        val night = listOf(TimedLimit(130, all, 0, 1440))
+        assertEquals(night, OfficialLimits.winner(mapOf(night to 500.0, emptyList<TimedLimit>() to 30.0)))
+        // A neighbouring section that only touches the way does not give it its limit.
+        assertNull(OfficialLimits.winner(mapOf(night to 30.0, emptyList<TimedLimit>() to 500.0)))
+    }
+
+    @Test
     fun `part of a section is cut out on its own length`() {
         val line = listOf(0.0 to 0.0, 100.0 to 0.0, 100.0 to 100.0)
         assertEquals(line, OfficialLimits.cut(line, 0.0, 200.0, 200.0))
