@@ -38,5 +38,13 @@
     "vehicle": "bordspel"
   },
   "sound": "marimba",
-  "iconStyle": {"weight": 1.3}
+  "iconStyle": {"weight": 1.3},
+  "appIcon": {
+    "background": "#2E7D4F",
+    "pattern": "checker",
+    "patternColor": "#28714A",
+    "glyph": "#FFFFFF",
+    "arrow": "#FFD23F",
+    "shadow": "#1B4F33"
+  }
 }

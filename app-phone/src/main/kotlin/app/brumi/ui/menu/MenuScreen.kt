@@ -68,6 +68,7 @@ data class MenuUiState(
     val themes: List<ThemeSpec>,
     val selectedThemeId: String,
     val dayNightMode: DayNightMode,
+    val themedAppIcon: Boolean = true,
     val spokenInstructions: Boolean,
     val avoidMotorways: Boolean,
     val askReportConfirmation: Boolean,
@@ -107,6 +108,7 @@ data class MenuActions(
     /** Plays what a kind of warning sounds like with the chosen sound. */
     val onPreviewWarning: (ReportType, WarningSound) -> Unit = { _, _ -> },
     val onTheme: (String) -> Unit = {},
+    val onThemedAppIcon: (Boolean) -> Unit = {},
     val onDayNight: (DayNightMode) -> Unit = {},
     val onSpoken: (Boolean) -> Unit = {},
     val onAvoidMotorways: (Boolean) -> Unit = {},
@@ -185,6 +187,7 @@ fun MenuRoute(
                 themes = themes,
                 selectedThemeId = BrumiTheme.current.spec.id,
                 dayNightMode = settings.dayNightMode,
+                themedAppIcon = settings.themedAppIcon,
                 spokenInstructions = settings.spokenInstructions,
                 avoidMotorways = settings.avoidMotorways,
                 askReportConfirmation = settings.askReportConfirmation,
@@ -218,6 +221,7 @@ fun MenuRoute(
         actions =
             MenuActions(
                 onTheme = appViewModel::setTheme,
+                onThemedAppIcon = appViewModel::setThemedAppIcon,
                 onDayNight = appViewModel::setDayNightMode,
                 onSpoken = appViewModel::setSpokenInstructions,
                 onAvoidMotorways = appViewModel::setAvoidMotorways,

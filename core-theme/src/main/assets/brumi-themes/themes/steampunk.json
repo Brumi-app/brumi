@@ -52,5 +52,13 @@
     "hazard": "Waarschuwing: {label_lc} {distance}"
   },
   "sound": "steam",
-  "iconStyle": {"weight": 1.15, "join": "bevel"}
+  "iconStyle": {"weight": 1.15, "join": "bevel"},
+  "appIcon": {
+    "background": "#3A2414",
+    "pattern": "gears",
+    "patternColor": "#523520",
+    "glyph": "#D08A48",
+    "arrow": "#F2DDB0",
+    "shadow": "#1A0E06"
+  }
 }

@@ -46,5 +46,13 @@
     "size": 10
   },
   "sound": "synthwave",
-  "iconStyle": {"weight": 1.4}
+  "iconStyle": {"weight": 1.4},
+  "appIcon": {
+    "background": "#111111",
+    "pattern": "drips",
+    "patternColor": "#3A2A6B",
+    "glyph": "#7CFF4F",
+    "arrow": "#FF3DA5",
+    "outline": "#FFFFFF"
+  }
 }

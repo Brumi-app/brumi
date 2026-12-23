@@ -33,5 +33,11 @@
     "color": "#2EB5B5B0",
     "size": 2
   },
-  "iconStyle": {"weight": 1.05, "cap": "square", "join": "miter"}
+  "iconStyle": {"weight": 1.05, "cap": "square", "join": "miter"},
+  "appIcon": {
+    "background": "#E9E8E2",
+    "style": "square",
+    "glyph": "#1A1A1A",
+    "arrow": "#1A1A1A"
+  }
 }

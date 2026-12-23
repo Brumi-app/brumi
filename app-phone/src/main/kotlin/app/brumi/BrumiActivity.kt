@@ -17,7 +17,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class BrumiActivity : ComponentActivity() {
     @Inject lateinit var themes: ThemeRegistry
 
     @Inject lateinit var endpoints: ServiceEndpoints
@@ -26,10 +26,18 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var location: LocationSource
 
+    @Inject lateinit var appIcon: AppIcon
+
     override fun onStart() {
         super.onStart()
         // Back in front: a fresh position at once instead of the one from before the background.
         location.refresh()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Out of sight: the moment to give the launcher the icon of a newly chosen theme.
+        if (!isChangingConfigurations) appIcon.follow()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

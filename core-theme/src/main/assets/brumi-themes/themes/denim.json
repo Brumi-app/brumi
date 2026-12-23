@@ -38,5 +38,14 @@
     "size": 6
   },
   "sound": "guitar",
-  "iconStyle": {"weight": 1.1, "dash": [2.6, 1.2]}
+  "iconStyle": {"weight": 1.1, "dash": [2.6, 1.2]},
+  "appIcon": {
+    "background": "#1B3357",
+    "pattern": "weave",
+    "patternColor": "#27446F",
+    "style": "stitch",
+    "glyph": "#E3A33B",
+    "arrow": "#FFFFFF",
+    "thread": "#7A4A0B"
+  }
 }

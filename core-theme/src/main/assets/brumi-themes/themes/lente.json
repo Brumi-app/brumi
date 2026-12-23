@@ -33,5 +33,12 @@
     "size": 8.0
   },
   "mapDecor": "classic",
-  "sound": "flute"
+  "sound": "flute",
+  "appIcon": {
+    "background": "#CFEBC0",
+    "pattern": "flowers",
+    "patternColor": "#F7A8C9",
+    "glyph": "#6A4CB8",
+    "arrow": "#D6336C"
+  }
 }

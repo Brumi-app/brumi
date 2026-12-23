@@ -41,5 +41,13 @@
     "size": 14
   },
   "sound": "harp",
-  "iconStyle": {"weight": 0.9, "sketch": true}
+  "iconStyle": {"weight": 0.9, "sketch": true},
+  "appIcon": {
+    "background": "#FFFFFF",
+    "pattern": "grid",
+    "patternColor": "#E4EAF0",
+    "style": "sketch",
+    "glyph": "#2B2B2B",
+    "arrow": "#D5402D"
+  }
 }

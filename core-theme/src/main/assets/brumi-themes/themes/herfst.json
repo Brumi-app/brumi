@@ -34,5 +34,12 @@
     "dy": 5.0
   },
   "mapDecor": "classic",
-  "sound": "marimba"
+  "sound": "marimba",
+  "appIcon": {
+    "background": "#7A3517",
+    "pattern": "leaves",
+    "patternColor": "#A8501F",
+    "glyph": "#FFF1DC",
+    "arrow": "#FFB23F"
+  }
 }

@@ -36,5 +36,12 @@
   ],
   "mapDecor": "classic",
   "sound": "pcspeaker",
-  "iconStyle": {"weight": 1.2, "cap": "square", "join": "miter"}
+  "iconStyle": {"weight": 1.2, "cap": "square", "join": "miter"},
+  "appIcon": {
+    "background": "#008080",
+    "style": "pixel",
+    "glyph": "#FFFFFF",
+    "arrow": "#FFFF00",
+    "shadow": "#000080"
+  }
 }

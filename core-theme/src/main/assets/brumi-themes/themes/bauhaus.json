@@ -29,5 +29,14 @@
   },
   "mapDecor": "classic",
   "sound": "digital",
-  "iconStyle": {"weight": 1.25, "cap": "square", "join": "miter"}
+  "iconStyle": {"weight": 1.25, "cap": "square", "join": "miter"},
+  "appIcon": {
+    "background": "#F1ECE0",
+    "pattern": "shapes",
+    "patternColor": "#F2C12E",
+    "style": "square",
+    "glyph": "#111111",
+    "arrow": "#D62828",
+    "lines": "#1F4E9E"
+  }
 }

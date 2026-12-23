@@ -40,5 +40,12 @@
     "mapMarker": "neon",
     "mapDecoration": "oudnieuw"
   },
-  "sound": "firework"
+  "sound": "firework",
+  "appIcon": {
+    "background": "#0D1330",
+    "pattern": "stars",
+    "patternColor": "#5A66A8",
+    "glyph": "#F2C14E",
+    "arrow": "#FF7AB8"
+  }
 }

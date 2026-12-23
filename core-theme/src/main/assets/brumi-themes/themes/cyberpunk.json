@@ -49,5 +49,13 @@
     "hazard": "▲ {LABEL} · {distance}"
   },
   "sound": "synthwave",
-  "iconStyle": {"weight": 1.1, "cap": "square", "join": "miter"}
+  "iconStyle": {"weight": 1.1, "cap": "square", "join": "miter"},
+  "appIcon": {
+    "background": "#0E0C1C",
+    "pattern": "grid",
+    "patternColor": "#1E2A48",
+    "style": "neon",
+    "glyph": "#FCEE0A",
+    "arrow": "#FF2A6D"
+  }
 }

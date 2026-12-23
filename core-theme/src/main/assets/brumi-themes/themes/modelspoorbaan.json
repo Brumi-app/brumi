@@ -38,5 +38,12 @@
     "size": 6
   },
   "sound": "whistle",
-  "iconStyle": {"weight": 1.15}
+  "iconStyle": {"weight": 1.15},
+  "appIcon": {
+    "background": "#1F4E3D",
+    "pattern": "track",
+    "patternColor": "#2F6B54",
+    "glyph": "#F4E6B8",
+    "arrow": "#FF8A5C"
+  }
 }

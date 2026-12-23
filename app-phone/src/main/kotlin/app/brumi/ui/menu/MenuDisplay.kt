@@ -46,6 +46,7 @@ import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.components.Explanation
 import app.brumi.ui.components.GroupTitle
+import app.brumi.ui.components.ToggleRow
 
 @Composable
 internal fun DisplayPage(state: MenuUiState, actions: MenuActions) {
@@ -69,6 +70,8 @@ internal fun DisplayPage(state: MenuUiState, actions: MenuActions) {
     }
 
     GroupTitle("Thema")
+    ToggleRow("App-icoon in de stijl van het thema", state.themedAppIcon, actions.onThemedAppIcon)
+    Explanation("Het icoon verandert zodra je de app verlaat, niet tijdens een rit.", muted = true)
     state.themes.groupBy { it.group }.forEach { (group, themes) ->
         Text(t.typography.transform(group), style = t.typography.caption, color = t.colors.onPanel)
         themes.chunked(3).forEach { row ->

@@ -1,6 +1,7 @@
 package app.brumi.core.theme.packages
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 // JSON format of theme packages in assets/brumi-themes. See docs/themapakket.md.
 
@@ -33,6 +34,11 @@ internal data class ThemeDto(
     val sound: String = "studio",
     /** How the line icons and arrows are drawn in this theme. */
     val iconStyle: IconStyleDto = IconStyleDto(),
+    /**
+     * The app's icon in the launcher. Android wants that as a resource, so `tools/app-icons.py` draws it from this
+     * block beforehand; the app itself does nothing with it. Null for the default icon.
+     */
+    val appIcon: JsonObject? = null,
 )
 
 /**

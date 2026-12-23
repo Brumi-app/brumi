@@ -37,5 +37,12 @@
     "vehicle": "kerst",
     "mapDecoration": "kerst"
   },
-  "sound": "ornament"
+  "sound": "ornament",
+  "appIcon": {
+    "background": "#C8102E",
+    "pattern": "snow",
+    "patternColor": "#F4A9B4",
+    "glyph": "#FFFFFF",
+    "arrow": "#FFD45E"
+  }
 }

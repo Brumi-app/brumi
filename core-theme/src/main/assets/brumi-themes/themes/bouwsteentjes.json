@@ -38,5 +38,13 @@
     "vehicle": "bouwsteentjes"
   },
   "sound": "xylophone",
-  "iconStyle": {"weight": 1.35}
+  "iconStyle": {"weight": 1.35},
+  "appIcon": {
+    "background": "#F6C700",
+    "pattern": "studs",
+    "patternColor": "#E3B400",
+    "style": "square",
+    "glyph": "#D01012",
+    "arrow": "#1B1B1B"
+  }
 }

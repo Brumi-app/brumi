@@ -37,5 +37,13 @@
     "size": 9
   },
   "sound": "xylophone",
-  "iconStyle": {"weight": 1.35, "sketch": true}
+  "iconStyle": {"weight": 1.35, "sketch": true},
+  "appIcon": {
+    "background": "#55565C",
+    "pattern": "flowers",
+    "patternColor": "#FF8FC8",
+    "style": "sketch",
+    "glyph": "#FFFFFF",
+    "arrow": "#FFE27A"
+  }
 }

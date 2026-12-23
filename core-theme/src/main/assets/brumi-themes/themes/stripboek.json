@@ -36,5 +36,14 @@
   },
   "mapDecor": "classic",
   "sound": "xylophone",
-  "iconStyle": {"weight": 1.4}
+  "iconStyle": {"weight": 1.4},
+  "appIcon": {
+    "background": "#FFD400",
+    "pattern": "halftone",
+    "patternColor": "#FF9D00",
+    "glyph": "#FFFFFF",
+    "arrow": "#E4002B",
+    "outline": "#111111",
+    "lines": "#111111"
+  }
 }

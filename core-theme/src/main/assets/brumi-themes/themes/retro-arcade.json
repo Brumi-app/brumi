@@ -40,5 +40,13 @@
     "mapMarker": "arcade"
   },
   "mapDecor": "arcade",
-  "sound": "arcade"
+  "sound": "arcade",
+  "appIcon": {
+    "background": "#14101F",
+    "pattern": "scanlines",
+    "patternColor": "#241C38",
+    "style": "pixel",
+    "glyph": "#F2C94C",
+    "arrow": "#FF5DA2"
+  }
 }
