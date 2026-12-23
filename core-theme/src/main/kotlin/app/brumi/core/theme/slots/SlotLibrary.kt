@@ -66,6 +66,7 @@ object SlotLibrary {
                     "vehicle" to { s -> s.copy(vehicle = SeasonSlots.sleigh) },
                     "mapDecoration" to { s -> s.copy(mapDecoration = SeasonSlots.christmasDecor) },
                 ),
+            "winter" to mapOf("mapOverlay" to { s -> s.copy(mapOverlay = Snowfall.showers) }),
             "oudnieuw" to
                 mapOf(
                     "vehicle" to { s -> s.copy(vehicle = SeasonSlots.rocket) },

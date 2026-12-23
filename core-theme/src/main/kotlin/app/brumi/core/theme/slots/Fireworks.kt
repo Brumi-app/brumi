@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -139,7 +140,9 @@ private fun DrawScope.drawRocket(r: Rocket, age: Long) {
     val fade = (1 - t).pow(if (r.kind == Burst.WILLOW) 0.5f else 0.75f)
     if (t < 0.18f) {
         val flash = 1 - t / 0.18f
-        drawCircle(r.color.copy(alpha = 0.25f * flash), r.radiusDp.dp.toPx() * 0.9f, at)
+        val glow = r.radiusDp.dp.toPx() * 1.2f
+        val light = listOf(r.color.copy(alpha = 0.45f * flash), Color.Transparent)
+        drawCircle(Brush.radialGradient(light, at, glow), glow, at)
         drawCircle(Color.White.copy(alpha = 0.9f * flash), 5.dp.toPx(), at)
     }
     val rnd = Random(r.seed)

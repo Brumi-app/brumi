@@ -35,6 +35,9 @@
   "topping": "snow",
   "mapDecor": "classic",
   "sound": "winter",
+  "slots": {
+    "mapOverlay": "winter"
+  },
   "appIcon": {
     "background": ["#2F6EA8", "#12324F"],
     "pattern": "snow",
