@@ -27,13 +27,15 @@
     "speedNumber": "#12324F"
   },
   "map": {
+    "roadEdge": "#93AFC4",
+    "routeCasing": "#FFFFFF",
     "land": "#F3F8FC",
     "field": "#E6EFF6",
-    "park": "#DDEBE3",
-    "water": "#CFE6F5",
+    "park": "#C9E0D2",
+    "water": "#A9D0EA",
     "block": "#E8EEF3",
-    "minorRoad": "#D5E3EE",
-    "majorRoad": "#B9CFE0",
+    "minorRoad": "#FFFFFF",
+    "majorRoad": "#C3D9E9",
     "motorway": "#9DB8CC",
     "motorwayEdge": "#7C98AE",
     "laneMarking": "#FFFFFF",
@@ -86,5 +88,9 @@
     "red": "#E5322B",
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
+  },
+  "extras": {
+    "snow": "#FFFFFF",
+    "snowEdge": "#6A9FC6"
   }
 }

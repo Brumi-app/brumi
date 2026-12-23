@@ -85,6 +85,12 @@ data class MapPalette(
     val hazard: Color = jam,
     val blockOutline: Color = block,
     val roadEdge: Color = minorRoad,
+    /** A drawn line around water, parks and buildings; null for none. */
+    val areaOutline: Color? = null,
+    /** Halftone dots printed on the land, on parks and on water; null for flat colour. */
+    val landDots: Color? = null,
+    val parkDots: Color? = null,
+    val waterDots: Color? = null,
     /** The outline of the route, so it stands out from the road under it. */
     val routeCasing: Color = roadEdge,
     /** Decoration colours of the map style: gears, windows, houses, rain. */
@@ -150,6 +156,17 @@ sealed interface SurfaceEffect {
     data class HardOffset(val dx: Dp, val dy: Dp, val color: Color) : SurfaceEffect
 
     data class Inset(val width: Dp, val color: Color) : SurfaceEffect
+}
+
+/** What lies on or hangs from the top edge of panels and buttons. */
+enum class Topping {
+    None,
+
+    /** A layer of fallen snow. */
+    Snow,
+
+    /** A fir garland with baubles on wide panels, a single bauble on buttons. */
+    Garland,
 }
 
 /** Optional pattern drawn over panels. */

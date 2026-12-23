@@ -11,6 +11,7 @@ import app.brumi.core.theme.tokens.Texture
 import app.brumi.core.theme.tokens.ThemeFonts
 import app.brumi.core.theme.tokens.ThemeShapes
 import app.brumi.core.theme.tokens.ThemeVariant
+import app.brumi.core.theme.tokens.Topping
 
 /**
  * Complete description of a theme, in four layers (see docs/ontwikkelplan.md, "Thema-engine"):
@@ -48,6 +49,7 @@ data class ThemeSpec(
     val overriddenSlots: Set<String>,
     /** The instrument the warning sounds are played on. */
     val sound: SoundStyle = SoundStyle.STUDIO,
+    val topping: Topping = Topping.None,
 ) {
     fun variant(night: Boolean): ThemeVariant = if (night) this.night else day
 

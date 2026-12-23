@@ -34,9 +34,9 @@
     "block": "#F7E3C8",
     "minorRoad": "#FFFFFF",
     "majorRoad": "#FFFFFF",
-    "motorway": "#FF9F43",
+    "motorway": "#FFE11A",
     "motorwayEdge": "#111111",
-    "laneMarking": "#FFFFFF",
+    "laneMarking": "#111111",
     "median": "#9EDC8A",
     "route": "#1E5BFF",
     "routeAlternative": "#8EA9F0",
@@ -47,7 +47,13 @@
     "label": "#111111",
     "tree": "#5DBB4A",
     "gantry": "#111111",
-    "hazard": "#E0221B"
+    "hazard": "#E0221B",
+    "roadEdge": "#111111",
+    "routeCasing": "#111111",
+    "areaOutline": "#111111",
+    "landDots": "#F7D9C2",
+    "parkDots": "#6FBF5A",
+    "waterDots": "#5BB5E3"
   },
   "reportColors": {
     "flitser": "#D7261E",

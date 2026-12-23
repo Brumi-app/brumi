@@ -33,7 +33,7 @@ object MapStyle {
             MapItem.ROAD_NUMBERS to setOf("road-shield"),
             MapItem.ROAD_NAMES to setOf("road-name"),
             MapItem.PLACE_NAMES to setOf("place"),
-            MapItem.BUILDINGS to setOf("building", "building-3d"),
+            MapItem.BUILDINGS to setOf("building", "building-outline", "building-3d"),
             MapItem.ROAD_MARKINGS to setOf("road-marking"),
         )
 
@@ -144,10 +144,18 @@ object MapStyle {
                 add(road("road-major", m.majorRoad, major, zoomed(9 to 0.8, 18 to 7.0), opacity = 0.55))
                 add(road("road-motorway", m.motorway, motorway, zoomed(6 to 1.0, 18 to 9.0), opacity = 0.6))
             } else {
+                m.landDots?.let { add(layer("land-dots", "background", paint = Halftone.background(Halftone.LAND))) }
                 add(fill("landcover-wood", "landcover", m.park, filter = inClass("wood", "forest")))
                 add(fill("landcover-grass", "landcover", m.field, filter = inClass("grass", "farmland", "meadow")))
                 add(fill("park", "park", m.park))
+                if (m.parkDots != null) {
+                    add(dots("wood-dots", "landcover", Halftone.PARK, inClass("wood", "forest")))
+                    add(dots("park-dots", "park", Halftone.PARK))
+                }
+                m.areaOutline?.let { add(outline("park-outline", "park", it)) }
                 add(fill("water", "water", m.water))
+                if (m.waterDots != null) add(dots("water-dots", "water", Halftone.WATER))
+                m.areaOutline?.let { add(outline("water-outline", "water", it)) }
                 add(
                     layer(
                         "waterway",
@@ -156,7 +164,10 @@ object MapStyle {
                         paint = mapOf("line-color" to c(m.water), "line-width" to zoomed(10 to 1.0, 16 to 4.0)),
                     ),
                 )
-                if (!m.buildings3d) add(fill("building", "building", m.block, minZoom = 14))
+                if (!m.buildings3d) {
+                    add(fill("building", "building", m.block, minZoom = 14))
+                    m.areaOutline?.let { add(outline("building-outline", "building", it, minZoom = 15, thin = true)) }
+                }
                 // Casings first, then fills, from minor to motorway, so bigger roads lie on top.
                 add(road("road-minor-casing", m.roadEdge, minor, zoomed(13 to 1.5, 18 to 16.0), minZoom = 13))
                 add(road("road-major-casing", m.roadEdge, major, zoomed(9 to 1.5, 18 to 24.0)))
@@ -485,6 +496,25 @@ object MapStyle {
 
     private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
         layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))
+
+    /** Halftone dots over an area, from an image (see [Halftone]). */
+    private fun dots(id: String, sourceLayer: String, image: String, filter: JsonElement? = null) =
+        layer(id, "fill", sourceLayer, filter = filter, paint = mapOf("fill-pattern" to JsonPrimitive(image)))
+
+    /** A drawn line around an area. */
+    private fun outline(id: String, sourceLayer: String, color: Color, minZoom: Int = 12, thin: Boolean = false) =
+        layer(
+            id,
+            "line",
+            sourceLayer,
+            minZoom = minZoom,
+            layout = mapOf("line-join" to JsonPrimitive("round")),
+            paint =
+                mapOf(
+                    "line-color" to c(color),
+                    "line-width" to if (thin) zoomed(15 to 0.4, 18 to 1.6) else zoomed(12 to 0.8, 18 to 3.0),
+                ),
+        )
 
     internal fun layer(
         id: String,

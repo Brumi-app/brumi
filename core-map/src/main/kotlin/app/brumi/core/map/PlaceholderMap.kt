@@ -30,6 +30,7 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.MapDecorationParams
+import app.brumi.core.theme.slots.MapOverlayParams
 import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.VehicleParams
 import kotlin.math.roundToInt
@@ -184,6 +185,7 @@ private fun MapScene(
                 drawText(measurer, text, Offset(p.x, p.y - 13.sp.toPx()), TextStyle(color = color).merge(labelStyle))
             }
         }
+        theme.slots.mapOverlay?.invoke(MapOverlayParams(animated = false), Modifier.fillMaxSize())
         theme.slots.mapDecoration?.let { ornament ->
             world.decorations.forEachIndexed { i, at ->
                 Placed(at, scale, origin) { ornament(MapDecorationParams(i), Modifier) }

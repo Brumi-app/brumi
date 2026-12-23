@@ -16,7 +16,7 @@ class AlertTonesTest {
             val sounds = AlertSound.entries.map { AlertTones.samples(it, style).toList() }
             assertEquals("$style: all different", sounds.size, sounds.toSet().size)
             AlertSound.entries.forEach {
-                assertTrue("$style/$it is short", AlertTones.millis(it, style) in 100..1_200)
+                assertTrue("$style/$it is short", AlertTones.millis(it, style) in 100..1_500)
                 assertEquals(
                     AlertTones.millis(it, style) * AlertTones.SAMPLE_RATE / 1000,
                     AlertTones.samples(it, style).size.toLong(),

@@ -30,11 +30,11 @@
     "park": "#0E1410",
     "water": "#0B1A2A",
     "block": "#121024",
-    "minorRoad": "#FF2A6D",
+    "minorRoad": "#66325F",
     "majorRoad": "#00E5FF",
-    "motorway": "#120F24",
-    "motorwayEdge": "#8A5BFF",
-    "laneMarking": "#FF2A6D",
+    "motorway": "#4532A0",
+    "motorwayEdge": "#A98BFF",
+    "laneMarking": "#A8407A",
     "median": "#120F24",
     "route": "#FCEE0A",
     "routeAlternative": "#00E5FF",
@@ -51,7 +51,7 @@
     "decorAlt": "#2A3A66",
     "shield": "#FCEE0A",
     "onShield": "#08070F",
-    "routeCasing": "#585304"
+    "routeCasing": "#08070F"
   },
   "reportColors": {
     "flitser": "#D7261E",

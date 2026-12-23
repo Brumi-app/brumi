@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -111,6 +112,10 @@ object AlertTones {
         val hold: Int = 1,
         /** How long the end rings after the last note starts its ring. */
         val tailMs: Int = 400,
+        /** The longest a sound may take, so the spoken line after it does not wait long. */
+        val maxMs: Int = MAX_MS,
+        /** Layers of its own under each kind of warning, besides the notes. */
+        val scene: ((DoubleArray, AlertSound) -> Unit)? = null,
     )
 
     private val voices: Map<SoundStyle, Voice> =
@@ -141,22 +146,39 @@ object AlertTones {
                 ),
             SoundStyle.ORNAMENT to
                 Voice(
-                    Instrument(::ornament),
-                    octave = 2.0,
+                    Instrument(::christmas),
                     reverb = 0.36,
-                    room = 0.88,
-                    tailMs = 520,
+                    room = 0.9,
+                    tailMs = 900,
+                    maxMs = LAYERED_MAX_MS,
+                    scene = ::christmasScene,
+                ),
+            SoundStyle.WINTER to
+                Voice(
+                    Instrument(::ice),
+                    octave = 2.0,
+                    reverb = 0.42,
+                    room = 0.95,
+                    echoMs = 230,
+                    echoFeedback = 0.35,
+                    echoWet = 0.25,
+                    tailMs = 900,
+                    maxMs = LAYERED_MAX_MS,
+                    scene = ::winterScene,
                 ),
             SoundStyle.THEREMIN to
                 Voice(
-                    Instrument(::theremin),
+                    Instrument(::haunted),
                     octave = 0.5,
-                    reverb = 0.48,
-                    room = 0.93,
+                    reverb = 0.5,
+                    room = 0.96,
                     echoMs = 210,
                     echoFeedback = 0.4,
-                    echoWet = 0.3,
-                    tailMs = 520,
+                    echoWet = 0.28,
+                    drive = 1.2,
+                    tailMs = 900,
+                    maxMs = LAYERED_MAX_MS,
+                    scene = ::hauntedScene,
                 ),
             SoundStyle.STEAM to
                 Voice(Instrument(::steam), octave = 0.5, reverb = 0.28, room = 0.72, drive = 1.6, tailMs = 460),
@@ -264,7 +286,8 @@ object AlertTones {
     fun millis(sound: AlertSound, style: SoundStyle = SoundStyle.STUDIO): Long {
         val notes = patterns.getValue(sound).sumOf { it.ms }
         // A long motif gets a shorter tail, so the spoken line after it never waits long.
-        return notes.toLong() + min(voices.getValue(style).tailMs, MAX_MS - notes)
+        val voice = voices.getValue(style)
+        return notes.toLong() + min(voice.tailMs, voice.maxMs - notes)
     }
 
     private fun render(sound: AlertSound, style: SoundStyle): ShortArray {
@@ -289,6 +312,7 @@ object AlertTones {
             voice.instrument.play(dry, start, ctx)
             start += length
         }
+        voice.scene?.invoke(dry, sound)
         if (character.urgent) thump(dry, 0, notes.first().hz * voice.octave)
         normalize(dry)
         var mix = dry
@@ -424,6 +448,241 @@ object AlertTones {
         }
     }
 
+    /** Christmas: a brass handbell with a glass bauble ringing along an octave higher. */
+    private fun christmas(mix: DoubleArray, start: Int, n: NoteCtx) {
+        ornament(mix, start, NoteCtx(n.hz * 2, null, n.gate, n.index, n.last, n.bright, n.seed))
+        val w = 2 * PI * n.hz
+        render(mix, start, 1.4) { i, t ->
+            val v = sin(w * t) + 0.55 * sin(3 * w * t) * exp(-t / 0.2) + 0.25 * sin(0.5 * w * t)
+            0.75 * attack(i, 6.0) * exp(-t / 0.5) * v
+        }
+    }
+
+    /** Under every Christmas warning the sleigh trots by; the rest depends on the kind of warning. */
+    private fun christmasScene(mix: DoubleArray, sound: AlertSound) {
+        val seconds = mix.size / SR
+        val trot = if (sound == AlertSound.SECTION_OVER) 65 else 150
+        for (k in 0 until mix.size / ms(trot)) {
+            sleighBells(mix, ms(6 + trot * k), if (k % 2 == 0) 0.75 else 0.45, sound.ordinal * 31 + k)
+        }
+        when (sound) {
+            // Short, short, long on one note: everybody knows how that goes on.
+            AlertSound.CAMERA -> celesta(mix, 0, 140, listOf(E6, E6, E6), 0.5)
+            AlertSound.SECTION -> {
+                celesta(mix, 0, 70, listOf(C5, E5, G5, C6, E6, G6), 0.45)
+                chord(mix, seconds, listOf(C5 / 2, E5 / 2, G5 / 2), 0.3)
+            }
+            AlertSound.SECTION_END -> {
+                celesta(mix, 0, 70, listOf(G6, E6, C6, G5, E5, C5), 0.45)
+                chord(mix, seconds, listOf(C5 / 2, E5 / 2, G5 / 2), 0.3)
+            }
+            AlertSound.SECTION_OVER -> chord(mix, seconds, listOf(A5 / 4, C5 / 2, E5 / 2), 0.35)
+            AlertSound.POLICE -> {
+                tubularBell(mix, 0, B5 / 2, 0.5)
+                tubularBell(mix, ms(320), G5 / 2, 0.5)
+            }
+            AlertSound.ACCIDENT -> {
+                churchBell(mix, 0, 0.75)
+                chord(mix, seconds, listOf(E4 / 2, G4 / 2, B5 / 4), 0.4)
+            }
+            AlertSound.HAZARD -> {
+                tubularBell(mix, 0, A5 / 2, 0.55)
+                tubularBell(mix, ms(360), F5 / 2, 0.55)
+                chord(mix, seconds, listOf(A5 / 4, C5 / 2, F5 / 2), 0.35)
+            }
+            // The elves are at work.
+            AlertSound.ROADWORK -> listOf(0, 180, 360).forEach { hammer(mix, ms(it)) }
+            // Ho, ho, ho.
+            AlertSound.JAM ->
+                listOf(0, 270, 540).forEach { voices(mix, ms(it), 0.26, 150.0, 118.0, level = 1.3, open = true) }
+            AlertSound.CLOSED -> {
+                churchBell(mix, 0, 0.6)
+                churchBell(mix, ms(560), 0.6)
+            }
+            AlertSound.NOTICE -> celesta(mix, 0, 90, listOf(A5, C6, E6), 0.5)
+            AlertSound.MATRIX -> celesta(mix, 0, 55, listOf(D6 / 2, G5, B5, D6, G6), 0.5)
+            // Reindeer in a hurry.
+            AlertSound.OVERSPEED -> listOf(0, 110, 330, 440, 660, 770).forEach { hoof(mix, ms(it), it % 330 == 0) }
+        }
+    }
+
+    /** One shake of a strap of sleigh bells: a dozen small bells, each a hair later and at its own pitch. */
+    private fun sleighBells(mix: DoubleArray, start: Int, level: Double, seed: Int) {
+        val rnd = java.util.Random(seed * 131L + 7)
+        repeat(12) {
+            val hz = 3_300 + rnd.nextDouble() * 4_400
+            val loud = level * (0.05 + 0.05 * rnd.nextDouble())
+            val ring = 0.03 + 0.05 * rnd.nextDouble()
+            render(mix, start + ms(rnd.nextDouble() * 28), 0.3) { i, t ->
+                val v = sin(2 * PI * hz * t) + 0.5 * sin(2 * PI * hz * 1.51 * t) * exp(-t / 0.02)
+                loud * attack(i, 2.0) * exp(-t / ring) * v
+            }
+        }
+        noise(mix, start, 0.06, seed + 900, level * 0.09, highpass = true) { t -> attack(t, 0.004) * exp(-t / 0.018) }
+    }
+
+    /** A celesta playing [notes], one every [every] milliseconds. */
+    private fun celesta(mix: DoubleArray, start: Int, every: Int, notes: List<Double>, level: Double) =
+        notes.forEachIndexed { k, hz ->
+            val w = 2 * PI * hz
+            render(mix, start + ms(every * k), 0.9) { i, t ->
+                val v = sin(w * t) + 0.3 * sin(4 * w * t) * exp(-t / 0.06) + 0.2 * sin(2 * w * t) * exp(-t / 0.15)
+                level * attack(i, 6.0) * exp(-t / 0.28) * v
+            }
+        }
+
+    /** A choir humming a chord. */
+    private fun chord(mix: DoubleArray, seconds: Double, notes: List<Double>, level: Double) =
+        notes.forEach { voices(mix, 0, seconds, it, it, level) }
+
+    private fun tubularBell(mix: DoubleArray, start: Int, hz: Double, level: Double) {
+        doubleArrayOf(1.0, 2.0, 2.99, 4.17, 5.43).forEachIndexed { k, part ->
+            val w = 2 * PI * hz * part
+            render(mix, start, 1.4) { i, t ->
+                level * attack(i, 6.0) * exp(-t / (0.8 / (1 + 0.6 * k))) * sin(w * t) / (1 + 0.5 * k)
+            }
+        }
+    }
+
+    /** The big bell in the church tower: a major one, unlike the cracked bell of the haunted house. */
+    private fun churchBell(mix: DoubleArray, start: Int, level: Double) {
+        doubleArrayOf(0.5, 1.0, 1.25, 1.5, 2.0, 3.0, 4.1).forEachIndexed { k, part ->
+            val w = 2 * PI * 196 * part
+            render(mix, start, 1.5) { i, t ->
+                val beat = 1 + 0.15 * sin(2 * PI * 3.2 * t + k)
+                level * attack(i, 6.0) * exp(-t / (1.1 / (1 + 0.4 * k))) * beat * sin(w * t) / (1 + 0.35 * k)
+            }
+        }
+    }
+
+    /** A tap on wood with the ting of a small anvil. */
+    private fun hammer(mix: DoubleArray, start: Int) {
+        knock(mix, start, level = 0.7)
+        for (hz in doubleArrayOf(2_093.0, 3_520.0)) {
+            render(mix, start, 0.4) { i, t -> 0.25 * attack(i, 6.0) * exp(-t / 0.09) * sin(2 * PI * hz * t) }
+        }
+    }
+
+    private fun hoof(mix: DoubleArray, start: Int, low: Boolean) {
+        val hz = if (low) 520.0 else 690.0
+        render(mix, start, 0.12) { i, t -> 1.1 * attack(i, 5.0) * exp(-t / 0.022) * sin(2 * PI * hz * t) }
+    }
+
+    /** Winter: a music box of ice, and a wet finger on the rim of a glass that swells after every note. */
+    private fun ice(mix: DoubleArray, start: Int, n: NoteCtx) {
+        musicBox(mix, start, n)
+        val w = PI * n.hz
+        render(mix, start, 1.4) { i, t ->
+            val v = sin(w * t) + 0.5 * sin(w * 1.003 * t) + 0.18 * sin(2 * w * t)
+            0.4 * attack(i, 80.0) * exp(-t / 0.55) * (1 + 0.15 * sin(2 * PI * 5 * t)) * v
+        }
+        val rnd = java.util.Random(n.seed * 17L)
+        repeat(3) { flake(mix, start + ms(40 + rnd.nextInt(180)), 3_000 + 3_500 * rnd.nextDouble(), 0.12) }
+    }
+
+    /** Under every winter warning an icy wind and bells far off in the snow; the rest depends on the warning. */
+    private fun winterScene(mix: DoubleArray, sound: AlertSound) {
+        val seconds = mix.size / SR
+        icyWind(mix, seconds, sound.ordinal)
+        for (k in 0 until mix.size / ms(210)) sleighBells(mix, ms(60 + 210 * k), 0.28, sound.ordinal * 37 + k)
+        when (sound) {
+            AlertSound.CAMERA -> icicles(mix, 0, 45, rising = true, count = 8)
+            AlertSound.SECTION -> icicles(mix, 0, 70, rising = true, count = 7)
+            AlertSound.SECTION_END -> icicles(mix, 0, 70, rising = false, count = 7)
+            AlertSound.SECTION_OVER -> repeat(4) { skate(mix, ms(150 * it), 0.13, it) }
+            AlertSound.POLICE -> {
+                tubularBell(mix, 0, B5, 0.35)
+                tubularBell(mix, ms(320), G5, 0.35)
+            }
+            AlertSound.ACCIDENT -> {
+                iceCrack(mix, 0, 1.2)
+                iceCrack(mix, ms(330), 0.8)
+            }
+            AlertSound.HAZARD -> {
+                iceCrack(mix, 0, 0.8)
+                voices(mix, 0, seconds, 220.0, 174.6, level = 0.35)
+            }
+            // Boots in fresh snow.
+            AlertSound.ROADWORK -> listOf(0, 260, 520).forEachIndexed { k, at -> crunch(mix, ms(at), k) }
+            AlertSound.JAM -> {
+                voices(mix, 0, seconds, 131.0, 110.0, level = 0.5)
+                listOf(0, 420, 840).forEachIndexed { k, at -> crunch(mix, ms(at), k + 5) }
+            }
+            AlertSound.CLOSED -> {
+                icicles(mix, 0, 50, rising = false, count = 6)
+                iceCrack(mix, ms(300), 1.0)
+            }
+            AlertSound.NOTICE -> icicles(mix, 0, 90, rising = true, count = 3)
+            AlertSound.MATRIX -> icicles(mix, 0, 30, rising = true, count = 6)
+            AlertSound.OVERSPEED -> {
+                skate(mix, 0, 0.3, 1)
+                skate(mix, ms(380), 0.4, 2)
+            }
+        }
+    }
+
+    /** Wind that whistles: noise through a narrow, wandering filter. */
+    private fun icyWind(mix: DoubleArray, seconds: Double, seed: Int) {
+        val rnd = java.util.Random(seed * 53L + 11)
+        var low = 0.0
+        var band = 0.0
+        render(mix, 0, seconds) { i, t ->
+            val hz = 850 + 380 * sin(2 * PI * 0.9 * t + seed) + 120 * sin(2 * PI * 2.3 * t)
+            val f = 2 * sin(PI * hz / SR)
+            low += f * band
+            band += f * (rnd.nextDouble() * 2 - 1 - low - 0.09 * band)
+            0.16 * attack(i, 160.0) * band
+        }
+    }
+
+    private fun flake(mix: DoubleArray, start: Int, hz: Double, level: Double) =
+        render(mix, start, 0.35) { i, t -> level * attack(i, 7.0) * exp(-t / 0.07) * sin(2 * PI * hz * t) }
+
+    /** Fingers along a row of icicles, up or down a pentatonic scale. */
+    private fun icicles(mix: DoubleArray, start: Int, every: Int, rising: Boolean, count: Int) {
+        val scale = doubleArrayOf(1.0, 1.125, 1.25, 1.5, 1.667)
+        repeat(count) { k ->
+            val step = if (rising) k else count - 1 - k
+            val hz = C6 * scale[step % 5] * (1 + step / 5)
+            for ((part, loud) in listOf(1.0 to 0.42, 2.76 to 0.2, 5.4 to 0.08)) {
+                if (hz * part < NYQUIST_SAFE) flake(mix, start + ms(every * k), hz * part, loud)
+            }
+        }
+    }
+
+    /**
+     * Ice on a lake that cracks: a snap, and the strange falling "pyoo" of high tones that travel through ice
+     * faster than low ones.
+     */
+    private fun iceCrack(mix: DoubleArray, start: Int, level: Double) {
+        noise(mix, start, 0.12, start + 71, level * 0.6, highpass = true) { t -> attack(t, 0.006) * exp(-t / 0.018) }
+        var phase = 0.0
+        render(mix, start, 0.6) { i, t ->
+            phase += 2 * PI * (150 + 2_600 * exp(-t / 0.045)) / SR
+            level * 0.7 * attack(i, 6.0) * exp(-t / 0.16) * sin(phase)
+        }
+    }
+
+    /** A step in fresh snow: many tiny grains giving way. */
+    private fun crunch(mix: DoubleArray, start: Int, seed: Int) {
+        val rnd = java.util.Random(seed * 419L + 3)
+        repeat(26) {
+            val at = rnd.nextDouble()
+            val grain = 0.5 * (0.3 + 0.7 * sin(PI * at)) * rnd.nextDouble()
+            noise(mix, start + ms(170 * at), 0.02, seed * 100 + it, grain, highpass = true) { t ->
+                attack(t, 0.004) * exp(-t / 0.005)
+            }
+        }
+        noise(mix, start, 0.2, seed + 77, 0.35, highpass = false) { t -> attack(t, 0.03) * exp(-t / 0.05) }
+    }
+
+    /** A skate cutting over the ice. */
+    private fun skate(mix: DoubleArray, start: Int, seconds: Double, seed: Int) =
+        noise(mix, start, seconds + 0.05, seed + 313, 0.55, highpass = true) { t ->
+            val x = (t / seconds).coerceIn(0.0, 1.0)
+            sin(PI * x) * (0.7 + 0.3 * sin(2 * PI * 70 * t))
+        }
+
     /**
      * A theremin in an empty hall: a voice that glides from the note before, with a slow, widening vibrato and a
      * hollow overtone, over a low drone that comes in with the first note.
@@ -446,6 +705,208 @@ object AlertTones {
                 val drone = sin(2 * PI * low * t) + 0.5 * sin(2 * PI * low * 1.414 * t)
                 0.16 * attack(i, 90.0) * drone * exp(-t / 1.2)
             }
+        }
+    }
+
+    /** The haunted house: the theremin, a music box that is out of tune, and a church organ far away. */
+    private fun haunted(mix: DoubleArray, start: Int, n: NoteCtx) {
+        theremin(mix, start, n)
+        // The music box: every note a little flat or sharp, with a tritone ringing along.
+        val off = if (n.index % 2 == 0) 1.012 else 0.989
+        val w = 2 * PI * n.hz * 4 * off
+        render(mix, start, 0.6) { i, t ->
+            val ping = sin(w * t) + 0.5 * sin(2.76 * w * t) * exp(-t / 0.05) + 0.35 * sin(1.414 * w * t)
+            0.22 * attack(i, 3.0) * exp(-t / 0.16) * ping
+        }
+        if (n.index == 0) organ(mix, start, mix.size / SR, n.hz / 2, level = 0.13)
+    }
+
+    /** What happens in the house, per kind of warning; under all of them the wind. */
+    private fun hauntedScene(mix: DoubleArray, sound: AlertSound) {
+        val seconds = mix.size / SR
+        wind(mix, seconds, sound.ordinal)
+        when (sound) {
+            AlertSound.CAMERA -> {
+                shriek(mix, 0, 0.12)
+                shriek(mix, ms(140), 0.12)
+                shriek(mix, ms(280), 0.4)
+            }
+            AlertSound.SECTION -> voices(mix, 0, seconds, 196.0, 294.0, level = 0.5)
+            AlertSound.SECTION_END -> {
+                voices(mix, 0, seconds, 262.0, 165.0, level = 0.4)
+                toll(mix, ms(280), 131.0, level = 0.45)
+            }
+            AlertSound.SECTION_OVER -> repeat(6) { shriek(mix, ms(100 * it), 0.085) }
+            AlertSound.POLICE -> howl(mix, 0, seconds)
+            AlertSound.ACCIDENT -> {
+                thunder(mix, 0, seconds, level = 1.3)
+                organ(mix, 0, seconds, 147.0, level = 0.42)
+                shriek(mix, ms(300), 0.35)
+            }
+            AlertSound.HAZARD -> {
+                organ(mix, 0, seconds, 110.0, level = 0.35)
+                voices(mix, 0, seconds, 330.0, 233.0, level = 0.4)
+            }
+            AlertSound.ROADWORK -> listOf(0, 180, 360).forEach { knock(mix, ms(it)) }
+            AlertSound.JAM -> voices(mix, 0, seconds, 98.0, 73.0, level = 0.75, open = true)
+            AlertSound.CLOSED -> {
+                creak(mix, 0, 0.55)
+                knock(mix, ms(560), level = 1.3)
+                thunder(mix, ms(560), seconds, level = 0.7)
+            }
+            AlertSound.NOTICE -> {
+                // An owl.
+                hoot(mix, 0, 0.16)
+                hoot(mix, ms(230), 0.4)
+            }
+            AlertSound.MATRIX -> {
+                toll(mix, 0, 233.0, level = 0.35)
+                toll(mix, ms(220), 330.0, level = 0.45)
+            }
+            AlertSound.OVERSPEED -> listOf(0, 170, 600, 770).forEach { heartbeat(mix, ms(it)) }
+        }
+    }
+
+    /** Violins stabbing a semitone apart, high up. */
+    private fun shriek(mix: DoubleArray, start: Int, seconds: Double) {
+        val phases = DoubleArray(3)
+        val hz = doubleArrayOf(1245.0, 1319.0, 1865.0)
+        render(mix, start, seconds + 0.08) { i, t ->
+            var v = 0.0
+            for (k in hz.indices) {
+                val f = hz[k] * (1 + 0.012 * sin(2 * PI * (6.5 + k) * t) + 0.03 * exp(-t / 0.03))
+                phases[k] += 2 * PI * f / SR
+                v += saw(phases[k], f, 5200.0)
+            }
+            0.2 * attack(i, 7.0) * release(i, seconds * SR, 80.0) * v
+        }
+    }
+
+    /**
+     * Ghostly voices gliding from one pitch to another: harmonics shaped by the mouth, three singers a little
+     * apart. [open] says "aah" (a moan), otherwise "ooh".
+     */
+    private fun voices(
+        mix: DoubleArray,
+        start: Int,
+        seconds: Double,
+        fromHz: Double,
+        toHz: Double,
+        level: Double,
+        open: Boolean = false,
+    ) {
+        val first = if (open) 640.0 else 340.0
+        val second = if (open) 1080.0 else 780.0
+        for (singer in 0..2) {
+            var phase = singer * 1.7
+            val detune = 1 + (singer - 1) * 0.011
+            render(mix, start, seconds) { i, t ->
+                val x = smooth(t / (seconds * 0.8))
+                val vibrato = 1 + 0.014 * sin(2 * PI * (4.6 + 0.5 * singer) * t + singer)
+                val f = fromHz * (toHz / fromHz).pow(x) * detune * vibrato
+                phase += 2 * PI * f / SR
+                var v = 0.0
+                for (k in 1..12) {
+                    val h = k * f
+                    val mouth = bump(h, first, 130.0) + 0.45 * bump(h, second, 170.0) + 0.06 * bump(h, 2500.0, 400.0)
+                    v += mouth * sin(k * phase)
+                }
+                level * 0.5 * attack(i, 90.0) * release(i, seconds * SR * 0.75, seconds * 250) * v
+            }
+        }
+    }
+
+    private fun bump(hz: Double, center: Double, width: Double): Double {
+        val x = (hz - center) / width
+        return exp(-x * x / 2)
+    }
+
+    /** A wolf: up, held, and slowly down again. */
+    private fun howl(mix: DoubleArray, start: Int, seconds: Double) {
+        var phase = 0.0
+        render(mix, start, seconds) { i, t ->
+            val x = t / seconds
+            val f = 260 + 330 * smooth(x / 0.3) - 190 * smooth((x - 0.55) / 0.45) + 7 * sin(2 * PI * 5.5 * t)
+            phase += 2 * PI * f / SR
+            val v = sin(phase) + 0.45 * sin(2 * phase) + 0.18 * sin(3 * phase)
+            0.55 * attack(i, 70.0) * release(i, seconds * SR * 0.7, seconds * 300) * v
+        }
+    }
+
+    /** A church organ on a diminished chord. */
+    private fun organ(mix: DoubleArray, start: Int, seconds: Double, hz: Double, level: Double) {
+        for (step in doubleArrayOf(1.0, 1.1892, 1.4142, 2.0)) {
+            val w = 2 * PI * hz * step
+            render(mix, start, seconds) { i, t ->
+                val tremble = 1 + 0.18 * sin(2 * PI * 6.1 * t)
+                val pipe = sin(w * t) + 0.6 * sin(2 * w * t) + 0.35 * sin(3 * w * t) + 0.3 * sin(4 * w * t)
+                level * 0.4 * attack(i, 35.0) * exp(-t / 0.9) * tremble * pipe
+            }
+        }
+    }
+
+    private fun wind(mix: DoubleArray, seconds: Double, seed: Int) =
+        noise(mix, 0, seconds, 400 + seed, level = 0.2, highpass = false) { t ->
+            attack(t, 0.2) * (0.6 + 0.4 * sin(2 * PI * 1.3 * t + seed))
+        }
+
+    /** A crack, then a rolling rumble. */
+    private fun thunder(mix: DoubleArray, start: Int, seconds: Double, level: Double) {
+        noise(mix, start, 0.18, 501, level * 0.35, highpass = true) { t -> attack(t, 0.006) * exp(-t / 0.04) }
+        noise(mix, start, seconds, 502, level, highpass = false) { t ->
+            attack(t, 0.02) * exp(-t / 0.55) * (0.65 + 0.35 * sin(2 * PI * 7 * t) * sin(2 * PI * 2.7 * t))
+        }
+    }
+
+    /** Knuckles on an old wooden door. */
+    private fun knock(mix: DoubleArray, start: Int, level: Double = 1.0) {
+        render(mix, start, 0.25) { i, t ->
+            val wood = sin(2 * PI * 172 * t) * exp(-t / 0.05) + 0.5 * sin(2 * PI * 431 * t) * exp(-t / 0.02)
+            level * attack(i, 7.0) * wood
+        }
+    }
+
+    /** A door on rusty hinges: ticks that speed up and slow down, each ringing in the wood. */
+    private fun creak(mix: DoubleArray, start: Int, seconds: Double) {
+        var t = 0.0
+        var k = 0
+        while (t < seconds) {
+            val x = t / seconds
+            val ring = 620 + 520 * sin(PI * x)
+            val loud = 0.4 * (0.4 + 0.6 * sin(PI * x)) * (0.8 + 0.2 * (k % 3))
+            render(mix, start + (t * SR).toInt(), 0.03) { i, s ->
+                loud * attack(i, 0.7) * exp(-s / 0.007) * (sin(2 * PI * ring * s) + 0.6 * sin(2 * PI * 2.3 * ring * s))
+            }
+            t += 1 / (45 + 70 * sin(PI * x))
+            k++
+        }
+    }
+
+    /** A cracked bell in the tower. */
+    private fun toll(mix: DoubleArray, start: Int, hz: Double, level: Double) {
+        val parts = doubleArrayOf(0.5, 1.0, 1.19, 1.52, 2.0, 2.74, 3.76)
+        parts.forEachIndexed { k, part ->
+            val w = 2 * PI * hz * part
+            render(mix, start, 1.4) { i, t ->
+                level * attack(i, 4.0) * exp(-t / (0.9 / (1 + 0.5 * k))) * sin(w * t) / (1 + 0.4 * k)
+            }
+        }
+    }
+
+    private fun hoot(mix: DoubleArray, start: Int, seconds: Double) {
+        var phase = 0.0
+        render(mix, start, seconds + 0.1) { i, t ->
+            val f = 370 * (1 + 0.06 * sin(PI * min(1.0, t / seconds)) + 0.008 * sin(2 * PI * 9 * t))
+            phase += 2 * PI * f / SR
+            0.8 * attack(i, 30.0) * release(i, seconds * SR, 90.0) * (sin(phase) + 0.15 * sin(2 * phase))
+        }
+    }
+
+    private fun heartbeat(mix: DoubleArray, start: Int) {
+        var phase = 0.0
+        render(mix, start, 0.25) { i, t ->
+            phase += 2 * PI * (62 + 70 * exp(-t / 0.02)) / SR
+            1.1 * attack(i, 6.0) * exp(-t / 0.07) * (sin(phase) + 0.4 * sin(2 * phase))
         }
     }
 
@@ -896,6 +1357,9 @@ object AlertTones {
     /** Below this the PC's tiny speaker gives hardly anything. */
     private const val PC_SPEAKER_LOW_HZ = 500.0
     private const val MAX_MS = 1_150
+
+    /** The styles with a scene of several layers need room to ring out. */
+    private const val LAYERED_MAX_MS = 1_500
     private const val LOUDNESS = 0.75
     private const val TARGET_RMS = 0.26
     private const val KNEE = 0.7

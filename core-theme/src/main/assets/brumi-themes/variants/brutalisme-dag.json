@@ -30,7 +30,7 @@
     "land": "#CFCFC9",
     "field": "#C4C4BD",
     "park": "#B4BDA4",
-    "water": "#9FA7A8",
+    "water": "#8FA3AE",
     "block": "#BABAB3",
     "minorRoad": "#FFFFFF",
     "majorRoad": "#FFFFFF",
@@ -47,7 +47,9 @@
     "label": "#000000",
     "tree": "#8A9A7A",
     "gantry": "#000000",
-    "hazard": "#D13000"
+    "hazard": "#D13000",
+    "roadEdge": "#000000",
+    "routeCasing": "#FFFFFF"
   },
   "reportColors": {
     "flitser": "#D7261E",

@@ -342,7 +342,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                             else -> null
                         }
                     SlideIn(sheet, Edge.BOTTOM, Modifier.weight(1f, fill = false)) { s ->
-                        Box(Modifier.verticalScroll(rememberScrollState())) {
+                        // The scroll area cuts off at its edge: room for what a theme puts on top of the sheet.
+                        Box(Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                             when (s) {
                                 is ChosenLocation -> ChosenSheet(s, actions)
                                 is Place -> ResumeSheet(s, actions)

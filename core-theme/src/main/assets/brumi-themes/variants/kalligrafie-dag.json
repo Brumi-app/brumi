@@ -28,12 +28,12 @@
   },
   "map": {
     "land": "#F6F1E6",
-    "field": "#EFE9DC",
-    "park": "#E9E6D6",
-    "water": "#E4E1D8",
-    "block": "#EFE9DC",
-    "minorRoad": "#F6F1E6",
-    "majorRoad": "#F6F1E6",
+    "field": "#EEE7D6",
+    "park": "#CBD3AE",
+    "water": "#9FB6C2",
+    "block": "#E4DBC6",
+    "minorRoad": "#A39C8D",
+    "majorRoad": "#5B554B",
     "motorway": "#F6F1E6",
     "motorwayEdge": "#161412",
     "laneMarking": "#161412",
@@ -45,9 +45,10 @@
     "vehicle": "#161412",
     "vehicleInner": "#F6F1E6",
     "label": "#161412",
-    "tree": "#8C8A82",
+    "tree": "#8FA070",
     "gantry": "#161412",
-    "hazard": "#C8102E"
+    "hazard": "#C8102E",
+    "routeCasing": "#F6F1E6"
   },
   "reportColors": {
     "flitser": "#D7261E",

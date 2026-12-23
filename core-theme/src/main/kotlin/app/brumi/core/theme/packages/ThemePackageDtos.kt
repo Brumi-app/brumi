@@ -28,6 +28,8 @@ internal data class ThemeDto(
     val slots: Map<String, String> = emptyMap(),
     /** classic, pixel, arcade, steampunk or neon. */
     val mapDecor: String = "classic",
+    /** none, snow or garland: what lies on the top edge of panels and buttons. */
+    val topping: String = "none",
     /** Display words, for example "left": "bakboord". */
     val words: Map<String, String> = emptyMap(),
     /** The instrument of the warning sounds, a [app.brumi.core.model.SoundStyle] key. */
@@ -166,6 +168,10 @@ internal data class MapDto(
     val hazard: String? = null,
     val blockOutline: String? = null,
     val roadEdge: String? = null,
+    val areaOutline: String? = null,
+    val landDots: String? = null,
+    val parkDots: String? = null,
+    val waterDots: String? = null,
     /** Outline of the route; when absent the road edge colour. */
     val routeCasing: String? = null,
     val decor: String? = null,

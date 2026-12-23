@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.currentCompositeKeyHashCode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +66,9 @@ fun Modifier.themedSurface(
         }
     val borderWidth = theme.spec.borderWidth
     val texture = theme.spec.texture
+    val seed = currentCompositeKeyHashCode.hashCode()
     return this
+        .then(if (withEffect) Modifier.topping(theme.spec.topping, theme.variant, seed) else Modifier)
         .then(if (withEffect) Modifier.surfaceEffect(theme.spec.effect, shape) else Modifier)
         .clip(shape)
         .background(bg, shape)

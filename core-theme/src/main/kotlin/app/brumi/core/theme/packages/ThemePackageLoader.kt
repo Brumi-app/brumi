@@ -28,6 +28,7 @@ import app.brumi.core.theme.tokens.ThemeColors
 import app.brumi.core.theme.tokens.ThemeFonts
 import app.brumi.core.theme.tokens.ThemeShapes
 import app.brumi.core.theme.tokens.ThemeVariant
+import app.brumi.core.theme.tokens.Topping
 import kotlinx.serialization.json.Json
 
 /** Reads text files of the theme packages. In the app this reads from assets; in tests from disk. */
@@ -95,6 +96,9 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             texture = dto.texture?.let { texture(it) },
             icons = ThemeIcons(iconIds.map { styled(iconSet(it), dto.iconStyle, id) }),
             mapDecor = decor,
+            topping =
+                Topping.entries.firstOrNull { it.name.equals(dto.topping, ignoreCase = true) }
+                    ?: throw ThemePackageException("Theme '$id': unknown topping '${dto.topping}'"),
             words = dto.words,
             slots = slots,
             overriddenSlots = dto.slots.keys,
@@ -181,6 +185,10 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         hazard = m.hazard?.let { color(it) } ?: jam,
                         blockOutline = m.blockOutline?.let { color(it) } ?: color(m.block),
                         roadEdge = m.roadEdge?.let { color(it) } ?: color(m.minorRoad),
+                        areaOutline = m.areaOutline?.let { color(it) },
+                        landDots = m.landDots?.let { color(it) },
+                        parkDots = m.parkDots?.let { color(it) },
+                        waterDots = m.waterDots?.let { color(it) },
                         routeCasing = (m.routeCasing ?: m.roadEdge)?.let { color(it) } ?: color(m.minorRoad),
                         decor = m.decor?.let { color(it) } ?: color(m.tree),
                         decorAlt = m.decorAlt?.let { color(it) } ?: color(m.label),
