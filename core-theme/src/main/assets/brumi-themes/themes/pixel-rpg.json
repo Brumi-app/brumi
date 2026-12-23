@@ -46,5 +46,14 @@
   "words": {
     "hazardDialog": "Een wilde {LABEL} verschijnt over {distance}! Houd je aan de {limit}."
   },
-  "sound": "chiptune"
+  "sound": "chiptune",
+  "appIcon": {
+    "background": "#3E8E41",
+    "pattern": "checker",
+    "patternColor": "#388039",
+    "style": "pixel",
+    "glyph": "#F8F8F8",
+    "arrow": "#FFD83D",
+    "shadow": "#283040"
+  }
 }

@@ -35,5 +35,13 @@
   },
   "mapDecor": "classic",
   "sound": "musicbox",
-  "iconStyle": {"weight": 0.9, "cap": "butt", "join": "miter"}
+  "iconStyle": {"weight": 0.9, "cap": "butt", "join": "miter"},
+  "appIcon": {
+    "background": "#C94D28",
+    "pattern": "folds",
+    "patternColor": "#B5421F",
+    "style": "square",
+    "glyph": "#FFFFFF",
+    "arrow": "#FFD9A0"
+  }
 }

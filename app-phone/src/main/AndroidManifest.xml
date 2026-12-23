@@ -24,14 +24,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Brumi">
         <activity
-            android:name=".MainActivity"
+            android:name=".BrumiActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Addresses and coordinates from other apps and the Google Assistant. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -64,6 +60,520 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!--
+            The icons in the launcher, one per theme; AppIcon keeps exactly one enabled. The default one has the name
+            the activity itself had up to 0.3.0, so an icon already on the home screen survives the update.
+        -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- app-icons.py: begin -->
+        <activity-alias
+            android:name=".icon.brumi_nacht"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_brumi_nacht"
+            android:roundIcon="@mipmap/ic_launcher_theme_brumi_nacht"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.pixel_rpg"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_pixel_rpg"
+            android:roundIcon="@mipmap/ic_launcher_theme_pixel_rpg"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.retro_arcade"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_retro_arcade"
+            android:roundIcon="@mipmap/ic_launcher_theme_retro_arcade"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.retro_pc"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_retro_pc"
+            android:roundIcon="@mipmap/ic_launcher_theme_retro_pc"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.pinball"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_pinball"
+            android:roundIcon="@mipmap/ic_launcher_theme_pinball"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.bordspel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_bordspel"
+            android:roundIcon="@mipmap/ic_launcher_theme_bordspel"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.bouwsteentjes"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_bouwsteentjes"
+            android:roundIcon="@mipmap/ic_launcher_theme_bouwsteentjes"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.stripboek"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_stripboek"
+            android:roundIcon="@mipmap/ic_launcher_theme_stripboek"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.snoep"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_snoep"
+            android:roundIcon="@mipmap/ic_launcher_theme_snoep"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.klei"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_klei"
+            android:roundIcon="@mipmap/ic_launcher_theme_klei"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.bauhaus"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_bauhaus"
+            android:roundIcon="@mipmap/ic_launcher_theme_bauhaus"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.memphis"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_memphis"
+            android:roundIcon="@mipmap/ic_launcher_theme_memphis"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.art_deco"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_art_deco"
+            android:roundIcon="@mipmap/ic_launcher_theme_art_deco"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.art_nouveau"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_art_nouveau"
+            android:roundIcon="@mipmap/ic_launcher_theme_art_nouveau"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.brutalisme"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_brutalisme"
+            android:roundIcon="@mipmap/ic_launcher_theme_brutalisme"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.origami"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_origami"
+            android:roundIcon="@mipmap/ic_launcher_theme_origami"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.kalligrafie"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_kalligrafie"
+            android:roundIcon="@mipmap/ic_launcher_theme_kalligrafie"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.tattoo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_tattoo"
+            android:roundIcon="@mipmap/ic_launcher_theme_tattoo"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.graffiti"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_graffiti"
+            android:roundIcon="@mipmap/ic_launcher_theme_graffiti"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.film_noir"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_film_noir"
+            android:roundIcon="@mipmap/ic_launcher_theme_film_noir"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.schatkaart"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_schatkaart"
+            android:roundIcon="@mipmap/ic_launcher_theme_schatkaart"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.potloodschets"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_potloodschets"
+            android:roundIcon="@mipmap/ic_launcher_theme_potloodschets"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.krijtbord"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_krijtbord"
+            android:roundIcon="@mipmap/ic_launcher_theme_krijtbord"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.stoepkrijt"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_stoepkrijt"
+            android:roundIcon="@mipmap/ic_launcher_theme_stoepkrijt"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.borduurgaren"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_borduurgaren"
+            android:roundIcon="@mipmap/ic_launcher_theme_borduurgaren"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.denim"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_denim"
+            android:roundIcon="@mipmap/ic_launcher_theme_denim"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.scrapbook"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_scrapbook"
+            android:roundIcon="@mipmap/ic_launcher_theme_scrapbook"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.modelspoorbaan"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_modelspoorbaan"
+            android:roundIcon="@mipmap/ic_launcher_theme_modelspoorbaan"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.e_ink"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_e_ink"
+            android:roundIcon="@mipmap/ic_launcher_theme_e_ink"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.steampunk"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_steampunk"
+            android:roundIcon="@mipmap/ic_launcher_theme_steampunk"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.winterwonderland"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_winterwonderland"
+            android:roundIcon="@mipmap/ic_launcher_theme_winterwonderland"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.golden_hour"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_golden_hour"
+            android:roundIcon="@mipmap/ic_launcher_theme_golden_hour"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.solarpunk"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_solarpunk"
+            android:roundIcon="@mipmap/ic_launcher_theme_solarpunk"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.marsrover"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_marsrover"
+            android:roundIcon="@mipmap/ic_launcher_theme_marsrover"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.cyberpunk"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_cyberpunk"
+            android:roundIcon="@mipmap/ic_launcher_theme_cyberpunk"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.kerst"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_kerst"
+            android:roundIcon="@mipmap/ic_launcher_theme_kerst"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.oud_en_nieuw"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_oud_en_nieuw"
+            android:roundIcon="@mipmap/ic_launcher_theme_oud_en_nieuw"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.lente"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_lente"
+            android:roundIcon="@mipmap/ic_launcher_theme_lente"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.zomer"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_zomer"
+            android:roundIcon="@mipmap/ic_launcher_theme_zomer"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.herfst"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_herfst"
+            android:roundIcon="@mipmap/ic_launcher_theme_herfst"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".icon.halloween"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_theme_halloween"
+            android:roundIcon="@mipmap/ic_launcher_theme_halloween"
+            android:targetActivity=".BrumiActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- app-icons.py: end -->
+        <receiver
+            android:name=".AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".update.InstallResultReceiver"
             android:exported="false" />

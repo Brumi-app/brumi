@@ -32,5 +32,13 @@
   },
   "mapDecor": "classic",
   "sound": "scifi",
-  "iconStyle": {"weight": 1.0, "cap": "square", "join": "miter"}
+  "iconStyle": {"weight": 1.0, "cap": "square", "join": "miter"},
+  "appIcon": {
+    "background": ["#1A0C08", "#7A2F18"],
+    "pattern": "hills",
+    "patternColor": "#A0431F",
+    "style": "thin",
+    "glyph": "#3EE6D2",
+    "arrow": "#F5EDE6"
+  }
 }

@@ -41,5 +41,12 @@
     "vehicle": "night",
     "mapMarker": "night"
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "appIcon": {
+    "background": "#141024",
+    "pattern": "stars",
+    "patternColor": "#332A5C",
+    "glyph": "#8C78FF",
+    "arrow": "#C6F432"
+  }
 }

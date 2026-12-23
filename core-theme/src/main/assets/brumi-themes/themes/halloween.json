@@ -42,5 +42,12 @@
     "mapDecoration": "halloween"
   },
   "sound": "theremin",
-  "iconStyle": {"weight": 1.1}
+  "iconStyle": {"weight": 1.1},
+  "appIcon": {
+    "background": "#1E1428",
+    "pattern": "drips",
+    "patternColor": "#4A2A6B",
+    "glyph": "#FF7A1A",
+    "arrow": "#B6FF5C"
+  }
 }

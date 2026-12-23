@@ -328,6 +328,8 @@ class AppViewModel
 
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
+        fun setThemedAppIcon(on: Boolean) = launch { settingsRepository.setThemedAppIcon(on) }
+
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
 
         fun setMap3d(on: Boolean) = launch { settingsRepository.setMap3d(on) }

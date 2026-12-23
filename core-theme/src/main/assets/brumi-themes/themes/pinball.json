@@ -38,5 +38,13 @@
     "vehicle": "neon",
     "mapMarker": "neon"
   },
-  "sound": "pinball"
+  "sound": "pinball",
+  "appIcon": {
+    "background": "#120800",
+    "pattern": "rings",
+    "patternColor": "#3D1D05",
+    "style": "neon",
+    "glyph": "#FF7A00",
+    "arrow": "#FFE08A"
+  }
 }

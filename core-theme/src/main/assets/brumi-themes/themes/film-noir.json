@@ -29,5 +29,13 @@
   },
   "mapDecor": "classic",
   "sound": "vibes",
-  "iconStyle": {"weight": 0.85, "cap": "butt", "join": "miter"}
+  "iconStyle": {"weight": 0.85, "cap": "butt", "join": "miter"},
+  "appIcon": {
+    "background": "#0B0B0B",
+    "pattern": "rays",
+    "patternColor": "#232323",
+    "style": "thin",
+    "glyph": "#EDEDED",
+    "arrow": "#EDEDED"
+  }
 }

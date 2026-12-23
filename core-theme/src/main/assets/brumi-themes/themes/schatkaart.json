@@ -36,5 +36,13 @@
   },
   "mapDecor": "classic",
   "sound": "shipbell",
-  "iconStyle": {"weight": 1.05, "sketch": true}
+  "iconStyle": {"weight": 1.05, "sketch": true},
+  "appIcon": {
+    "background": "#F3E6C4",
+    "pattern": "waves",
+    "patternColor": "#E2CF9F",
+    "style": "sketch",
+    "glyph": "#3B2814",
+    "arrow": "#A3241B"
+  }
 }

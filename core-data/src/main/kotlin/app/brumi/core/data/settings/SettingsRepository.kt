@@ -52,6 +52,8 @@ import javax.inject.Singleton
 data class AppSettings(
     /** Null means: use the default theme. */
     val themeId: String? = null,
+    /** The app's icon in the launcher in the style of the theme. */
+    val themedAppIcon: Boolean = true,
     val dayNightMode: DayNightMode = DayNightMode.SUN,
     val spokenInstructions: Boolean = true,
     val avoidMotorways: Boolean = false,
@@ -123,6 +125,7 @@ class SettingsRepository
                 .map { p ->
                     AppSettings(
                         themeId = p[THEME_ID],
+                        themedAppIcon = p[THEMED_APP_ICON] ?: true,
                         dayNightMode =
                             p[DAY_NIGHT]?.let { v ->
                                 DayNightMode.entries.firstOrNull { it.name == v }
@@ -261,6 +264,10 @@ class SettingsRepository
                 val shown = it[MAP_POIS]?.let(PoiKind::decode) ?: PoiKind.DEFAULT
                 it[MAP_POIS] = PoiKind.encode(if (on) shown + kind else shown - kind)
             }
+        }
+
+        suspend fun setThemedAppIcon(on: Boolean) {
+            store.edit { it[THEMED_APP_ICON] = on }
         }
 
         suspend fun setSatellite(on: Boolean) {
@@ -455,6 +462,7 @@ class SettingsRepository
             val SHOW_TRAFFIC = booleanPreferencesKey("show_traffic")
             val SHOW_CHARGING = booleanPreferencesKey("show_charging")
             val SHOW_FUEL = booleanPreferencesKey("show_fuel")
+            val THEMED_APP_ICON = booleanPreferencesKey("themed_app_icon")
             val SATELLITE = booleanPreferencesKey("satellite")
             val MAP_3D = booleanPreferencesKey("map_3d")
             val MAP_HIDDEN = stringPreferencesKey("map_hidden")

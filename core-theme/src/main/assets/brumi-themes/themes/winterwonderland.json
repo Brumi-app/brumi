@@ -33,5 +33,12 @@
     "size": 10
   },
   "mapDecor": "classic",
-  "sound": "musicbox"
+  "sound": "musicbox",
+  "appIcon": {
+    "background": ["#2F6EA8", "#12324F"],
+    "pattern": "snow",
+    "patternColor": "#BFE0F5",
+    "glyph": "#FFFFFF",
+    "arrow": "#FF6B7D"
+  }
 }

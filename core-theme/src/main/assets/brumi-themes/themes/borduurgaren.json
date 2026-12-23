@@ -40,5 +40,14 @@
     "size": 8
   },
   "sound": "musicbox",
-  "iconStyle": {"weight": 1.2, "dash": [2.2, 1.3]}
+  "iconStyle": {"weight": 1.2, "dash": [2.2, 1.3]},
+  "appIcon": {
+    "background": "#FFF8EC",
+    "pattern": "weave",
+    "patternColor": "#F0E4CF",
+    "style": "stitch",
+    "glyph": "#C0392B",
+    "arrow": "#2E7D5B",
+    "thread": "#FFD9D2"
+  }
 }

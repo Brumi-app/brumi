@@ -35,5 +35,11 @@
   },
   "mapDecor": "classic",
   "sound": "bubble",
-  "iconStyle": {"weight": 1.4}
+  "iconStyle": {"weight": 1.4},
+  "appIcon": {
+    "background": "#BF552C",
+    "glyph": "#FFF0DD",
+    "arrow": "#FFD08A",
+    "shadow": "#8E3B1B"
+  }
 }
