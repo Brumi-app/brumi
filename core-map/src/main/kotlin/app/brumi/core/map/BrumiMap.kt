@@ -38,6 +38,7 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.without
 import app.brumi.core.theme.BrumiTheme
@@ -72,6 +73,9 @@ val LocalMapSource = staticCompositionLocalOf<MapSource?> { null }
 
 /** What the driver took off the map, on every screen with a map. */
 val LocalMapHidden = staticCompositionLocalOf<Set<MapItem>> { emptySet() }
+
+/** The kinds of places from the map data that the driver wants on the map. */
+val LocalMapPois = staticCompositionLocalOf<Set<PoiKind>> { emptySet() }
 
 /** Camera wish from the screen. [follow] keeps the vehicle at the anchor; otherwise the user moves the map freely. */
 data class MapCamera(
@@ -223,8 +227,13 @@ private fun BrumiMap(
     val theme = BrumiTheme.current
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val styleJson = remember(theme.map, source, hidden) { MapStyle.build(theme.map, source, hidden = hidden) }
-    val shields = theme.map.roadShields
+    val pois = LocalMapPois.current
+    val styleJson =
+        remember(theme.map, source, hidden, pois) {
+            MapStyle.build(theme.map, source, hidden = hidden, pois = pois)
+        }
+    val palette = theme.map
+    val icons = theme.icons
     val screenDensity = LocalDensity.current.density
     val mapView =
         remember {
@@ -343,11 +352,12 @@ private fun BrumiMap(
             map = m
         }
     }
-    LaunchedEffect(map, styleJson) {
+    LaunchedEffect(map, styleJson, icons) {
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromJson(styleJson)) { loaded ->
-            RoadShields.addImages(loaded, shields, screenDensity)
+            RoadShields.addImages(loaded, palette.roadShields, screenDensity)
+            if (pois.isNotEmpty()) PoiLayers.addImages(loaded, palette, icons, screenDensity)
             style = loaded
         }
     }

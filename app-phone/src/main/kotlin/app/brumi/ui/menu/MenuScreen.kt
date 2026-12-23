@@ -39,6 +39,7 @@ import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.MapItem
 import app.brumi.core.model.Place
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VoiceDetail
@@ -83,6 +84,7 @@ data class MenuUiState(
     val map3d: Boolean = false,
     val showTraffic: Boolean = true,
     val mapHidden: Set<MapItem> = emptySet(),
+    val mapPois: Set<PoiKind> = PoiKind.DEFAULT,
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
@@ -118,6 +120,7 @@ data class MenuActions(
     val onShowTraffic: (Boolean) -> Unit = {},
     /** Puts these on the map, or takes them off. */
     val onMapItems: (Set<MapItem>, Boolean) -> Unit = { _, _ -> },
+    val onPoi: (PoiKind, Boolean) -> Unit = { _, _ -> },
     val onAvoidFerries: (Boolean) -> Unit = {},
     val onAvoidEnforcement: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
@@ -198,6 +201,7 @@ fun MenuRoute(
                 map3d = settings.map3d,
                 showTraffic = settings.showTraffic,
                 mapHidden = settings.mapHidden,
+                mapPois = settings.mapPois,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
                 testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
@@ -226,6 +230,7 @@ fun MenuRoute(
                 onMap3d = appViewModel::setMap3d,
                 onShowTraffic = appViewModel::setShowTraffic,
                 onMapItems = appViewModel::setOnMap,
+                onPoi = appViewModel::setPoi,
                 onAvoidFerries = appViewModel::setAvoidFerries,
                 onAvoidEnforcement = appViewModel::setAvoidEnforcement,
                 onEditSaved = onEditSaved,
@@ -592,6 +597,11 @@ internal fun MenuUiState.mapSummary(): String =
         "3D".takeIf { map3d && MapItem.BUILDINGS !in mapHidden },
         "laadpalen".takeIf { showCharging },
         "tankstations".takeIf { showFuel },
+        when (mapPois.size) {
+            0 -> null
+            1 -> "1 soort plekken"
+            else -> "${mapPois.size} soorten plekken"
+        },
         "${mapHidden.size + if (showTraffic) 0 else 1} verborgen".takeIf { mapHidden.isNotEmpty() || !showTraffic },
     ).joinToString(", ")
         .ifEmpty { "Geen extra's" }

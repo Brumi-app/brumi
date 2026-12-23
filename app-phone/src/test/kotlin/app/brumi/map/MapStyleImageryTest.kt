@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import app.brumi.core.map.MapSource
 import app.brumi.core.map.MapStyle
 import app.brumi.core.model.MapItem
+import app.brumi.core.model.PoiKind
 import app.brumi.core.theme.tokens.MapPalette
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -75,6 +76,33 @@ class MapStyleImageryTest {
         expected.forEach { (item, layer) -> assertEquals(all - layer, ids(palette, setOf(item))) }
         assertFalse("building-3d" in ids(palette.copy(buildings3d = true), setOf(MapItem.BUILDINGS)))
         assertTrue("route" in ids(palette, MapItem.entries.toSet()))
+    }
+
+    @Test
+    fun `chosen kinds of places are on the map, under the route and the other names`() {
+        fun style(pois: Set<PoiKind>) =
+            Json
+                .parseToJsonElement(MapStyle.build(palette, source, pois = pois))
+                .jsonObject["layers"]!!
+                .jsonArray
+                .map { it.jsonObject }
+
+        fun ids(pois: Set<PoiKind>) = style(pois).map { it["id"]!!.jsonPrimitive.content }
+        assertFalse(ids(emptySet()).any { it.startsWith("poi") })
+        val all = ids(PoiKind.entries.toSet())
+        assertEquals(listOf("poi-16", "poi-15", "poi-14"), all.filter { it.startsWith("poi") })
+        assertTrue(all.indexOf("poi-14") < all.indexOf("alternative-route"))
+        assertTrue(all.indexOf("road-motorway") < all.indexOf("poi-16"))
+        // Only what was chosen is asked for.
+        val parking = style(setOf(PoiKind.PARKING)).filter { it["source-layer"]?.jsonPrimitive?.content == "poi" }
+        assertEquals(2, parking.size)
+        parking.forEach {
+            assertTrue("brumi-poi-parkeren" in it.toString())
+            assertFalse("museum" in it.toString())
+        }
+        java.io.File(System.getenv("BRUMI_POI_OUT") ?: return).writeText(
+            MapStyle.build(palette, source, pois = PoiKind.entries.toSet()),
+        )
     }
 
     @Test

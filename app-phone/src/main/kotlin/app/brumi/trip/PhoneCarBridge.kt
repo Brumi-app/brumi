@@ -29,6 +29,7 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.SoundMode
@@ -82,6 +83,8 @@ class PhoneCarBridge
                 }.stateIn(scope, SharingStarted.Eagerly, themeRegistry[null])
 
         override val mapHidden: Flow<Set<MapItem>> = current.map { it.mapHidden }
+
+        override val mapPois: Flow<Set<PoiKind>> = current.map { it.mapPois }
 
         override val mapSource = MapSource(endpoints.tilesUrl, endpoints.glyphsUrl)
 

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.brumi.core.model.LaneDirection
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.theme.icons.Glyph
 import app.brumi.core.theme.packages.ThemeFileSource
@@ -83,7 +84,9 @@ class ThemePackageTest {
                 "back",
                 "clock",
             )
-        val keys = Maneuver.entries.map { it.iconKey } + LaneDirection.entries.map { it.iconKey } + uiKeys
+        val keys =
+            Maneuver.entries.map { it.iconKey } + LaneDirection.entries.map { it.iconKey } +
+                PoiKind.entries.map { it.icon } + uiKeys
         themes.forEach { theme -> keys.forEach { assertTrue("${theme.id}: no icon '$it'", theme.icons.has(it)) } }
     }
 

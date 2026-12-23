@@ -1668,6 +1668,64 @@
           "join": "round"
         }
       ]
+    },
+    "sights": {
+      "parts": [
+        {
+          "d": "M3 9l9-6 9 6z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M6 12v5M12 12v5M18 12v5",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M3 20.5h18",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "toilet": {
+      "parts": [
+        {
+          "d": "M7 2.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4ZM17 2.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4ZM4 8h6v7H9v6.5H5V15H4ZM15.5 8h3L21 16h-2v5.5h-4V16h-2Z",
+          "mode": "fill"
+        },
+        {
+          "d": "M12 3v18",
+          "mode": "stroke",
+          "width": 1.2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "services": {
+      "parts": [
+        {
+          "d": "M4 6H20A1.5 1.5 0 0 1 21.5 7.5V17.5A1.5 1.5 0 0 1 20 19H4A1.5 1.5 0 0 1 2.5 17.5V7.5A1.5 1.5 0 0 1 4 6Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M3 7.5l9 6.5 9-6.5",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
     }
   }
 }

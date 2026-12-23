@@ -7,6 +7,7 @@ import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.Route
@@ -33,6 +34,9 @@ interface CarBridge {
 
     /** What the driver took off the map, on the phone. */
     val mapHidden: Flow<Set<MapItem>> get() = flowOf(emptySet())
+
+    /** Kinds of places on the map, chosen on the phone. */
+    val mapPois: Flow<Set<PoiKind>> get() = flowOf(emptySet())
 
     /** Own position, or a demo point when unknown. */
     val position: StateFlow<GeoPoint>

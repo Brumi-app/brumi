@@ -2,6 +2,7 @@ package app.brumi.ui.menu
 
 import androidx.compose.runtime.Composable
 import app.brumi.core.model.MapItem
+import app.brumi.core.model.PoiKind
 import app.brumi.ui.components.Explanation
 import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
@@ -11,10 +12,19 @@ import app.brumi.ui.components.ToggleRow
 @Composable
 internal fun MapPage(state: MenuUiState, actions: MenuActions) {
     Explanation("Kies wat je op de kaart ziet. Je route, je auto en je bestemming blijven altijd staan.")
-    GroupTitle("Plekken")
+    GroupTitle("Laden en tanken")
     ToggleRow("Laadpalen", state.showCharging, actions.onShowCharging)
     ToggleRow("Tankstations", state.showFuel, actions.onShowFuel)
     PlacesSample(state)
+
+    GroupTitle("Andere plekken")
+    PoiKind.entries.forEach { kind ->
+        ToggleRow(kind.label, kind in state.mapPois, { on -> actions.onPoi(kind, on) })
+    }
+    Explanation(
+        "Je ziet ze als je inzoomt, met hun naam als die bekend is en er ruimte voor is.",
+        muted = true,
+    )
 
     GroupTitle("Verkeer en meldingen")
     ToggleRow("Files en drukte", state.showTraffic, actions.onShowTraffic)

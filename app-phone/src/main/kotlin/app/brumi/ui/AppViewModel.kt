@@ -26,6 +26,7 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapItem
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.PoiKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.SectionCheck
@@ -332,6 +333,8 @@ class AppViewModel
         fun setMap3d(on: Boolean) = launch { settingsRepository.setMap3d(on) }
 
         fun setOnMap(items: Set<MapItem>, on: Boolean) = launch { settingsRepository.setOnMap(items, on) }
+
+        fun setPoi(kind: PoiKind, on: Boolean) = launch { settingsRepository.setPoi(kind, on) }
 
         /** The chosen theme's instrument for the warning sounds. */
         fun useSoundStyle(style: SoundStyle) {

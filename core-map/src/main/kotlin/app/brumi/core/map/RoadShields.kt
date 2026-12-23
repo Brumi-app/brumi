@@ -3,7 +3,10 @@ package app.brumi.core.map
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import app.brumi.core.theme.tokens.RoadShieldPalette
 import app.brumi.core.theme.tokens.ShieldColors
@@ -13,12 +16,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.maplibre.android.maps.ImageContent
 import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.Style
+import kotlin.math.ceil
 
 /**
  * Road numbers in the shield of their country on the map: the number used where the road is, the national one
  * (A28, N33, N 12, A 4) or in Belgium the European one (E40). The kind of road comes from the route relations in the
  * OpenMapTiles data (`route_1_network` … `route_6_network`); German roads often have none there, so their kind
  * comes from the number itself ("A 4", "B 56").
+ *
+ * Dutch ring roads carry their ring too, as on the signs (Richtlijnen Bewegwijzering): a white plate with "RING"
+ * that holds the number of the road (RING A10, Randweg N2), or, for a ring within a city, "RING" in the white
+ * spindle of the city routes, before the number if there is one. Belgian rings have a number of their own (R0).
  */
 object RoadShields {
     enum class Kind(val image: String, val colors: (RoadShieldPalette) -> ShieldColors) {
@@ -46,6 +54,16 @@ object RoadShields {
             "DE:B" to Kind.YELLOW,
         )
 
+    /** How a ring road is marked; [text] is on the sign. */
+    internal enum class Ring(val key: String, val text: String) {
+        RING("ring", "RING"),
+        BYPASS("randweg", "Randweg"),
+        CITY("stadsring", "RING"),
+    }
+
+    /** The city ring's spindle on its own. */
+    private const val SPINDLE = "brumi-shield-spindle"
+
     /** Luxembourg's relations carry only the number ("12"); the sign shows its letters ("N 12"). */
     private val PREFIX = mapOf("LU:A-road" to "A ", "LU:B-road" to "B ", "LU:N-road" to "N ", "LU:CR-road" to "CR ")
 
@@ -68,6 +86,34 @@ object RoadShields {
 
     private fun get(key: String) = arr("get", key)
 
+    /** The number on the road itself, without the ring before it ("RING;N35"); "" for "RING" alone. */
+    private val ownRef: JsonArray by lazy {
+        val ref = arr("coalesce", get("ref"), "")
+        arr("case", arr("==", ref, "RING"), "", arr("==", arr("slice", ref, 0, 5), "RING;"), arr("slice", ref, 5), ref)
+    }
+
+    /** The [Ring.key] of a ring road, or "". */
+    private val ring: JsonArray by lazy {
+        fun onRoute(network: String, vararg more: (Int) -> JsonArray) =
+            (1..ROUTES).map { i ->
+                arr("all", arr("==", get("route_${i}_network"), network), *more.map { it(i) }.toTypedArray())
+            }
+
+        fun any(tests: List<JsonArray>) = arr("any", *tests.toTypedArray())
+        arr(
+            "case",
+            any(onRoute("NL:ring", { i -> arr("==", get("route_${i}_ref"), Ring.BYPASS.text) })),
+            Ring.BYPASS.key,
+            any(onRoute("NL:ring")),
+            Ring.RING.key,
+            any(onRoute("NL:binnenstedelijke_ring")),
+            Ring.CITY.key,
+            arr("==", arr("slice", arr("coalesce", get("ref"), ""), 0, 4), "RING"),
+            Ring.CITY.key,
+            "",
+        )
+    }
+
     /** The national network of a road: the first route relation with a known one, else by a German number. */
     private val network: JsonArray by lazy {
         val known = arr("literal", JsonArray(NATIONAL.keys.filter { !it.startsWith("DE:") }.map(::p)))
@@ -76,7 +122,7 @@ object RoadShields {
             cases.add(arr("in", arr("coalesce", get("route_${i}_network"), ""), known))
             cases.add(get("route_${i}_network"))
         }
-        val ref = arr("coalesce", get("ref"), "")
+        val ref = ownRef
         cases.add(arr("==", arr("slice", ref, 0, 2), "A "))
         cases.add("DE:A")
         cases.add(arr("==", arr("slice", ref, 0, 2), "B "))
@@ -99,7 +145,7 @@ object RoadShields {
             number.add(arr("==", get("route_${i}_network"), arr("var", "net")))
             number.add(arr("coalesce", get("route_${i}_ref"), ""))
         }
-        number.add(arr("coalesce", get("ref"), ""))
+        number.add(ownRef)
         val withPrefix = mutableListOf<Any>("match", arr("var", "net"))
         PREFIX.forEach { (net, prefix) ->
             withPrefix.add(net)
@@ -120,9 +166,37 @@ object RoadShields {
         arr(*cases.toTypedArray())
     }
 
-    /** [body] with `net`, `nat` (national number) and `eur` (European number) defined. */
+    /** [body] with `net`, `nat` (national number), `eur` (European number) and `ring` defined. */
     private fun withNumbers(body: JsonElement): JsonArray =
-        arr("let", "net", network, arr("let", "nat", nationalText, "eur", europeanText, body))
+        arr("let", "net", network, "ring", ring, arr("let", "nat", nationalText, "eur", europeanText, body))
+
+    private val isRing = arr("!=", arr("var", "ring"), "")
+    private val numbered = arr("!=", arr("var", "net"), "")
+
+    /** The national number, or the word on the sign of a ring without one. */
+    private val nationalOrRing =
+        arr(
+            "case",
+            numbered,
+            arr("var", "nat"),
+            arr("==", arr("var", "ring"), Ring.BYPASS.key),
+            Ring.BYPASS.text,
+            Ring.RING.text,
+        )
+
+    /** The shield under [nationalOrRing]: the plain one, one with the ring beside the number, or the ring's own. */
+    private val nationalImage by lazy {
+        arr(
+            "case",
+            arr("all", isRing, numbered),
+            arr("concat", imageFor(arr("var", "net")), "-", arr("var", "ring")),
+            numbered,
+            imageFor(arr("var", "net")),
+            arr("==", arr("var", "ring"), Ring.CITY.key),
+            SPINDLE,
+            Kind.WHITE.image,
+        )
+    }
 
     private fun imageFor(kindOf: JsonElement): JsonArray {
         val match = mutableListOf<Any>("match", kindOf)
@@ -157,7 +231,11 @@ object RoadShields {
         arr(
             "all",
             arr("!=", arr("var", "eur"), ""),
-            arr("any", arr("==", arr("slice", arr("var", "net"), 0, 3), "BE:"), arr("==", arr("var", "net"), "")),
+            arr(
+                "any",
+                arr("==", arr("slice", arr("var", "net"), 0, 3), "BE:"),
+                arr("all", arr("!", numbered), arr("!", isRing)),
+            ),
         )
 
     /** Further apart the closer you look: one shield per stretch of road on the screen, not one per block. */
@@ -175,19 +253,21 @@ object RoadShields {
                     arr(
                         "all",
                         shown,
-                        withNumbers(arr("any", european, arr("!=", arr("var", "net"), ""))),
+                        withNumbers(arr("any", european, numbered, isRing)),
                     ),
                 layout =
                     mapOf(
                         "symbol-placement" to p("line"),
                         "symbol-spacing" to spacing,
+                        // The ring itself before its slip roads: those have the number only, and would take its place.
+                        "symbol-sort-key" to withNumbers(arr("case", isRing, 0, 1)),
                         "text-rotation-alignment" to p("viewport"),
                         "icon-rotation-alignment" to p("viewport"),
-                        "text-field" to withNumbers(arr("case", european, arr("var", "eur"), arr("var", "nat"))),
+                        "text-field" to withNumbers(arr("case", european, arr("var", "eur"), nationalOrRing)),
                         "text-font" to JsonArray(listOf(p(font))),
                         "text-size" to JsonPrimitive(11),
                         "icon-image" to
-                            withNumbers(arr("case", european, p(Kind.GREEN.image), imageFor(arr("var", "net")))),
+                            withNumbers(arr("case", european, p(Kind.GREEN.image), nationalImage)),
                         "icon-text-fit" to p("both"),
                         "icon-text-fit-padding" to arr(2, 4, 2, 4),
                     ),
@@ -211,30 +291,145 @@ object RoadShields {
      * Added to the style once it has loaded.
      */
     fun addImages(style: Style, palette: RoadShieldPalette, density: Float) {
-        val w = (18 * density).toInt()
-        val h = (18 * density).toInt()
-        val radius = 3 * density
-        val edge = 1.2f * density
         val images = HashMap<String, Bitmap>()
-        Kind.entries.forEach { kind ->
-            val colors = kind.colors(palette)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            bitmap.density = (density * 160).toInt()
-            val canvas = Canvas(bitmap)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = colors.border.toArgb()
-            canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, paint)
-            paint.color = colors.background.toArgb()
-            canvas.drawRoundRect(RectF(edge, edge, w - edge, h - edge), radius - edge / 2, radius - edge / 2, paint)
-            images[kind.image] = bitmap
-        }
-        val inset = radius + edge
+        Kind.entries.forEach { kind -> images[kind.image] = plate(kind.colors(palette), density) }
+        val side = PLATE_DP * density
+        val inset = (RADIUS_DP + EDGE_DP) * density
         style.addImages(
             images,
             false,
-            listOf(ImageStretches(inset, w - inset)),
-            listOf(ImageStretches(inset, h - inset)),
-            ImageContent(inset, inset, w - inset, h - inset),
+            listOf(ImageStretches(inset, side - inset)),
+            listOf(ImageStretches(inset, side - inset)),
+            ImageContent(inset, inset, side - inset, side - inset),
+        )
+        Ring.entries.forEach { ring ->
+            // Only Dutch roads: the red and the yellow shield.
+            listOf(Kind.RED, Kind.YELLOW).forEach { kind ->
+                val (bitmap, left) = ringPlate(ring, kind.colors(palette), palette.white, density)
+                style.addImage(
+                    "${kind.image}-${ring.key}",
+                    bitmap,
+                    false,
+                    // Only the number's part grows; in height only above and below the word, so it keeps its shape.
+                    // These bands must lie within the content, or the map cannot fit the image and leaves it out.
+                    listOf(ImageStretches(left + inset, left + side - inset)),
+                    listOf(
+                        ImageStretches(inset, inset + density),
+                        ImageStretches(side - inset - density, side - inset),
+                    ),
+                    ImageContent(left + inset, inset, left + side - inset, side - inset),
+                )
+            }
+        }
+        val spindle = spindle(palette.white, density)
+        val margin = SPINDLE_MARGIN_DP * density
+        style.addImage(
+            SPINDLE,
+            spindle,
+            false,
+            listOf(ImageStretches(margin, spindle.width - margin)),
+            listOf(ImageStretches(inset, side - inset)),
+            ImageContent(margin, inset, spindle.width - margin, side - inset),
         )
     }
+
+    private fun blank(width: Float, density: Float): Bitmap =
+        Bitmap
+            .createBitmap(ceil(width).toInt(), (PLATE_DP * density).toInt(), Bitmap.Config.ARGB_8888)
+            .apply { this.density = (density * 160).toInt() }
+
+    private fun plate(colors: ShieldColors, density: Float): Bitmap =
+        blank(PLATE_DP * density, density).also {
+            Canvas(it).drawPlate(RectF(0f, 0f, it.width.toFloat(), it.height.toFloat()), colors, density)
+        }
+
+    /** A number's shield with the ring to its left; also where that shield starts. */
+    internal fun ringPlate(
+        ring: Ring,
+        number: ShieldColors,
+        plate: ShieldColors,
+        density: Float,
+    ): Pair<Bitmap, Float> {
+        val text = wordPaint(plate, density)
+        val side = PLATE_DP * density
+        val word = text.measureText(ring.text)
+        if (ring == Ring.CITY) {
+            // Two signs side by side: the spindle and the number.
+            val width = word + 2 * SPINDLE_MARGIN_DP * density
+            val left = ceil(width + density)
+            val bitmap = blank(left + side, density)
+            val canvas = Canvas(bitmap)
+            canvas.drawSpindle(width, plate, density)
+            canvas.drawWord(ring.text, SPINDLE_MARGIN_DP * density, text)
+            canvas.drawPlate(RectF(left, 0f, left + side, side), number, density)
+            return bitmap to left
+        }
+        // One white plate, the number's shield inside it on the right.
+        val left = ceil(word + 2 * WORD_MARGIN_DP * density)
+        val bitmap = blank(left + side, density)
+        val canvas = Canvas(bitmap)
+        canvas.drawPlate(RectF(0f, 0f, left + side, side), plate, density)
+        val ringed = EDGE_DP * density
+        canvas.drawPlate(RectF(left, ringed, left + side - ringed, side - ringed), number, density)
+        canvas.drawWord(ring.text, WORD_MARGIN_DP * density, text)
+        return bitmap to left
+    }
+
+    private fun spindle(colors: ShieldColors, density: Float): Bitmap {
+        val width = wordPaint(colors, density).measureText(Ring.CITY.text) + 2 * SPINDLE_MARGIN_DP * density
+        return blank(width, density).also { Canvas(it).drawSpindle(it.width.toFloat(), colors, density) }
+    }
+
+    private fun wordPaint(colors: ShieldColors, density: Float) =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colors.text.toArgb()
+            textSize = WORD_DP * density
+            typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun Canvas.drawWord(word: String, x: Float, paint: Paint) {
+        val capitals = Rect().also { paint.getTextBounds("R", 0, 1, it) }
+        drawText(word, x, (height + capitals.height()) / 2f, paint)
+    }
+
+    private fun Canvas.drawPlate(at: RectF, colors: ShieldColors, density: Float) {
+        val radius = RADIUS_DP * density
+        val edge = EDGE_DP * density
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = colors.border.toArgb()
+        drawRoundRect(at, radius, radius, paint)
+        paint.color = colors.background.toArgb()
+        val inside = RectF(at.left + edge, at.top + edge, at.right - edge, at.bottom - edge)
+        drawRoundRect(inside, radius - edge / 2, radius - edge / 2, paint)
+    }
+
+    /** The field of the city routes: straight sides, the top and bottom curved outwards. */
+    private fun Canvas.drawSpindle(width: Float, colors: ShieldColors, density: Float) {
+        val h = height.toFloat()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        fun shape(edge: Float) =
+            Path().apply {
+                val corner = h * SPINDLE_CORNER
+                moveTo(edge, corner + edge / 2)
+                quadTo(width / 2, 2 * edge - corner, width - edge, corner + edge / 2)
+                lineTo(width - edge, h - corner - edge / 2)
+                quadTo(width / 2, h + corner - 2 * edge, edge, h - corner - edge / 2)
+                close()
+            }
+        paint.color = colors.border.toArgb()
+        drawPath(shape(0f), paint)
+        paint.color = colors.background.toArgb()
+        drawPath(shape(EDGE_DP * density), paint)
+    }
+
+    private const val PLATE_DP = 18f
+    private const val RADIUS_DP = 3f
+    private const val EDGE_DP = 1.2f
+    private const val WORD_DP = 10f
+    private const val WORD_MARGIN_DP = 4f
+    private const val SPINDLE_MARGIN_DP = 5f
+
+    /** How far down the sides of the spindle start, as a part of its height. */
+    private const val SPINDLE_CORNER = 0.2f
 }
