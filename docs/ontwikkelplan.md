@@ -1017,3 +1017,10 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - **Halloween:** de geluiden zijn een spookhuis met meerdere lagen: theremin, valse speeldoos, kerkorgel en wind, met per melding iets eigens (gillende violen bij een flitser, een wolf bij politie, donder bij een ongeluk, een krakende deur bij een afsluiting, een uil bij een melding, hartslag bij te hard rijden). Ze duren hooguit 1,5 seconde (was 1,15).
 - **Kerst en Winterwonderland, geluid:** ook in lagen. Kerst: handbellen, glazen ballen en een voorbijdravende arrenslee, met per melding iets eigens (celesta, koor, buisklokken, kerkklok bij een ongeluk, hamertjes bij wegwerk, "ho ho ho" bij een file, rendierhoeven bij te hard rijden). Winterwonderland heeft een eigen klank `winter` in plaats van de speeldoos: een ijzige speeldoos met glasklank, gierende wind en bellen in de verte, met ijspegels, krakend ijs, voetstappen in de sneeuw en schaatsen.
 - **Winterwonderland, vervolg:** de sneeuw op het blok met recente bestemmingen werd bovenaan afgesneden door het scrollvak; opgelost (ook voor de slinger van Kerst). Op de kaart valt nu af en toe een sneeuwbui van ongeveer een halve minuut, met een tot twee minuten droog ertussen (`mapOverlay`, stijl `winter`). Niet in Android Auto en niet als animaties uit staan; uit te zetten met "Versieringen van het thema".
+
+### 2026-12-23 — Release 0.3.1: opstartscherm met jingle, plekken op de kaart, app-icoon per thema, themaronde
+
+- Bij het openen van de app verschijnt het witte logo op Brumi-paars, met de jingle van de opdrachtgever (2,5 s, `res/raw/brumi_jingle.wav`). De kaart laadt er intussen achter; een tik slaat het scherm over. Het is voor elk thema gelijk, want het hoort bij het merk.
+- Het sluit aan op het startvenster dat Android 12 en later zelf tonen: dat heeft nu dezelfde kleur en hetzelfde logo.
+- Geen jingle met "Geluid uit" in Brumi, met de telefoon op stil of trillen, of tijdens een gesprek; het scherm duurt dan 1,2 s. Muziek wordt tijdens de jingle zachter.
+- Het scherm blijft weg tijdens een rit, als een andere app een adres doorgeeft, en als de app nog open stond en alleen weer naar voren komt.
