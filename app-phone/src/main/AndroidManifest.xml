@@ -25,6 +25,7 @@
         android:theme="@style/Theme.Brumi">
         <activity
             android:name=".BrumiActivity"
+            android:theme="@style/Theme.Brumi.Start"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">

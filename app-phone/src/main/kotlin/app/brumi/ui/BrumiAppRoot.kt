@@ -80,17 +80,25 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object ArrivalDest
 
-/** Applies the chosen theme (with automatic day/night) and hosts the phone screens. */
+/**
+ * Applies the chosen theme (with automatic day/night) and hosts the phone screens. [startBarsDark]:
+ * whether the start screen that still lies on top is dark behind the system bars; null without one.
+ */
 @Composable
-fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
+fun BrumiAppRoot(themes: ThemeRegistry, startBarsDark: Boolean? = null, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
     CompositionLocalProvider(LocalMapHidden provides settings.mapHidden, LocalMapPois provides settings.mapPois) {
-        PhoneScreens(themes, settings, appViewModel)
+        PhoneScreens(themes, settings, startBarsDark, appViewModel)
     }
 }
 
 @Composable
-private fun PhoneScreens(themes: ThemeRegistry, settings: AppSettings, appViewModel: AppViewModel) {
+private fun PhoneScreens(
+    themes: ThemeRegistry,
+    settings: AppSettings,
+    startBarsDark: Boolean?,
+    appViewModel: AppViewModel,
+) {
     val spec =
         themes[settings.themeId]
             .let { if (settings.satellite) it.withImagery() else it }
@@ -99,7 +107,7 @@ private fun PhoneScreens(themes: ThemeRegistry, settings: AppSettings, appViewMo
     // The warnings sound in the theme's instrument, also while the screen is off.
     LaunchedEffect(spec.sound) { appViewModel.useSoundStyle(spec.sound) }
 
-    SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)
+    SystemBarsFollowTheme(startBarsDark ?: spec.variant(isNight).colors.isDark)
     BrumiTheme(spec, isNight) {
         val update by appViewModel.availableUpdate.collectAsStateWithLifecycle()
         update?.let { newer ->

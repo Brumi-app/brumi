@@ -22,6 +22,8 @@ import app.brumi.core.theme.tokens.MatrixStyle
 import app.brumi.core.theme.tokens.ReportTileStyle
 import app.brumi.core.theme.tokens.ShapeSpec
 import app.brumi.core.theme.tokens.SpeedSignStyle
+import app.brumi.core.theme.tokens.StartLook
+import app.brumi.core.theme.tokens.StartPattern
 import app.brumi.core.theme.tokens.SurfaceEffect
 import app.brumi.core.theme.tokens.Texture
 import app.brumi.core.theme.tokens.ThemeColors
@@ -30,6 +32,9 @@ import app.brumi.core.theme.tokens.ThemeShapes
 import app.brumi.core.theme.tokens.ThemeVariant
 import app.brumi.core.theme.tokens.Topping
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Reads text files of the theme packages. In the app this reads from assets; in tests from disk. */
 fun interface ThemeFileSource {
@@ -105,7 +110,26 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             sound =
                 SoundStyle.fromKey(dto.sound)
                     ?: throw ThemePackageException("Theme '$id': unknown sound '${dto.sound}'"),
+            start = dto.appIcon?.let { start(it, id) } ?: StartLook.Brand,
         )
+    }
+
+    private fun start(icon: JsonObject, id: String): StartLook {
+        fun text(key: String) = icon[key]?.jsonPrimitive?.content
+        val background = icon["background"] ?: throw ThemePackageException("Theme '$id': appIcon without background")
+        val colors =
+            if (background is JsonArray) {
+                background.map {
+                    it.jsonPrimitive.content
+                }
+            } else {
+                listOf(background.jsonPrimitive.content)
+            }
+        val pattern =
+            text("pattern")?.let {
+                StartPattern.fromKey(it) ?: throw ThemePackageException("Theme '$id': unknown pattern '$it'")
+            }
+        return StartLook(colors.map(::color), pattern, text("patternColor")?.let(::color) ?: Color.Transparent)
     }
 
     private inline fun <reified T> decode(path: String): T =

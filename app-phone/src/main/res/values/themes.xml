@@ -6,4 +6,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Until the activity draws: the same purple as the start screen, so opening the app never flashes. -->
+    <style name="Theme.Brumi.Start">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+    </style>
 </resources>

@@ -6,6 +6,7 @@ import app.brumi.core.model.SoundStyle
 import app.brumi.core.theme.icons.ThemeIcons
 import app.brumi.core.theme.slots.ThemeSlots
 import app.brumi.core.theme.tokens.MapDecor
+import app.brumi.core.theme.tokens.StartLook
 import app.brumi.core.theme.tokens.SurfaceEffect
 import app.brumi.core.theme.tokens.Texture
 import app.brumi.core.theme.tokens.ThemeFonts
@@ -50,6 +51,8 @@ data class ThemeSpec(
     /** The instrument the warning sounds are played on. */
     val sound: SoundStyle = SoundStyle.STUDIO,
     val topping: Topping = Topping.None,
+    /** The start screen while the app opens; the same by day and by night, like the app icon. */
+    val start: StartLook = StartLook.Brand,
 ) {
     fun variant(night: Boolean): ThemeVariant = if (night) this.night else day
 
