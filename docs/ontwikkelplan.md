@@ -1025,3 +1025,11 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Het sluit aan op het startvenster dat Android 12 en later zelf tonen: dat krijgt dezelfde kleur en hetzelfde logo, ook per thema, en daarna komt het patroon op. Direct na een update is dat venster één keer nog paars. Op Android 8 tot en met 11 blijft het effen paars.
 - Geen jingle met "Geluid uit" in Brumi, met de telefoon op stil of trillen, of tijdens een gesprek; het scherm duurt dan 1,2 s. Muziek wordt tijdens de jingle zachter.
 - Het scherm blijft weg tijdens een rit, als een andere app een adres doorgeeft, en als de app nog open stond en alleen weer naar voren komt.
+
+### 2026-12-24 — Navigatiemelding bovenaan met knoppen, scherm feller bij een instructie
+
+- **Plek:** de melding stond tussen de stille meldingen onderaan. Ze heeft nu een eigen kanaal met normale prioriteit (`trip`), nog steeds zonder geluid of trilling, en vraagt op Android 16 en later om de plek voor live-updates, met de afstand tot de volgende afslag als label in de statusbalk. Of de melding die plek krijgt, bepaalt Android. Daarvoor mag ze daar geen eigen achtergrondkleur hebben; de pijl staat nu in een paars rondje.
+- **Knoppen:** "Melden" opent de rit met het meldpaneel, ook als het menu open stond of de rit in de auto gestart is. "Stoppen" stopt de rit overal; het beginscherm biedt dan "Rit hervatten?" aan.
+- Eindigt de rit terwijl het menu of een zoekscherm eroverheen ligt (via de melding of de auto), dan gaat de app naar het beginscherm. Eerst bleef het ritmenu staan.
+- **Hapering bij het plannen:** het vergelijken van de bochtige route met de snelste gebeurde op de hoofddraad en kon het scherm even laten haperen. Dat gebeurt nu op de achtergrond, ook voor de auto.
+- **Scherm feller bij een instructie:** zolang de instructie groot in beeld staat (vanaf 500 m voor de afslag, op de snelweg 2 km, of opengetikt) is het scherm een stap feller; daarna gaat het terug naar de helderheid van de telefoon. In het donker is de stap klein, en een scherm dat al fel is blijft zoals het is. Uit te zetten bij Menu → Weergave → Dag en nacht. Alleen op de telefoon, niet in Android Auto.

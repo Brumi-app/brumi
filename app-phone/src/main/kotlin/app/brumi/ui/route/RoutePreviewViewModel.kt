@@ -40,6 +40,7 @@ import app.brumi.trip.TripRepository
 import app.brumi.trip.VehicleEnergyStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalTime
 import javax.inject.Inject
@@ -244,10 +246,16 @@ class RoutePreviewViewModel
             viewModelScope.launch {
                 val level = options.curvyLevel
                 val found = mutableMapOf(level to planner.curvy(from, to, options, level))
-                var differs = found[level]?.let { RoutePlanner.worthOffering(fastest, it) } == true
+
+                // Two long routes point by point: too much for the main thread, which has the map to move.
+                suspend fun worthIt(level: CurvyLevel) =
+                    withContext(Dispatchers.Default) {
+                        found[level]?.let { RoutePlanner.worthOffering(fastest, it) } == true
+                    }
+                var differs = worthIt(level)
                 if (!differs && level != CurvyLevel.EXTREME) {
                     found[CurvyLevel.EXTREME] = planner.curvy(from, to, options, CurvyLevel.EXTREME)
-                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.worthOffering(fastest, it) } == true
+                    differs = worthIt(CurvyLevel.EXTREME)
                 }
                 if (!differs) return@launch
                 // Only offered: the preview stays on the ordinary choices until the driver opens the tab.

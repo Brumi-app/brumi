@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -148,7 +149,7 @@ class PhoneCarBridge
             val curvy = CurvyLevel.valueOf(level.id)
             settings.setCurvyLevel(curvy)
             val route = planner.curvy(p.from, p.to, settings.settings.first().routeOptions, curvy) ?: return null
-            if (!RoutePlanner.worthOffering(fastest, route)) return null
+            if (!withContext(Dispatchers.Default) { RoutePlanner.worthOffering(fastest, route) }) return null
             preferences = preferences + (route to RoutePreference.CURVY)
             val detail = listOfNotNull(curvy.label, RoutePlanner.curvinessLabel(fastest, route)).joinToString(" · ")
             return CarRouteChoice("Bochtig", route, detail)

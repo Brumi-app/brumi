@@ -98,6 +98,8 @@ data class AppSettings(
     val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
     /** Lane arrows before junctions (and the closer map that comes with them). */
     val laneGuidance: Boolean = true,
+    /** The screen somewhat brighter while an instruction is shown large. */
+    val brightInstructions: Boolean = true,
     /** Per kind of warning: on the map or not, and what the driver hears. */
     val warnings: WarningPrefs = WarningPrefs(),
     /** Thuis, Werk and the driver's own places, in the driver's order. */
@@ -160,6 +162,7 @@ class SettingsRepository
                                 ?: VoiceDetail.NORMAL,
                         warnings = p[WARNINGS]?.let(WarningPrefs::decode) ?: WarningPrefs(),
                         laneGuidance = p[LANE_GUIDANCE] ?: true,
+                        brightInstructions = p[BRIGHT_INSTRUCTIONS] ?: true,
                         curvyLevel =
                             p[CURVY_LEVEL]?.let { v ->
                                 app.brumi.core.data.routing.CurvyLevel.entries
@@ -212,6 +215,10 @@ class SettingsRepository
                 it[SPOKEN] = mode.detail != null
                 mode.detail?.let { d -> it[VOICE_DETAIL] = d.name }
             }
+        }
+
+        suspend fun setBrightInstructions(on: Boolean) {
+            store.edit { it[BRIGHT_INSTRUCTIONS] = on }
         }
 
         suspend fun setLaneGuidance(on: Boolean) {
@@ -453,6 +460,7 @@ class SettingsRepository
             val THEME_ID = stringPreferencesKey("theme_id")
             val DAY_NIGHT = stringPreferencesKey("day_night_mode")
             val SPOKEN = booleanPreferencesKey("spoken_instructions")
+            val BRIGHT_INSTRUCTIONS = booleanPreferencesKey("bright_instructions")
             val LANE_GUIDANCE = booleanPreferencesKey("lane_guidance")
             val AVOID_MOTORWAYS = booleanPreferencesKey("avoid_motorways")
             val AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")

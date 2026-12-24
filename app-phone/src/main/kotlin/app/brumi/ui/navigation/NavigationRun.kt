@@ -1037,6 +1037,7 @@ class NavigationRun(
                 eta.remainingMinutes,
             )} · aankomst ${eta.arrivalTime}",
             iconKey = u.state.instruction.maneuver.iconKey,
+            distance = Format.distance(u.state.instruction.distanceMeters),
         )
     }
 
