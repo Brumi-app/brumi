@@ -25,7 +25,6 @@ De opdrachtgever heeft voor deze drie nog geen toestemming gegeven om samen te v
 
 ### Wacht op de opdrachtgever
 
-- **Tagregel:** de ruleset "Allow tags only by JerVoo" heeft na de verhuizing een lege bypass-lijst. Niemand kan nu een versietag maken, dus er kan geen release uit. De opdrachtgever moet de uitzondering herstellen of goedkeuren dat jij dat doet.
 - **Serverupdate** voor PR #78.
 - **Navigatiemelding op Android 17:** staat ze bovenaan en is de afstand in de statusbalk te zien? Zo niet, dan kan de paarse achtergrond terug. Die is weggehaald omdat Android een melding met eigen achtergrondkleur geen live-plek geeft.
 - **Aankomsttijd:** of het eigen tempo op de weg klopt. In de simulatie is het niet te zien, want die volgt de planning.
@@ -101,7 +100,7 @@ Alleen als de opdrachtgever erom vraagt.
 
 1. Zet een kop "Release x.y.z: …" in het logboek en in de PR-titel.
 2. Wacht op groene controles en voeg samen met een merge-commit (`gh pr merge <nr> --merge`).
-3. De CI-taak "tag" faalt door de tagregel; dat is bekend. Zet zelf een geannoteerde tag op de merge-commit en push die: `git tag -a vX.Y.Z -m "Brumi X.Y.Z" <commit> && git push origin vX.Y.Z`. Dat kan pas als de tagregel hersteld is (zie boven).
+3. De ruleset "Allow tags only by JerVoo" laat alleen het account `JerVoo` en de GitHub-app Claude tags maken; andere accounts, ook beheerders, niet. De CI-taak "tag" draait als `github-actions` en faalt daarom: dat is bekend, en samenvoegen maakt dus niet vanzelf een release. Zet met een toegestaan account zelf een geannoteerde tag op de merge-commit en push die: `git tag -a vX.Y.Z -m "Brumi X.Y.Z" <commit> && git push origin vX.Y.Z`.
 4. `release.yml` bouwt en publiceert de APK. Vervang daarna de tekst van de release (`gh release edit vX.Y.Z --notes-file …`) door korte regels in gewoon Nederlands, elk beginnend met `* `. **De app toont deze regels aan de gebruiker.**
 5. Installeer de release op de telefoon.
 
