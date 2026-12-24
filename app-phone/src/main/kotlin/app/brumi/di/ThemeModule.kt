@@ -59,5 +59,5 @@ object ThemeModule {
             GitHubUpdateCheck(GITHUB_REPO, http)
         }
 
-    private const val GITHUB_REPO = "JerVoo/brumi"
+    private const val GITHUB_REPO = "Brumi-app/brumi"
 }

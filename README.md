@@ -18,7 +18,7 @@ speed cameras and community reports. It runs on your phone and in your car throu
 ## Download
 
 - **Releases:** every merge to `main` that passes the checks gets the next version tag (`v0.1.5`, `v0.1.6`, …)
-  and a signed APK under [Releases](https://github.com/JerVoo/brumi/releases). Label a pull request
+  and a signed APK under [Releases](https://github.com/Brumi-app/brumi/releases). Label a pull request
   `release:minor` or `release:major` to raise that part of the version instead of the patch number.
 
 Allow installing from unknown sources on your phone to install an APK.
