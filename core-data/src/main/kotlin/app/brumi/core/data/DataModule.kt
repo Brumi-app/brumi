@@ -142,7 +142,8 @@ object DataModule {
     fun trafficFeed(
         endpoints: ServiceEndpoints,
         http: JsonHttp,
-    ): TrafficFeed = BrumiTraffic(endpoints.brumiUrl, http)
+        settings: SettingsRepository,
+    ): TrafficFeed = BrumiTraffic(endpoints.brumiUrl, http, settings)
 
     @Provides
     @Singleton

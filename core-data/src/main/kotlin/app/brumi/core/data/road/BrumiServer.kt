@@ -58,6 +58,9 @@ interface TrafficFeed {
 
     /** Closures and roadworks in the box (west, south, east, north). */
     suspend fun closures(west: Double, south: Double, east: Double, north: Double): List<RoadClosure> = emptyList()
+
+    /** Tells whether the incident [id] ([TrafficEvent.votable]) was still there when passing it. */
+    suspend fun vote(id: String, stillThere: Boolean) = Unit
 }
 
 /**
@@ -133,6 +136,7 @@ class BrumiReports(
 class BrumiTraffic(
     baseUrl: String,
     private val http: JsonHttp,
+    private val settings: SettingsRepository,
 ) : TrafficFeed {
     private val base = baseUrl.trimEnd('/')
     override val available: Boolean = base.isNotEmpty()
@@ -159,6 +163,17 @@ class BrumiTraffic(
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
         return BrumiServer.parseClosures(http.get("$base/v1/traffic/closures?bbox=$box&jams=1"))
+    }
+
+    override suspend fun vote(id: String, stillThere: Boolean) {
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
+        val body =
+            buildJsonObject {
+                put("id", id)
+                put("stillThere", stillThere)
+            }
+        val device = mapOf(BrumiServer.DEVICE_HEADER to settings.deviceId())
+        http.post("$base/v1/traffic/events/vote", body.toString(), device)
     }
 }
 
@@ -220,6 +235,7 @@ object BrumiServer {
                     lengthMeters = x.double("lengthMeters") ?: 0.0,
                     point = GeoPoint(x.double("lat") ?: 0.0, x.double("lon") ?: 0.0),
                     until = x["end"]?.jsonPrimitive?.longOrNull,
+                    votable = x["votable"]?.jsonPrimitive?.content == "true",
                 )
             }
         val portals =

@@ -20,7 +20,6 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadClosure
-import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
 import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
@@ -37,12 +36,14 @@ import app.brumi.core.navigation.Alert
 import app.brumi.core.navigation.AlertSound
 import app.brumi.core.navigation.AlternativeAdvice
 import app.brumi.core.navigation.AlternativesAhead
+import app.brumi.core.navigation.DrivingPace
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.LocationFix
 import app.brumi.core.navigation.MatrixAlerts
 import app.brumi.core.navigation.NavigationEngine
 import app.brumi.core.navigation.NavigationUpdate
+import app.brumi.core.navigation.PassedQuestion
 import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.navigation.RouteSimulator
 import app.brumi.core.navigation.TrackReplay
@@ -136,6 +137,9 @@ class NavigationRun(
     /** Speed limits and lanes being fetched for the route followed now. */
     private val routeJobs = mutableListOf<Job>()
     private var engine: NavigationEngine? = null
+
+    /** The driver's own pace on this trip, for the arrival time; a new route keeps it. */
+    private val pace = DrivingPace()
     private var voice: VoiceGuide? = null
     private var rerouting = false
 
@@ -152,7 +156,7 @@ class NavigationRun(
     private var roadJob: Job? = null
     private val alerts = HazardAlerts()
     private val matrixAlerts = MatrixAlerts()
-    private var pendingQuestion: RoadReport? = null
+    private var pendingQuestion: PassedQuestion? = null
 
     /** The next stop, offered to skip: the driver went past it without stopping and the route turns back to it. */
     private var skipOffer: Place? = null
@@ -220,7 +224,7 @@ class NavigationRun(
 
     private fun follow(route: Route) {
         passedStops = 0
-        val e = NavigationEngine(route)
+        val e = NavigationEngine(route, pace = pace)
         engine = e
         voice = VoiceGuide(route, current.value.voiceDetail)
         // Limits and lanes of a route that was just replaced are no longer worth waiting for.
@@ -246,6 +250,7 @@ class NavigationRun(
                 }
             }
         e.delayAhead = ::extraDelay
+        e.inJam = { at -> ahead.traffic.jams.any { at in it.startAlongMeters..it.endAlongMeters } }
         ahead.pointAt = e::pointAlong
         ahead.line = route.points
         ahead.signsAt = { e.speedProfile?.signsAt(it) ?: true }
@@ -716,10 +721,10 @@ class NavigationRun(
         rerouting = true
         lastReroute = now
         val minutesBefore =
-            _state.value.update
-                ?.state
-                ?.eta
-                ?.remainingMinutes
+            // By plan, like the new route: the driver's own pace is no reason to call either one longer.
+            _state.value.update?.distanceAlongMeters?.let { along ->
+                engine?.route?.let { ((remainingSeconds(it, along) + extraDelay(along)) / 60).roundToInt() }
+            }
         scope.launch {
             try {
                 val options = tripOptions()
@@ -773,7 +778,7 @@ class NavigationRun(
         if (q != null && askNow && pendingQuestion == null && _state.value.toast == null) {
             pendingQuestion = q
             ahead.answered += q.id
-            _state.update { it.copy(toast = ToastMessage("${q.type.label} nog aanwezig?", "Staat er nog", "Weg")) }
+            _state.update { it.copy(toast = ToastMessage("${q.label} nog aanwezig?", "Staat er nog", "Weg")) }
         }
     }
 
@@ -984,12 +989,12 @@ class NavigationRun(
         pendingQuestion?.let { answer(it, stillThere = false) }
     }
 
-    private fun answer(q: RoadReport, stillThere: Boolean) {
+    private fun answer(q: PassedQuestion, stillThere: Boolean) {
         pendingQuestion = null
         toast(ToastMessage(if (stillThere) "Bedankt, melding bevestigd" else "Bedankt, we laten het anderen weten"))
         scope.launch {
             try {
-                reports.confirm(q.id, stillThere)
+                if (q.fromRoadAuthority) trafficFeed.vote(q.id, stillThere) else reports.confirm(q.id, stillThere)
             } catch (_: ServiceException) {
                 // A lost vote is not worth bothering the driver with.
             }

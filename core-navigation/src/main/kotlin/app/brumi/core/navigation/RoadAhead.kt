@@ -21,6 +21,13 @@ import kotlin.math.roundToInt
 /** A matrix sign ahead: [key] tells signs apart, [limitKmh] is what it shows (null: no speed). */
 data class NextSign(val key: String, val limitKmh: Int?)
 
+/** Something just passed that may be gone by now: a driver's report, or an incident from the road authority. */
+data class PassedQuestion(
+    val id: String,
+    val label: String,
+    val fromRoadAuthority: Boolean = false,
+)
+
 /** What the screen shows about the road ahead at one moment. */
 data class AheadState(
     val hazard: Hazard? = null,
@@ -35,8 +42,8 @@ data class AheadState(
     /** The next matrix sign ahead with the limit it shows (lowest over the lanes), for the warning tone. */
     val nextSign: NextSign? = null,
     val sectionCheck: SectionCheck? = null,
-    /** A driver report we just passed: ask whether it is still there. */
-    val question: RoadReport? = null,
+    /** A report or incident we just passed: ask whether it is still there. */
+    val question: PassedQuestion? = null,
     val delayMinutes: Int = 0,
     /** Reports, incidents and gantries a little ahead, to draw on the map where they are. */
     val marks: List<MapMark> = emptyList(),
@@ -181,10 +188,16 @@ class RoadAhead(
             if (!askConfirmation) {
                 null
             } else {
-                visibleReports
-                    .filter { alongMeters - it.alongMeters in QUESTION_FROM..QUESTION_TO }
-                    .map { it.report }
-                    .firstOrNull { it.fromDriver && it.id !in own && it.id !in answered }
+                val passed = QUESTION_FROM..QUESTION_TO
+                val fromDrivers =
+                    visibleReports
+                        .filter { alongMeters - it.alongMeters in passed && it.report.fromDriver }
+                        .map { PassedQuestion(it.report.id, it.report.type.label) }
+                val incidents =
+                    traffic.events
+                        .filter { alongMeters - it.alongMeters in passed && it.votable }
+                        .map { PassedQuestion(it.id, it.description, fromRoadAuthority = true) }
+                (fromDrivers + incidents).firstOrNull { it.id !in own && it.id !in answered }
             }
 
         val ahead = { at: Double, reachMeters: Double -> at - alongMeters in -MARK_BEHIND..reachMeters }

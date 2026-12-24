@@ -35,6 +35,12 @@ class ReportService(
         return digest.joinToString("") { "%02x".format(it) }.take(32)
     }
 
+    /** The key of a device that may vote on incidents; refused once its reports are no longer trusted. */
+    fun voter(deviceId: String?): String =
+        deviceKey(deviceId).also {
+            if (store.trust(it) <= MIN_TRUST) throw ReportRefused(403, "Je meldingen worden tijdelijk niet geaccepteerd")
+        }
+
     fun create(deviceId: String?, new: NewReport): ReportDto {
         val device = deviceKey(deviceId)
         val kind = ReportKind.fromKey(new.type) ?: throw ReportRefused(400, "Onbekend meldtype")

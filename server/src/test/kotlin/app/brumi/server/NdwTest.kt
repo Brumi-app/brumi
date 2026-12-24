@@ -141,6 +141,65 @@ class NdwTest {
         assertEquals(listOf("werk"), traffic.closures(BBox(5.0, 52.0, 5.3, 52.2), jams = true).map { it.type })
     }
 
+    private val vehicle =
+        situations
+            .replace("<loc:pointByCoordinates>", "<loc:pointByCoordinates><loc:bearing>270</loc:bearing>")
+
+    @Test
+    fun `a vehicle on the other carriageway is not on the route`() {
+        val traffic = TrafficService { now }
+        val east = RouteLine(listOf(LatLon(52.09, 5.14), LatLon(52.09, 5.20)))
+        val west = RouteLine(listOf(LatLon(52.09, 5.20), LatLon(52.09, 5.14)))
+        traffic.update { it.copy(situations = Ndw.situations(vehicle.byteInputStream(), now)) }
+        assertEquals(emptyList(), traffic.along(east).events)
+        assertEquals(listOf("pech"), traffic.along(west).events.map { it.type })
+        // Without a direction (0): on both sides, better once too often than missed.
+        val unknown = vehicle.replace(">270<", ">0<")
+        traffic.update { it.copy(situations = Ndw.situations(unknown.byteInputStream(), now)) }
+        assertEquals(1, traffic.along(east).events.size)
+    }
+
+    @Test
+    fun `a vehicle that a driver did not find disappears for everyone`() {
+        var time = now
+        val traffic = TrafficService { time }
+        traffic.update { it.copy(situations = Ndw.situations(situations.byteInputStream(), now)) }
+        val route = RouteLine(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20)))
+
+        fun shown() = traffic.along(route).events.map { it.id }
+        assertEquals(listOf(false, true), traffic.along(route).events.map { it.votable })
+        // Roadworks are not for drivers to take away, and what is not there cannot be voted on.
+        assertTrue(!traffic.vote("R1", "a", stillThere = false))
+        assertTrue(!traffic.vote("nope", "a", stillThere = false))
+        assertTrue(traffic.vote("R2", "a", stillThere = false))
+        assertEquals(listOf("R1"), shown())
+        assertTrue(!traffic.area(BBox(5.1, 52.0, 5.2, 52.2)).contains("Pechgeval"))
+        // Someone else does see it.
+        traffic.vote("R2", "b", stillThere = true)
+        assertEquals(listOf("R1", "R2"), shown())
+        // The same driver voting twice counts once.
+        traffic.vote("R2", "a", stillThere = false)
+        assertEquals(listOf("R1", "R2"), shown())
+        traffic.vote("R2", "c", stillThere = false)
+        assertEquals(listOf("R1"), shown())
+        time += app.brumi.server.traffic.EventVotes.HIDDEN_MS
+        assertEquals(listOf("R1", "R2"), shown())
+    }
+
+    @Test
+    fun `an accident needs two drivers`() {
+        val traffic = TrafficService { now }
+        val at = listOf(LatLon(52.09, 5.12))
+        traffic.update {
+            it.copy(situations = listOf(app.brumi.server.traffic.Situation("a1", "ongeluk", "Ongeluk", at, null, null, votable = true)))
+        }
+        val route = RouteLine(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20)))
+        traffic.vote("a1", "a", stillThere = false)
+        assertEquals(1, traffic.along(route).events.size)
+        traffic.vote("a1", "b", stillThere = false)
+        assertEquals(0, traffic.along(route).events.size)
+    }
+
     @Test
     fun `the road of a measurement site from its name`() {
         assertEquals("A28", Ndw.roadOf("0281hrr0123ra"))
