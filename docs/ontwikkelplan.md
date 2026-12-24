@@ -1043,3 +1043,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 ### 2026-12-24 — Repository verhuisd naar `Brumi-app/brumi`
 
 - De repository staat nu onder de GitHub-organisatie `Brumi-app`. De updatecontrole in de app, het installatiescript voor Android Auto, de README en de tests wijzen naar het nieuwe adres. Al geïnstalleerde versies vragen nog het oude adres op; GitHub stuurt die door, zolang er onder `JerVoo` geen nieuwe repository met de naam `brumi` wordt gemaakt.
+
+### 2026-12-24 — Overdracht voorbereid
+
+- `docs/overdracht.md` beschrijft de stand, open werk, bouwen, uitbrengen, de server en valkuilen. Afspraken die alleen mondeling golden staan nu in `CLAUDE.md`; `AGENTS.md` verwijst andere agents daarheen. README's bijgewerkt waar ze niet meer klopten (aantal thema's, release-uitleg, satellietknop, Android Auto, serverinstellingen).
+- Het interne serveradres is uit `deploy/README.md` gehaald. Toegang en plaatsen van sleutels staan in `docs/overdracht-prive.md`, dat Git negeert.

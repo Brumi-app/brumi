@@ -13,6 +13,9 @@ Backend voor meldingen (fase 8) en live verkeer (fase 7). Kotlin + Ktor, Postgre
 - **Verkeer** (`/v1/traffic`): NDW open data, elke minuut ververst: incidenten, werk en afsluitingen
   (actueel beeld), matrixborden met posities uit het MSI-shapebestand, en snelheden van meetlussen voor files
   en vertraging. `POST /v1/traffic/along` geeft alles langs een route; `GET /v1/traffic/area` GeoJSON voor de kaart.
+  `POST /v1/traffic/events/vote` meldt dat een NDW-incident weg is; stemmen staan alleen in het geheugen.
+- **Plekken** (`/v1/places`): laadpalen en tankstations in een gebied of langs een route.
+- **Limieten** (`/v1/limits/conditional`): tijdsafhankelijke snelheidslimieten uit OpenStreetMap.
 - **Config** (`/v1/config`): kaart-, routeer- en zoekadressen voor de app.
 - **Beheer** (`/admin`): lijst met meldingen, "verloop nu" en "verwijder". Basic auth, gebruiker `admin`.
 
@@ -32,7 +35,7 @@ docker compose up --build       # met database; zet eerst een .env (zie docker-c
 
 Instellingen via omgevingsvariabelen, nooit in git: `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`,
 `DEVICE_SECRET` (verplicht in productie), `ADMIN_PASSWORD`, `PORT`, `IMPORT_TRAFFIC`, `TILES_URL`, `GLYPHS_URL`, `IMPORT_LIMITS`,
-`ROUTING_URL`, `SEARCH_URL`. Zonder `DATABASE_URL` blijven meldingen alleen in het geheugen.
+`ROUTING_URL`, `SEARCH_URL`, `CURVY_ROUTING_URL`, `VALHALLA_URL`, `TRAFFIC_TAR`, `DATA_DIR`, `IMPORT_CAMERAS`, `IMPORT_PLACES`. Zonder `DATABASE_URL` blijven meldingen alleen in het geheugen.
 
 De debug-app praat met `http://10.0.2.2:8080` (de computer achter de emulator); een release-build alleen met
 `BRUMI_SERVER_URL` uit `local.properties` of de omgeving. Zonder server staan melden en live verkeer uit.
