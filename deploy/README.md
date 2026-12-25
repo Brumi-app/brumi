@@ -66,4 +66,4 @@ beheerscherm `/admin` hoort alleen vanaf het eigen netwerk bereikbaar te zijn.
 
 ## Huidige installatie
 
-Homelab, VM 113 (10.10.20.113), achter Nginx Proxy Manager. Het adres staat als `BRUMI_SERVER_URL` in `local.properties`.
+Een eigen server van de opdrachtgever, achter Nginx Proxy Manager. Adres en toegang staan niet in deze openbare repository; zie `docs/overdracht.md`. De app krijgt het adres via `BRUMI_SERVER_URL`.

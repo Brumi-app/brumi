@@ -17,9 +17,8 @@ speed cameras and community reports. It runs on your phone and in your car throu
 
 ## Download
 
-- **Releases:** every merge to `main` that passes the checks gets the next version tag (`v0.1.5`, `v0.1.6`, …)
-  and a signed APK under [Releases](https://github.com/JerVoo/brumi/releases). Label a pull request
-  `release:minor` or `release:major` to raise that part of the version instead of the patch number.
+- **Releases:** signed APKs are under [Releases](https://github.com/Brumi-app/brumi/releases). A pushed version tag
+  (`v0.3.1`) builds and publishes one; see [`docs/overdracht.md`](docs/overdracht.md) for the steps (Dutch).
 
 Allow installing from unknown sources on your phone to install an APK.
 
@@ -39,13 +38,12 @@ Update the same way: an update through the app or a browser makes Android Auto r
 
 <p align="center"><img src="docs/images/classic.png" alt="Classic light, dark and night themes, arrival and a hazard with a reroute"></p>
 
-### 44 themes
+### 42 themes
 
 Every theme has its own colours, fonts, shapes and map style. Many also replace whole parts of the screen, such as
 the instruction card, the vehicle, the buttons or the report pop-ups. Each theme has a day and a night version.
 
-The **Satelliet** theme has the classic screens on aerial photos, with roads, names and the route on top. The
-photos are open government data: PDOK (Netherlands), Digitaal Vlaanderen and SPW (Belgium), geoportail.lu
+A **satellite** button puts aerial photos under any theme, with roads, names and the route on top. The photos are open government data: PDOK (Netherlands), Digitaal Vlaanderen and SPW (Belgium), geoportail.lu
 (Luxembourg), Geobasis NRW and LGLN (Germany), and Sentinel-2 cloudless by EOX elsewhere.
 
 <p align="center"><img src="docs/images/themes.png" alt="A selection of themes"></p>
@@ -90,12 +88,12 @@ photos are open government data: PDOK (Netherlands), Digitaal Vlaanderen and SPW
 
 ### Themes
 - **Classic:** light, dark and night, in the Brumi colours.
-- **Games and play:** Pixel RPG, Retro Arcade, Pinball, Board game, Building blocks, Comic book, Candy, Clay.
+- **Games and play:** Pixel RPG, Retro Arcade, Pinball, Board game, Retro PC, Building blocks, Comic book, Candy, Clay.
 - **Art and style:** Bauhaus, Memphis, Art Deco, Art Nouveau, Brutalism, Origami, Calligraphy, Tattoo, Graffiti,
   Film Noir.
 - **Materials and mood:** Treasure map, Pencil sketch, Chalkboard, Sidewalk chalk, Embroidery, Denim, Scrapbook,
   Model railway, E-ink, Steampunk.
-- **World and light:** Winter wonderland, Golden hour, Solarpunk, Mars rover, Cyberpunk, Neon tubes.
+- **World and light:** Winter wonderland, Golden hour, Solarpunk, Mars rover, Cyberpunk.
 - **Seasons and holidays:** Christmas, New Year's Eve, Spring, Summer, Autumn, Halloween.
 
 ### Privacy
@@ -131,8 +129,8 @@ Screen code never hard-codes a colour, shape, icon or font. A Gradle check (`che
 Themes decide only how things look, never when they appear. Every theme must pass contrast checks (WCAG 4.5:1 for
 text, 3:1 for graphics) by day and by night. Every theme is also rendered in screenshot tests on every pull request.
 
-Most themes are generated from the design data in the prototype with [`tools/gen_themes.py`](tools/gen_themes.py).
-The script derives a night version and adjusts colours until they meet the contrast requirements.
+Most themes started as output of [`tools/gen_themes.py`](tools/gen_themes.py), from the design data in the prototype,
+and were then refined by hand. Do not run the script over the existing packages: it would undo that work.
 
 ### Modules
 
@@ -175,6 +173,8 @@ The server and its data services have their own instructions: [`server/README.md
 
 ## Project documents
 
+- [`docs/overdracht.md`](docs/overdracht.md) — handover: current state, open work, building, releasing, pitfalls (Dutch).
+- [`CLAUDE.md`](CLAUDE.md) — rules and agreements for anyone working on the code (Dutch).
 - [`docs/ontwikkelplan.md`](docs/ontwikkelplan.md) — development plan: scope, architecture, phases and log (Dutch).
 - [`prototypes/telefoon.html`](prototypes/telefoon.html) and
   [`prototypes/android-auto.html`](prototypes/android-auto.html) — clickable prototypes, open them in a browser.

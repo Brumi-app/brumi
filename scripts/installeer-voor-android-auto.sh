@@ -15,7 +15,7 @@
 set -euo pipefail
 
 ADB="${ADB:-adb}"
-REPO="JerVoo/brumi"
+REPO="Brumi-app/brumi"
 
 if [ "${1:-}" = "--debug" ]; then
   apk="$(ls app-phone/build/outputs/apk/debug/*.apk | head -1)"

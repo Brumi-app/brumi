@@ -13,7 +13,7 @@ import org.junit.Test
 
 class UpdateCheckTest {
     private val server = MockWebServer()
-    private val check by lazy { GitHubUpdateCheck("JerVoo/brumi", JsonHttp(), server.url("/").toString()) }
+    private val check by lazy { GitHubUpdateCheck("Brumi-app/brumi", JsonHttp(), server.url("/").toString()) }
 
     @After
     fun tearDown() = server.shutdown()
@@ -38,9 +38,9 @@ class UpdateCheckTest {
                 MockResponse().setBody(
                     """[
                       {"tag_name":"v0.1.6","html_url":"https://r/v0.1.6","assets":[],
-                       "body":"## What's Changed\n* GPS verspringt niet meer by @JerVoo in https://github.com/JerVoo/brumi/pull/21\n"},
+                       "body":"## What's Changed\n* GPS verspringt niet meer by @JerVoo in https://github.com/Brumi-app/brumi/pull/21\n"},
                       {"tag_name":"v0.1.7","html_url":"https://r/v0.1.7","draft":false,
-                       "body":"## What's Changed\n* Eigen positie vloeiend by @JerVoo in https://github.com/JerVoo/brumi/pull/22\n\n**Full Changelog**: https://x",
+                       "body":"## What's Changed\n* Eigen positie vloeiend by @JerVoo in https://github.com/Brumi-app/brumi/pull/22\n\n**Full Changelog**: https://x",
                        "assets":[{"name":"notes.txt","browser_download_url":"https://x/notes.txt"},
                                  {"name":"Brumi-0.1.7.apk","browser_download_url":"https://x/Brumi-0.1.7.apk"}]},
                       {"tag_name":"v0.2.0-rc1","prerelease":true,"html_url":"https://r/rc","assets":[]},
@@ -60,7 +60,7 @@ class UpdateCheckTest {
                 ),
                 check.newerThan("0.1.5"),
             )
-            assertEquals("/repos/JerVoo/brumi/releases?per_page=20", server.takeRequest().path)
+            assertEquals("/repos/Brumi-app/brumi/releases?per_page=20", server.takeRequest().path)
         }
 
     @Test

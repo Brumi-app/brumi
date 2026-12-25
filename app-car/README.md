@@ -1,4 +1,5 @@
 # :app-car
 
-Android Auto layer (CarAppService, sessions, templates, map surface) arrives in phase 9.
-It reuses NavigationUiState from :core-navigation and the theme map palette from :core-theme.
+Android Auto: `BrumiCarAppService`, sessions and screens (`CarScreens.kt`, `CarNavigationScreen.kt`, `CarMenuScreens.kt`)
+and the themed map surface (`CarMapRenderer.kt`, `CarPanels.kt`). The car follows the same trip as the phone; the phone
+app provides it through `PhoneCarBridge` in `:app-phone`. Colours and shapes come from `:core-theme`.
