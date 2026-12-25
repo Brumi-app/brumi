@@ -23,8 +23,8 @@ De opdrachtgever communiceert in het Nederlands. Antwoord en schrijf documentati
 ## Afspraken met de opdrachtgever
 
 - **Vraag vooraf toestemming** voor samenvoegen naar `main`, een release en elke serverupdate. Een eerdere toestemming geldt niet voor de volgende keer.
-- Werk op een branch met een pull request; commit niet rechtstreeks op `main`.
-- Zet geen `Co-Authored-By`, sessielinks of "Generated with"-regels in commits en pull requests.
+- Werk op een branch met een merge request; commit niet rechtstreeks op `main`.
+- Zet geen `Co-Authored-By`, sessielinks of "Generated with"-regels in commits en merge requests.
 - Installeer na elke wijziging een testbuild op de telefoon van de opdrachtgever, niet tijdens een rit (zie `docs/overdracht.md`).
 - Maak geen schermafbeeldingen van die telefoon en noem geen inhoud van meldingen; gebruik de emulator.
 - Zet geen persoonlijke gegevens (e-mail, thuis- of werkadres, ritten) in de repository, issues of verzoeken aan externe diensten. De repository is openbaar: ook interne adressen en beveiligingszwakheden horen er niet in.
@@ -39,7 +39,7 @@ De opdrachtgever communiceert in het Nederlands. Antwoord en schrijf documentati
 - **Duitsland:** flitsers en politiecontroles worden daar niet getoond en kunnen niet gemeld worden (StVO § 23 lid 1c).
 - **Geen geheimen in de repository.** Sleutels via `local.properties`, omgevingsvariabelen of CI-secrets; `.gitignore` vanaf de eerste commit.
 - **Privacy:** geen herleidbare ritgeschiedenis op de server.
-- Elke fase eindigt met een build die op een echte telefoon draait; CI bouwt en test elke pull request (lint, unit tests, screenshottests per thema).
+- Elke fase eindigt met een build die op een echte telefoon draait; CI bouwt en test elke merge request (lint, unit tests, screenshottests per thema).
 
 ## Techniek (zie het plan voor de onderbouwing)
 
