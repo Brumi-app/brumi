@@ -4,6 +4,7 @@ import app.brumi.server.BBox
 import app.brumi.server.LatLon
 import app.brumi.server.RouteLine
 import app.brumi.server.headingDifference
+import app.brumi.server.reports.ReportRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,6 +39,8 @@ data class TrafficEvent(
     val lon: Double,
     /** Until when NDW expects it (epoch ms), when it says so. */
     val end: Long? = null,
+    /** Drivers can say it is gone (`/v1/traffic/events/vote`). */
+    val votable: Boolean = false,
 )
 
 /** A closure or roadworks in an area, shown on the map whether or not a route passes it. */
@@ -111,11 +114,30 @@ class TrafficService(
     private val state = AtomicReference(TrafficSnapshot())
     val snapshot: TrafficSnapshot get() = state.get()
 
+    private val votes = EventVotes(clock)
+
+    /** The situations to show: without those that drivers passed and did not find. */
+    private fun shown(s: TrafficSnapshot): List<Situation> = s.situations.filterNot(votes::gone)
+
+    /** A driver passed [id] and did or did not see it. False when there is no such (votable) situation now. */
+    fun vote(
+        id: String,
+        device: String,
+        stillThere: Boolean,
+    ): Boolean {
+        val s = snapshot.situations
+        if (s.none { it.id == id && it.votable }) return false
+        if (votes.tooMany(device)) throw ReportRefused(429, "Even geduld: je hebt al veel gemeld")
+        votes.vote(id, device, stillThere)
+        return true
+    }
+
     /** Whether a measurement site's speed is in the routing server's live traffic (see [LiveTraffic]). */
     var routed: (site: String) -> Boolean = { false }
 
     fun update(change: (TrafficSnapshot) -> TrafficSnapshot) {
-        state.updateAndGet { change(it).copy(updatedAt = clock()) }
+        val s = state.updateAndGet { change(it).copy(updatedAt = clock()) }
+        votes.keepOnly(s.situations.mapTo(HashSet()) { it.id })
     }
 
     fun along(route: RouteLine): TrafficAlong {
@@ -123,12 +145,18 @@ class TrafficService(
         // Only what lies near the route is worth measuring against its every segment.
         val box = route.bbox.grow(CORRIDOR)
         val events =
-            s.situations.mapNotNull { sit ->
+            shown(s).mapNotNull { sit ->
                 if (sit.line.first() !in box || sit.line.last() !in box) return@mapNotNull null
                 val first = route.project(sit.line.first())
                 val last = route.project(sit.line.last())
                 val onRoute = first.offset < CORRIDOR && (sit.line.size == 1 || last.offset < CORRIDOR)
-                val sameWay = sit.line.size == 1 || last.along >= first.along
+                // A single point lies on one carriageway; the other one is often within the corridor as well.
+                val sameWay =
+                    if (sit.line.size == 1) {
+                        sit.heading == null || headingDifference(sit.heading, first.bearing) < 90
+                    } else {
+                        last.along >= first.along
+                    }
                 if (!onRoute || !sameWay) return@mapNotNull null
                 val p = sit.line.first()
                 TrafficEvent(
@@ -140,6 +168,7 @@ class TrafficService(
                     p.lat,
                     p.lon,
                     sit.end,
+                    sit.votable,
                 )
             }.sortedBy { it.alongMeters }
 
@@ -222,7 +251,7 @@ class TrafficService(
     /** Closures and roadworks that start in [box]: at the start of their stretch, with their end when known. */
     /** [jams]: jams and accidents as well (apps from 0.2.4 on ask "jams=1"; older ones would show them as text). */
     fun closures(box: BBox, jams: Boolean = false): List<RoadClosureDto> =
-        snapshot.situations
+        shown(snapshot)
             .filter { (it.type in CLOSURE_TYPES || (jams && it.type in JAM_TYPES)) && it.line.first() in box }
             .map {
                 RoadClosureDto(
@@ -245,7 +274,7 @@ class TrafficService(
     ): String {
         val s = snapshot
         val features = mutableListOf<kotlinx.serialization.json.JsonObject>()
-        s.situations.filter { sit -> sit.line.any { it in box } }.forEach { sit ->
+        shown(s).filter { sit -> sit.line.any { it in box } }.forEach { sit ->
             features +=
                 feature(
                     if (sit.line.size > 1) "LineString" else "Point",

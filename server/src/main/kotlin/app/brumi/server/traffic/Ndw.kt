@@ -18,6 +18,10 @@ data class Situation(
     val line: List<LatLon>,
     val start: Long?,
     val end: Long?,
+    /** For a single point: the direction of traffic there, to tell the two carriageways apart. */
+    val heading: Double? = null,
+    /** Something that comes and goes (a vehicle, an obstacle, an accident): drivers can say it is gone. */
+    val votable: Boolean = false,
 )
 
 /** One matrix sign above one lane, with its position from the NDW MSI shapefile. */
@@ -85,6 +89,7 @@ object Ndw {
         var end: Long? = null
         val line = mutableListOf<LatLon>()
         var lat: Double? = null
+        var bearing: Double? = null
         var depth = 0
         val text = StringBuilder()
         while (r.hasNext()) {
@@ -101,6 +106,7 @@ object Ndw {
                             vehicle = null
                             start = null
                             end = null
+                            bearing = null
                             line.clear()
                         }
                     }
@@ -114,6 +120,8 @@ object Ndw {
                         "vehicleObstructionType" -> vehicle = value
                         "overallStartTime" -> start = time(value)
                         "overallEndTime" -> end = time(value)
+                        // 0 is what a source without a direction fills in.
+                        "bearing" -> bearing = value.toDoubleOrNull()?.takeIf { it > 0 }
                         "posList" ->
                             value
                                 .split(Regex("\\s+"))
@@ -131,7 +139,17 @@ object Ndw {
                             val type = reportType(recordType, cause, management, vehicle)
                             val active = (start == null || start <= now) && (end == null || end > now)
                             if (type != null && active && line.isNotEmpty() && id != null) {
-                                out += Situation(id, type.first, type.second, line.toList(), start, end)
+                                out +=
+                                    Situation(
+                                        id,
+                                        type.first,
+                                        type.second,
+                                        line.toList(),
+                                        start,
+                                        end,
+                                        heading = bearing.takeIf { line.size == 1 },
+                                        votable = recordType in VOTABLE,
+                                    )
                             }
                         }
                     }
@@ -142,6 +160,8 @@ object Ndw {
         r.close()
         return out
     }
+
+    private val VOTABLE = setOf("VehicleObstruction", "GeneralObstruction", "Accident")
 
     /** Maps a DATEX II record to an app report type and a short Dutch description; null = not shown. */
     internal fun reportType(record: String?, cause: String?, management: String?, vehicle: String?): Pair<String, String>? =

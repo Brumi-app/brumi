@@ -31,6 +31,8 @@ data class TrafficEvent(
     val point: GeoPoint,
     /** Until when the road authority expects it (epoch ms), when it says so. */
     val until: Long? = null,
+    /** Drivers can tell the server it is gone (a stopped vehicle, an obstacle), once they passed it. */
+    val votable: Boolean = false,
 )
 
 /** A closure or roadworks anywhere on the map, from the road authority (NDW). */

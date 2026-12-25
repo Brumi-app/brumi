@@ -59,6 +59,8 @@ data class UpcomingManeuver(
 class NavigationEngine(
     val route: Route,
     private val now: () -> LocalTime = { LocalTime.now() },
+    /** The driver's own pace; kept over a new route within the trip. */
+    private val pace: DrivingPace = DrivingPace(),
 ) {
     private val cumulative: DoubleArray =
         DoubleArray(route.points.size).also { c ->
@@ -110,6 +112,35 @@ class NavigationEngine(
 
     /** Extra travel time from jams still ahead (live traffic); added to the arrival time. */
     var delayAhead: (alongMeters: Double) -> Int = { 0 }
+
+    /** Whether a queue from the live traffic lies here: its delay is counted already, not once more as the driver's pace. */
+    var inJam: (alongMeters: Double) -> Boolean = { false }
+
+    /** The last fix on the route: its time and place, to see how long a stretch took. */
+    private var lastTimed: Pair<Long, Double>? = null
+    private var standingSeconds = 0.0
+
+    /** Compares the stretch since the last fix with its planned time. The simulator gives no times: nothing learnt. */
+    private fun learnPace(
+        fix: LocationFix,
+        along: Double,
+    ) {
+        val time = fix.timeMillis
+        val before = lastTimed
+        lastTimed = if (time != null && offRouteCount == 0) time to along else null
+        if (time == null || before == null || offRouteCount > 0) return
+        val seconds = (time - before.first) / 1_000.0
+        val meters = along - before.second
+        // A tunnel, a jump along the route or a fix just behind the last one says nothing about the pace.
+        if (seconds <= 0 || seconds > PACE_MAX_GAP_S || meters < -PACE_JITTER_M) return
+        if (meters > seconds * PACE_MAX_MPS) return
+        // Traffic lights are part of the journey; filling up or a break is not.
+        standingSeconds = if (fix.speedMps < PACE_STANDING_MPS) standingSeconds + seconds else 0.0
+        if (standingSeconds > PACE_MAX_STOP_S || inJam(along)) return
+        val leg = route.maneuvers.indexOfLast { it.shapeIndex <= segment }
+        val planned = (plannedSecondsFrom(before.second) - plannedSecondsFrom(along)).coerceAtLeast(0.0)
+        pace.drove(planned, seconds, motorwayLegs.getOrElse(leg) { false })
+    }
 
     /** Lane layouts placed on the route (distance along it); also arrive a moment after the route. */
     @Volatile
@@ -271,6 +302,7 @@ class NavigationEngine(
                 else -> offRouteCount + 1
             }
         val along = snap.along
+        learnPace(fix, along)
         val remaining = max(0.0, total - along)
 
         val current = route.maneuvers.lastOrNull { it.shapeIndex <= segment }
@@ -289,7 +321,7 @@ class NavigationEngine(
         val motorway = current != null && motorwayLegs[route.maneuvers.indexOf(current)]
         val laneSpot = if (onRoundabout != null) null else lanesFor(next, toNext, maneuverAlong, along, motorway)
         val delaySeconds = delayAhead(along)
-        val remainingSeconds = plannedSecondsFrom(along) + delaySeconds
+        val remainingSeconds = plannedSecondsFrom(along, atOwnPace = true) + delaySeconds
         val arrival = now().plusSeconds(remainingSeconds.toLong()).format(TIME)
         val state =
             NavigationUiState(
@@ -362,16 +394,14 @@ class NavigationEngine(
      * at the average speed of the whole route (which put "0 min" on the screen for the last minutes in town).
      * Without times per stretch, the share of the route's time.
      */
-    fun plannedSecondsFrom(along: Double): Double {
+    fun plannedSecondsFrom(
+        along: Double,
+        atOwnPace: Boolean = false,
+    ): Double {
         val legs = route.maneuvers
         if (legs.none { it.durationSeconds > 0 }) {
-            return if (total >
-                0
-            ) {
-                route.durationSeconds * max(0.0, total - along) / total
-            } else {
-                0.0
-            }
+            val factor = if (atOwnPace) pace.factor(onMotorway = false) else 1.0
+            return if (total > 0) route.durationSeconds * factor * max(0.0, total - along) / total else 0.0
         }
         var seconds = 0.0
         legs.forEachIndexed { i, leg ->
@@ -379,9 +409,10 @@ class NavigationEngine(
             val end =
                 legs.getOrNull(i + 1)?.let { cumulative[it.shapeIndex.coerceIn(0, cumulative.lastIndex)] } ?: total
             val length = end - start
+            val planned = leg.durationSeconds * if (atOwnPace) pace.factor(motorwayLegs[i]) else 1.0
             when {
-                along <= start -> seconds += leg.durationSeconds
-                along < end && length > 0 -> seconds += leg.durationSeconds * (end - along) / length
+                along <= start -> seconds += planned
+                along < end && length > 0 -> seconds += planned * (end - along) / length
             }
         }
         return seconds
@@ -447,6 +478,15 @@ class NavigationEngine(
 
         /** How far ahead along the route the heading looks. */
         const val BEARING_LOOK_AHEAD_METERS = 30.0
+
+        /** Fixes further apart than this say nothing about the pace. */
+        private const val PACE_MAX_GAP_S = 15.0
+        private const val PACE_JITTER_M = 5.0
+        private const val PACE_MAX_MPS = 70.0
+        private const val PACE_STANDING_MPS = 1.0
+
+        /** Standing still longer than this is a break, no traffic light. */
+        private const val PACE_MAX_STOP_S = 90.0
 
         const val OFF_ROUTE_METERS = 50.0
         const val OFF_ROUTE_FIXES = 3

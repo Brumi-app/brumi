@@ -55,6 +55,25 @@ class RoadAheadTest {
     }
 
     @Test
+    fun `an incident just passed is asked about when the server takes the answer`() {
+        fun event(votable: Boolean) =
+            TrafficEvent("v", ReportType.STOPPED_VEHICLE, "Stilstaand voertuig", 500.0, 0.0, nl, votable = votable)
+        val road = RoadAhead { false }
+        road.traffic = TrafficAlong(events = listOf(event(votable = true)))
+        assertNull(road.at(450.0, true, true).question)
+        assertEquals(
+            PassedQuestion("v", "Stilstaand voertuig", fromRoadAuthority = true),
+            road.at(600.0, true, true).question,
+        )
+        assertNull(road.at(600.0, true, askConfirmation = false).question)
+        road.answered += "v"
+        assertNull(road.at(600.0, true, true).question)
+        road.answered.clear()
+        road.traffic = TrafficAlong(events = listOf(event(votable = false)))
+        assertNull(road.at(600.0, true, true).question)
+    }
+
+    @Test
     fun `roadworks are drawn along the route from start to end`() {
         // A straight route east along the 52nd parallel, about 6.9 km per 0.1 degree.
         ahead.line = listOf(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.1))

@@ -89,6 +89,19 @@ class RoutesTest {
         }
 
     @Test
+    fun `a vote on an incident needs a device and an incident`() =
+        test {
+            suspend fun vote(device: String?) =
+                client.post("/v1/traffic/events/vote") {
+                    device?.let { header(DEVICE_HEADER, it) }
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"id":"R2","stillThere":false}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, vote(null).status)
+            assertEquals(HttpStatusCode.NotFound, vote("phone-one-1234").status)
+        }
+
+    @Test
     fun `refusals have a dutch message`() =
         test {
             val r =

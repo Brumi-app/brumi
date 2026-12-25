@@ -134,6 +134,10 @@ data class ErrorDto(val error: String)
 @Serializable
 data class AlongRequest(val polyline: String, val precision: Int = 6)
 
+/** "Staat er nog" or "weg", about an incident from the road authority. */
+@Serializable
+data class EventVote(val id: String, val stillThere: Boolean)
+
 @Serializable
 data class AlongResponse(val items: List<AlongItem>)
 
@@ -271,6 +275,13 @@ fun Application.brumi(
             post("/signs") {
                 val body = call.receive<AlongRequest>()
                 call.respond(SignsAlong(traffic.signs(RouteLine.decode(body.polyline, body.precision))))
+            }
+            // An incident just passed: still there or gone.
+            post("/events/vote") {
+                val body = call.receive<EventVote>()
+                val device = reports.voter(call.request.headers[DEVICE_HEADER])
+                if (!traffic.vote(body.id, device, body.stillThere)) throw ReportRefused(404, "Melding niet meer actief")
+                call.respond(HttpStatusCode.NoContent)
             }
             get("/area") {
                 val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
