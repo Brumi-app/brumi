@@ -1048,3 +1048,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 - `docs/overdracht.md` beschrijft de stand, open werk, bouwen, uitbrengen, de server en valkuilen. Afspraken die alleen mondeling golden staan nu in `CLAUDE.md`; `AGENTS.md` verwijst andere agents daarheen. README's bijgewerkt waar ze niet meer klopten (aantal thema's, release-uitleg, satellietknop, Android Auto, serverinstellingen).
 - Het interne serveradres is uit `deploy/README.md` gehaald. Toegang en plaatsen van sleutels staan in `docs/overdracht-prive.md`, dat Git negeert.
+
+### 2026-12-25 — Serverupdate geplaatst
+
+- De server draait nu met PR #78: incidenten alleen op de eigen rijbaan en "is weg" bij NDW-meldingen. Gecontroleerd op tien proefroutes tussen steden: alle verzoeken slagen, het verkeer wordt elke minuut ververst en het logboek toont geen fouten. De knop zelf werkt pas in een app-versie met PR #78.
