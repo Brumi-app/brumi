@@ -94,17 +94,23 @@ adb install -r -i com.android.vending app-phone/build/outputs/apk/release/<apk>
 
 ## Uitbrengen
 
-Alleen als de opdrachtgever erom vraagt.
+De code staat sinds december 2026 op GitLab: `gitlab.com/brumi-app/brumi`. Alleen als de opdrachtgever erom vraagt.
 
-1. Zet een kop "Release x.y.z: …" in het logboek en in de PR-titel.
-2. Wacht op groene controles en voeg samen met een merge-commit (`gh pr merge <nr> --merge`).
-3. De ruleset "Allow tags only by JerVoo" laat alleen het account `JerVoo` en de GitHub-app Claude tags maken; andere accounts, ook beheerders, niet. De CI-taak "tag" draait als `github-actions` en faalt daarom: dat is bekend, en samenvoegen maakt dus niet vanzelf een release. Zet met een toegestaan account zelf een geannoteerde tag op de merge-commit en push die: `git tag -a vX.Y.Z -m "Brumi X.Y.Z" <commit> && git push origin vX.Y.Z`.
-4. `release.yml` bouwt en publiceert de APK. Vervang daarna de tekst van de release (`gh release edit vX.Y.Z --notes-file …`) door korte regels in gewoon Nederlands, elk beginnend met `* `. **De app toont deze regels aan de gebruiker.**
+1. Zet een kop "Release x.y.z: …" in het logboek en in de titel van de merge request.
+2. Wacht op groene controles. De opdrachtgever voegt samen met een merge-commit, niet met squash of fast-forward: de release-informatie komt uit de titels van merge requests.
+3. De opdrachtgever zet zelf een geannoteerde tag op de merge-commit: `git tag -a vX.Y.Z -m "Brumi X.Y.Z" <commit> && git push origin vX.Y.Z`. Samenvoegen maakt nooit vanzelf een release.
+4. `.gitlab-ci.yml` bouwt, ondertekent en publiceert de APK. Vervang daarna de tekst van de release door korte regels in gewoon Nederlands, elk beginnend met `* `. **De app toont deze regels aan de gebruiker.**
 5. Installeer de release op de telefoon.
 
-De ondertekeningssleutel en het serveradres zitten in de GitHub-secrets (`BRUMI_KEYSTORE_BASE64`, `BRUMI_KEYSTORE_PASSWORD`, `BRUMI_KEY_ALIAS`, `BRUMI_KEY_PASSWORD`, `BRUMI_SERVER_URL`). Secrets zijn niet terug te lezen; het origineel ligt bij de opdrachtgever. Raakt die sleutel kwijt, dan is de app op bestaande telefoons niet meer bij te werken.
+De ondertekeningssleutel en het serveradres horen in de beschermde en gemaskeerde CI/CD-variabelen van GitLab (`BRUMI_KEYSTORE_BASE64`, `BRUMI_KEYSTORE_PASSWORD`, `BRUMI_KEY_ALIAS`, `BRUMI_KEY_PASSWORD`, `BRUMI_SERVER_URL`). Het origineel ligt bij de opdrachtgever. Raakt die sleutel kwijt, dan is de app op bestaande telefoons niet meer bij te werken.
 
-Bestaande versies zoeken updates op het oude adres `JerVoo/brumi`; GitHub stuurt dat door. Er mag daar dus geen nieuwe repository met die naam komen.
+### Overgang van GitHub
+
+- Versie 0.3.1 en ouder zoeken updates op GitHub (`JerVoo/brumi`, doorgestuurd naar `Brumi-app/brumi`). **De eerstvolgende release moet daarom ook op GitHub verschijnen** en zelf op GitLab naar updates zoeken. Tot iedereen die versie heeft, blijft de GitHub-repository openbaar bestaan. Er mag op `JerVoo/brumi` geen nieuwe repository komen.
+- Nog te bouwen: een `GitLabUpdateCheck` naast `GitHubUpdateCheck` in `core-data`, met tests. Adres: `/api/v4/projects/brumi-app%2Fbrumi/releases`. Let op de andere velden: `description`, `assets.links` en `_links.self`. Pas ook `ThemeModule` en de knop "Bekijken op GitHub" aan.
+- Dat werkt alleen als gebruikers de releases zonder inloggen kunnen openen. Het project op GitLab moet dus openbaar zijn, of de releases moeten op een andere openbare plek staan.
+- `.github/workflows/` blijft staan tot die overgangsversie uit is.
+- `.gitlab-ci.yml` is nog niet echt uitgevoerd. Vergelijk de eerste keer de screenshottests: een andere machine kan kleine verschillen geven.
 
 ## Server
 

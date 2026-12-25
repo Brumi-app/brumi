@@ -1,0 +1,136 @@
+# Controles bij elke merge request en op main. Een versie uitbrengen gebeurt alleen door zelf een tag zoals v0.3.2 te zetten.
+#
+# Eigen runner nodig met Docker, het label "brumi" en "privileged" aan (de servertests starten zelf containers).
+# Variabelen bij Settings > CI/CD > Variables, allemaal "Masked" en "Protected":
+#   BRUMI_KEYSTORE_BASE64, BRUMI_KEYSTORE_PASSWORD, BRUMI_KEY_ALIAS, BRUMI_KEY_PASSWORD, BRUMI_SERVER_URL
+# Bescherm de tags v* (Settings > Repository > Protected tags), anders krijgt de release deze variabelen niet.
+
+stages: [check, release]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  tags: [brumi]
+  interruptible: true
+
+variables:
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+
+.gradle-cache:
+  cache:
+    key:
+      files: [gradle/wrapper/gradle-wrapper.properties, gradle/libs.versions.toml]
+    paths: [.gradle-home/caches, .gradle-home/wrapper]
+
+.android:
+  extends: .gradle-cache
+  image: ghcr.io/cirruslabs/android-sdk:36
+  timeout: 45m
+  before_script:
+    - java -version
+    - yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+app:
+  extends: .android
+  stage: check
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+  script:
+    - ./gradlew --stacktrace ktlintCheck lintDebug testDebugUnitTest verifyRoborazziDebug checkThemeUsage assembleDebug
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - "**/build/reports/"
+      - "**/build/outputs/roborazzi/"
+      - app-phone/build/outputs/apk/debug/*.apk
+    reports:
+      junit: "**/build/test-results/**/TEST-*.xml"
+
+server:
+  extends: .gradle-cache
+  stage: check
+  image: eclipse-temurin:21-jdk
+  timeout: 20m
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+  services:
+    - name: docker:28-dind
+      alias: docker
+      command: ["--tls=false"]
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    TESTCONTAINERS_HOST_OVERRIDE: "docker"
+  script:
+    - ./gradlew --stacktrace -p server test installDist
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths: [server/build/reports/]
+
+apk:
+  extends: .android
+  stage: release
+  interruptible: false
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - test -n "$BRUMI_SERVER_URL" || { echo "BRUMI_SERVER_URL ontbreekt; zonder server werken zoeken, verkeer en melden niet."; exit 1; }
+    - test -n "$BRUMI_KEYSTORE_BASE64" || { echo "BRUMI_KEYSTORE_BASE64 ontbreekt. Is de tag beschermd?"; exit 1; }
+    - export BRUMI_VERSION_CODE="$(git rev-list --count HEAD)" BRUMI_VERSION_NAME="${CI_COMMIT_TAG#v}"
+    - export BRUMI_KEYSTORE_PATH="$(mktemp)"
+    - trap 'rm -f "$BRUMI_KEYSTORE_PATH"' EXIT
+    - echo "$BRUMI_KEYSTORE_BASE64" | base64 -d > "$BRUMI_KEYSTORE_PATH"
+    - ./gradlew --stacktrace :app-phone:assembleRelease
+    - cp app-phone/build/outputs/apk/release/*.apk "Brumi-$BRUMI_VERSION_NAME.apk"
+    - |
+      curl --fail --silent --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "Brumi-$BRUMI_VERSION_NAME.apk" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/brumi/$BRUMI_VERSION_NAME/Brumi-$BRUMI_VERSION_NAME.apk"
+    # De app toont elke regel die met "* " begint. Per merge request een regel met de titel.
+    - vorige="$(git describe --tags --abbrev=0 --match 'v*' "$CI_COMMIT_TAG^" 2>/dev/null || true)"
+    - |
+      echo "## Wat is er nieuw?" > notes.md
+      git log --merges --first-parent --format='%H' "${vorige:+$vorige..}$CI_COMMIT_TAG" | while read -r c; do
+        titel="$(git log -1 --format='%b' "$c" | sed '/^$/d' | head -1)"
+        if [ -n "$titel" ]; then echo "* $titel" >> notes.md; fi
+      done
+    - cat notes.md
+    - echo "BRUMI_VERSION=$BRUMI_VERSION_NAME" > release.env
+  artifacts:
+    expire_in: 30 days
+    paths: [notes.md, "Brumi-*.apk"]
+    reports:
+      dotenv: release.env
+
+release:
+  stage: release
+  interruptible: false
+  needs: [apk]
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "Release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: "Brumi $BRUMI_VERSION"
+    description: notes.md
+    assets:
+      links:
+        - name: "Brumi-$BRUMI_VERSION.apk"
+          url: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/brumi/$BRUMI_VERSION/Brumi-$BRUMI_VERSION.apk"
+          link_type: package
