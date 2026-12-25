@@ -18,18 +18,17 @@ Deze wijzigingen zijn op 25 december 2026 samengevoegd, bewust zonder release. D
 | PR | Inhoud |
 |---|---|
 | #77 | Navigatiemelding bovenaan met knoppen, scherm feller bij een instructie |
-| #78 | Aankomsttijd op eigen tempo, meldingen alleen op de eigen rijbaan, "is weg" bij NDW-meldingen. **Het serverdeel is nog niet geplaatst**; zonder dat deel werkt alleen de aankomsttijd |
+| #78 | Aankomsttijd op eigen tempo, meldingen alleen op de eigen rijbaan, "is weg" bij NDW-meldingen. Het serverdeel draait sinds 25 december |
 | #79 | Repository verhuisd, deze overdracht |
 
 ### Wacht op de opdrachtgever
 
-- **Serverupdate** voor PR #78: toestemming is gevraagd, nog niet gegeven.
 - **Navigatiemelding op Android 17:** staat ze bovenaan en is de afstand in de statusbalk te zien? Zo niet, dan kan de paarse achtergrond terug. Die is weggehaald omdat Android een melding met eigen achtergrondkleur geen live-plek geeft.
 - **Aankomsttijd:** of het eigen tempo op de weg klopt. In de simulatie is het niet te zien, want die volgt de planning.
 
 ### Nog niet getest
 
-- PR #78 is alleen met automatische tests gecontroleerd: niet in de emulator, niet op de weg en niet tegen een draaiende server.
+- PR #78 is alleen met automatische tests gecontroleerd: niet in de emulator en niet op de weg. Van het serverdeel is op de draaiende server gezien dat meldingen per rijrichting verschillen en als wegstembaar gemarkeerd zijn; een echte stem vanuit de app is nog niet geprobeerd.
 - Het installatiescript voor Android Auto (issue #28) is in een echte auto niet aantoonbaar bevestigd.
 
 ### Besloten, niet opnieuw voorstellen
@@ -108,7 +107,7 @@ Bestaande versies zoeken updates op het oude adres `JerVoo/brumi`; GitHub stuurt
 
 ## Server
 
-Installeren en bijwerken: `deploy/README.md`. **Vraag voor elke update vooraf toestemming.** De bestanden uit `deploy/` op de server waren op 24 december gelijk aan die in de repository. De servercode daar is van 23 december, zonder PR #78.
+Installeren en bijwerken: `deploy/README.md`. **Vraag voor elke update vooraf toestemming.** De bestanden uit `deploy/` op de server waren op 24 december gelijk aan die in de repository. De servercode daar is van 25 december en gelijk aan `main` (met PR #78).
 
 Valkuilen:
 
