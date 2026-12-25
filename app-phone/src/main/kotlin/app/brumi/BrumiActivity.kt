@@ -18,6 +18,8 @@ import app.brumi.core.map.MapSource
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
+import app.brumi.trip.NavigationService
+import app.brumi.trip.NavigationSession
 import app.brumi.ui.BrumiAppRoot
 import app.brumi.ui.start.StartArt
 import app.brumi.ui.start.StartScreen
@@ -38,6 +40,8 @@ class BrumiActivity : ComponentActivity() {
     @Inject lateinit var appIcon: AppIcon
 
     @Inject lateinit var opening: Opening
+
+    @Inject lateinit var session: NavigationSession
 
     override fun onStart() {
         super.onStart()
@@ -60,6 +64,7 @@ class BrumiActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             links.offer(intent)
+            askReport(intent)
             opening.begin()
         }
         enableEdgeToEdge()
@@ -100,5 +105,10 @@ class BrumiActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         links.offer(intent)
+        askReport(intent)
+    }
+
+    private fun askReport(intent: Intent) {
+        if (intent.action == NavigationService.ACTION_REPORT) session.askReport()
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -34,6 +35,7 @@ import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.components.Motion
 import app.brumi.core.theme.with3d
 import app.brumi.core.theme.withImagery
+import app.brumi.trip.TripMode
 import app.brumi.ui.arrival.ArrivalRoute
 import app.brumi.ui.daynight.rememberIsNight
 import app.brumi.ui.history.HistoryActions
@@ -147,6 +149,24 @@ private fun PhoneScreens(
                 onReady = { nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) } },
                 onFailed = { homeMessage = it },
             )
+        }
+        // "Melden" in the notification: the trip on screen, which then opens its report panel.
+        val reportAsked by appViewModel.reportAsked.collectAsStateWithLifecycle()
+        LaunchedEffect(reportAsked) {
+            if (!reportAsked || nav.currentDestination?.hasRoute<LiveNavigationDest>() == true) return@LaunchedEffect
+            if (!nav.popBackStack<LiveNavigationDest>(inclusive = false)) {
+                // The trip was started from the car and is not on the phone yet; the running one is taken over.
+                nav.navigate(LiveNavigationDest(TripMode.GPS.name)) { popUpTo(HomeDest) }
+            }
+        }
+        // Stopped from the notification or the car while the menu or a search lies over the trip: those go with it.
+        // The trip screen itself notices on its own, and may still have to show the arrival.
+        val tripRunning by appViewModel.tripRunning.collectAsStateWithLifecycle()
+        LaunchedEffect(tripRunning) {
+            if (tripRunning || nav.currentDestination?.hasRoute<LiveNavigationDest>() == true) return@LaunchedEffect
+            if (runCatching { nav.getBackStackEntry<LiveNavigationDest>() }.isSuccess) {
+                nav.popBackStack(HomeDest, inclusive = false)
+            }
         }
         // Screens slide over each other: a new one comes in from the right, back goes the other way.
         NavHost(
@@ -265,6 +285,7 @@ private fun PhoneScreens(
                     charges = settings.activeVehicle?.drive?.charges == true,
                     places = places,
                     onMapArea = appViewModel::mapArea,
+                    brightInstructions = settings.brightInstructions,
                 )
             }
             composable<ArrivalDest> {

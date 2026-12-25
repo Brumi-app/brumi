@@ -99,6 +99,7 @@ data class MenuUiState(
     val routePreference: RoutePreference = RoutePreference.FASTEST,
     val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
     val laneGuidance: Boolean = true,
+    val brightInstructions: Boolean = true,
     val warnings: WarningPrefs = WarningPrefs(),
 )
 
@@ -145,6 +146,7 @@ data class MenuActions(
     val onRoutePreference: (RoutePreference) -> Unit = {},
     val onVoiceDetail: (VoiceDetail) -> Unit = {},
     val onLaneGuidance: (Boolean) -> Unit = {},
+    val onBrightInstructions: (Boolean) -> Unit = {},
     val onWarnings: (WarningPrefs) -> Unit = {},
     val onSaveMyPlace: (MyPlace) -> Unit = {},
     val onRemoveMyPlace: (String) -> Unit = {},
@@ -216,6 +218,7 @@ fun MenuRoute(
                 routePreference = settings.routePreference,
                 voiceDetail = settings.voiceDetail,
                 laneGuidance = settings.laneGuidance,
+                brightInstructions = settings.brightInstructions,
                 warnings = settings.warnings,
             ),
         actions =
@@ -254,6 +257,7 @@ fun MenuRoute(
                 onPreviewVoice = appViewModel::previewVoice,
                 onPreviewWarning = appViewModel::previewWarning,
                 onLaneGuidance = appViewModel::setLaneGuidance,
+                onBrightInstructions = appViewModel::setBrightInstructions,
                 onWarnings = appViewModel::setWarnings,
                 onSaveMyPlace = appViewModel::saveMyPlace,
                 onRemoveMyPlace = appViewModel::removeMyPlace,

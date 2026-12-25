@@ -46,6 +46,11 @@ class NavigationSession
     ) {
         private val _run = MutableStateFlow<NavigationRun?>(null)
         val run: StateFlow<NavigationRun?> = _run
+
+        private val reportWanted = MutableStateFlow(false)
+
+        /** "Melden" pressed in the notification: the trip screen still has to come up with its report panel. */
+        val reportAsked: StateFlow<Boolean> = reportWanted
         private var scope: CoroutineScope? = null
         private val holders = mutableSetOf<String>()
 
@@ -89,9 +94,18 @@ class NavigationSession
             if (holders.isEmpty()) stop()
         }
 
+        fun askReport() {
+            if (_run.value != null) reportWanted.value = true
+        }
+
+        fun reportShown() {
+            reportWanted.value = false
+        }
+
         fun stop() {
             val r = _run.value ?: return
             _run.value = null
+            reportWanted.value = false
             r.close()
             scope?.cancel()
             scope = null

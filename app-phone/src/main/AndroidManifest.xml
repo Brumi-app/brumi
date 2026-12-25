@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Notifications: turn-by-turn instructions while navigating in the background . -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 16+: the running trip may take the place for live updates, above the other notifications. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Keeps navigation running with the screen off or another app in front. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

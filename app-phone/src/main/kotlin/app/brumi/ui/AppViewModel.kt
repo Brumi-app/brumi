@@ -122,6 +122,11 @@ class AppViewModel
         /** "Navigatie stoppen" in the menu: ends the trip on the phone and the car screen. */
         fun stopTrip() = session.stop()
 
+        val reportAsked: StateFlow<Boolean> = session.reportAsked
+
+        val tripRunning: StateFlow<Boolean> =
+            session.run.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, session.run.value != null)
+
         /** Own position for the home map; a demo point when unknown or outside the region. */
         val position: StateFlow<GeoPoint?> =
             location
@@ -315,6 +320,8 @@ class AppViewModel
         fun setSpokenInstructions(on: Boolean) = launch { settingsRepository.setSpokenInstructions(on) }
 
         fun setSoundMode(mode: SoundMode) = launch { settingsRepository.setSoundMode(mode) }
+
+        fun setBrightInstructions(on: Boolean) = launch { settingsRepository.setBrightInstructions(on) }
 
         fun setLaneGuidance(on: Boolean) = launch { settingsRepository.setLaneGuidance(on) }
 

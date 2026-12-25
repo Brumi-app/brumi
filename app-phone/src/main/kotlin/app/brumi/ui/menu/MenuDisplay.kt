@@ -69,6 +69,7 @@ internal fun DisplayPage(state: MenuUiState, actions: MenuActions) {
         }
     }
 
+    ToggleRow("Scherm feller bij een instructie", state.brightInstructions, actions.onBrightInstructions)
     GroupTitle("Thema")
     ToggleRow("App-icoon in de stijl van het thema", state.themedAppIcon, actions.onThemedAppIcon)
     Explanation("Het icoon verandert zodra je de app verlaat, niet tijdens een rit.", muted = true)

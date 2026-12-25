@@ -9,18 +9,21 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.IBinder
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import app.brumi.BrumiActivity
 import app.brumi.R
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.components.drawGlyph
@@ -44,6 +47,8 @@ data class TripNotice(
     val text: String,
     /** The theme icon of the next maneuver, shown large in the notification. */
     val iconKey: String? = null,
+    /** The distance to that maneuver, for the small label in the status bar (Android 16 and later). */
+    val distance: String? = null,
 )
 
 /**
@@ -98,6 +103,8 @@ class NavigationService : Service() {
 
     @Inject lateinit var themes: ThemeRegistry
 
+    @Inject lateinit var session: NavigationSession
+
     /** Always Brumi's own colours, whatever theme the map uses, so the notification is recognisable at a glance. */
     private val brand get() = themes.default.variant(false).colors
 
@@ -114,6 +121,11 @@ class NavigationService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
+        if (intent?.action == ACTION_STOP) {
+            session.stop()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         createChannel()
         val first = trip.notice.value ?: TripNotice("Brumi", "Navigatie actief")
         try {
@@ -154,11 +166,19 @@ class NavigationService : Service() {
 
     private fun createChannel() {
         val channel =
-            NotificationChannel(CHANNEL, "Navigatie", NotificationManager.IMPORTANCE_LOW).apply {
+            // Normal importance puts it among the ordinary notifications instead of the silent ones at the bottom;
+            // it still makes no sound of its own.
+            NotificationChannel(CHANNEL, "Navigatie", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "De volgende instructie terwijl je navigeert"
+                setSound(null, null)
+                enableVibration(false)
                 setShowBadge(false)
             }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).apply {
+            createNotificationChannel(channel)
+            // Up to 0.3.1; the importance of an existing channel cannot be raised.
+            deleteNotificationChannel("navigation")
+        }
     }
 
     private fun notification(n: TripNotice): Notification {
@@ -169,6 +189,22 @@ class NavigationService : Service() {
                 packageManager.getLaunchIntentForPackage(packageName),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        val report =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, BrumiActivity::class.java)
+                    .setAction(ACTION_REPORT)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        val stop =
+            PendingIntent.getService(
+                this,
+                0,
+                Intent(this, NavigationService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         return NotificationCompat
             .Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_navigation)
@@ -176,12 +212,16 @@ class NavigationService : Service() {
             .setContentText(n.text)
             .setLargeIcon(n.iconKey?.let(::maneuverIcon))
             .setColor(brand.accent.toArgb())
-            .setColorized(true)
+            // Android only gives the live update place to a notification without a background of its own.
+            .setColorized(Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA)
+            .setRequestPromotedOngoing(true)
+            .setShortCriticalText(n.distance)
             .setShowWhen(false)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
+            .addAction(R.drawable.ic_notice_report, "Melden", report)
+            .addAction(R.drawable.ic_notice_stop, "Stoppen", stop)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
@@ -197,13 +237,20 @@ class NavigationService : Service() {
                 LayoutDirection.Ltr,
                 Canvas(image),
                 Size(ICON_PX.toFloat(), ICON_PX.toFloat()),
-            ) { drawGlyph(glyph, brand.onAccent) }
+            ) {
+                // Its own disc: where Android gives the notification no colour, a white arrow would be lost.
+                drawCircle(brand.accent)
+                inset(ICON_PX * 0.2f) { drawGlyph(glyph, brand.onAccent) }
+            }
             image.asAndroidBitmap()
         }
 
-    private companion object {
-        const val CHANNEL = "navigation"
-        const val NOTIFICATION_ID = 1
-        const val ICON_PX = 144
+    companion object {
+        /** Opens the trip with its report panel; handled by [BrumiActivity]. */
+        const val ACTION_REPORT = "app.brumi.action.REPORT"
+        private const val ACTION_STOP = "app.brumi.action.STOP"
+        private const val CHANNEL = "trip"
+        private const val NOTIFICATION_ID = 1
+        private const val ICON_PX = 144
     }
 }

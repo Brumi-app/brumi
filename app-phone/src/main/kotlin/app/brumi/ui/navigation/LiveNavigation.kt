@@ -106,6 +106,10 @@ class LiveNavigationViewModel
         /** Stop pressed on the phone: the trip ends everywhere, also on the car screen. */
         fun stop() = session.stop()
 
+        val reportAsked: StateFlow<Boolean> = session.reportAsked
+
+        fun reportShown() = session.reportShown()
+
         override fun onCleared() {
             session.detach(HOLDER)
         }
@@ -193,6 +197,7 @@ fun LiveNavigationRoute(
     charges: Boolean = false,
     places: List<MapPlace> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
+    brightInstructions: Boolean = true,
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
@@ -230,7 +235,8 @@ fun LiveNavigationRoute(
         onStop()
     }
     // Stopped from the car screen: leave the trip here as well.
-    var wasActive by remember { mutableStateOf(false) }
+    // Kept while the menu lies on top: the trip may be stopped from the notification or the car in the meantime.
+    var wasActive by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(active) {
         if (active) {
             wasActive = true
@@ -238,10 +244,21 @@ fun LiveNavigationRoute(
             onStop()
         }
     }
+    val reportAsked by viewModel.reportAsked.collectAsStateWithLifecycle()
+    LaunchedEffect(reportAsked) {
+        if (reportAsked) {
+            overviewOpen = false
+            selectedPlace = null
+            reportOpen = true
+            viewModel.reportShown()
+        }
+    }
     val update = live.update ?: return LoadingNavigation(live.error, stop)
     val nav = update.state.copy(reroute = live.reroute)
     val foldable = instructionFoldable(nav.onMotorway, update.distanceToManeuverMeters)
     val instructionKey = nav.instruction.let { "${it.maneuver}|${it.road}|${it.exitNumber}" }
+    val collapsed = foldable && unfolded != instructionKey
+    InstructionLight(on = brightInstructions && !collapsed)
     NavigationScreen(
         state =
             NavigationScreenState(
@@ -295,7 +312,7 @@ fun LiveNavigationRoute(
                         } + live.mapMarks,
                 selectedPlace = selectedPlace,
                 charges = charges,
-                instructionCollapsed = foldable && unfolded != instructionKey,
+                instructionCollapsed = collapsed,
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(
