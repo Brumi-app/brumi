@@ -1,6 +1,6 @@
 # Overdracht
 
-Startpunt voor wie het project overneemt. Stand: 24 december 2026, versie 0.3.1. Werk dit document bij als de stand of een werkwijze verandert.
+Startpunt voor wie het project overneemt. Stand: 25 december 2026, versie 0.3.1. Werk dit document bij als de stand of een werkwijze verandert.
 
 **Leesvolgorde:** `CLAUDE.md` (regels en afspraken) → dit document → `docs/ontwikkelplan.md` (scope en logboek; het logboek onderaan vertelt waarom iets is zoals het is) → `deploy/README.md` en `server/README.md` als je aan de server werkt.
 
@@ -11,21 +11,19 @@ Deze repository is **openbaar**. Adressen, toegang en plaatsen van sleutels staa
 - Uitgebracht: [v0.3.1](https://github.com/Brumi-app/brumi/releases). De app wordt als APK geïnstalleerd en staat niet in Google Play. Er is één vaste gebruiker en tester: de opdrachtgever, die er dagelijks mee rijdt.
 - De fasen 0 t/m 9 zijn gebouwd voor zover dat zonder accounts van derden kan. Open vakjes in het plan zijn vooral publicatie, monitoring en testers.
 
-### Open pull requests
+### Op `main`, nog niet uitgebracht
 
-Ze staan op elkaar; voeg ze samen van onder naar boven. Zet de volgende PR eerst op `main` (`gh pr edit <nr> --base main`) voordat je een onderliggende branch verwijdert.
+Deze wijzigingen zijn op 25 december 2026 samengevoegd, bewust zonder release. De volgende versie wordt 0.3.2, zodra de opdrachtgever daarom vraagt. Er staan geen pull requests meer open.
 
-| PR | Inhoud | Stand |
-|---|---|---|
-| #77 → `main` | Navigatiemelding bovenaan met knoppen, scherm feller bij een instructie | Controles groen, wacht op akkoord |
-| #78 → #77 | Aankomsttijd op eigen tempo, meldingen alleen op de eigen rijbaan, "is weg" bij NDW-meldingen | Controles groen, wacht op akkoord; **het serverdeel is nog niet geplaatst** |
-| #79 → #78 | Repository verhuisd, deze overdracht | Wacht op akkoord |
-
-De opdrachtgever heeft voor deze drie nog geen toestemming gegeven om samen te voegen of uit te brengen. Volgende versie: 0.3.2.
+| PR | Inhoud |
+|---|---|
+| #77 | Navigatiemelding bovenaan met knoppen, scherm feller bij een instructie |
+| #78 | Aankomsttijd op eigen tempo, meldingen alleen op de eigen rijbaan, "is weg" bij NDW-meldingen. **Het serverdeel is nog niet geplaatst**; zonder dat deel werkt alleen de aankomsttijd |
+| #79 | Repository verhuisd, deze overdracht |
 
 ### Wacht op de opdrachtgever
 
-- **Serverupdate** voor PR #78.
+- **Serverupdate** voor PR #78: toestemming is gevraagd, nog niet gegeven.
 - **Navigatiemelding op Android 17:** staat ze bovenaan en is de afstand in de statusbalk te zien? Zo niet, dan kan de paarse achtergrond terug. Die is weggehaald omdat Android een melding met eigen achtergrondkleur geen live-plek geeft.
 - **Aankomsttijd:** of het eigen tempo op de weg klopt. In de simulatie is het niet te zien, want die volgt de planning.
 
